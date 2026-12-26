@@ -1,0 +1,119 @@
+using System;
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+namespace Tidebreak
+{
+    /// <summary>Persists only unassisted solo records. Cup points are scoped to a three-race sitting.</summary>
+    public sealed class Tour
+    {
+        public readonly int[] Scores=new int[6], Order={0,1,2,3,4,5};
+        public int Leg { get; private set; }
+        public int First {get; private set;}
+        public bool Exhibited { get; private set; }
+        public int Venue=>(First+Leg)%3;
+        public int Position=>Array.IndexOf(Order,0)+1;
+        bool posted;
+
+        public void Start(int course)
+        {
+            First=course; Leg=0;posted=Exhibited=false;
+            for(int i=0;i<6;i++) {Scores[i]=0; Order[i]=i;}
+        }
+        public void Next() { if(posted && Leg<2) {posted=false; Leg++;} }
+        public void Add(Race r)
+        {
+            if(posted || !r.Finished || r.Mode!=Mode.Cup) return;
+            posted=true; Exhibited|=r.Assisted;
+            foreach(var p in r.Pilots) Scores[p.Id]+=Race.Points[p.Place-1];
+            // The latest finish breaks an overall tie.
+            Array.Sort(Order,(a,b)=>Scores[a]!=Scores[b]?Scores[b]-Scores[a]:r.Pilots[a].Place-r.Pilots[b].Place);
+        }
+    }
+
+    /// <summary>Accumulates input edges until consumed by a tick. Pause never advances the model clock.</summary>
+    public sealed class RegattaRun
+    {
+        public readonly Race Race;
+        public readonly Story Story;
+        public readonly Replay Ghost;
+        public float Countdown=3;
+        public float Lead, Notice, Impact, Flash, SignalValue;
+        public bool Auto, Record, Posted;
+        public Signal Cue;
+        public Action<Signal> Event;
+        public Action<int> Beep;
+        public Action<int> Listen;
+        double elapsed;
+        bool jumped;
+        public float Time=>Race.Time+Lead;
+
+        public RegattaRun(Race race,bool loadPersonal=true)
+        {
+            Race=race;
+            if(race.Mode==Mode.Story) Story=new Story(race.Track);
+            if(loadPersonal && race.Mode==Mode.TimeTrial)
+                Ghost=Replay.Unpack(PlayerPrefs.GetString("tb.ghost.v1."+race.Track.Id,""),race.Track.Length);
+        }
+
+        /// <summary>Account for a countdown edge once, even when an unusually slow frame crosses it.</summary>
+        public void Advance(float dt,Controls input,Controls[] crew=null)
+        {
+            if(Race.Finished) return;
+            float budget=dt;
+            if(Countdown>0)
+            {
+                float remaining=Countdown;
+                int before=CeilToInt(Countdown);
+                Countdown=Max(0,Countdown-dt);
+                if(CeilToInt(Countdown)!=before) Beep?.Invoke(CeilToInt(Countdown));
+                if(Countdown>0) return;
+                budget=Max(0,dt-remaining);
+            }
+            jumped|=input.Jump;
+            elapsed+=budget;
+            while(elapsed>=Race.Step-1e-9 && !Race.Finished)
+            {
+                input.Jump=jumped; jumped=false;
+                Race.Tick(input,Auto,crew);
+                if(crew!=null) for(int i=0;i<crew.Length;i++) crew[i].Jump=false;
+                if(Story!=null && Story.Listen(Race.Me,input)) Listen?.Invoke(Story.Chapter);
+                elapsed-=Race.Step;
+            }
+            Lead=Clamp((float)elapsed,0,Race.Step);
+            Capture(dt);
+        }
+
+        public void Capture(float dt)
+        {
+            Notice=Max(0,Notice-dt); Impact=Max(0,Impact-2.6f*dt);Flash=Max(0,Flash-2.81f*dt);
+            Story?.Advance(dt);
+            while(Race.Events.Count!=0)
+            {
+                var item=Race.Events.Dequeue(); Event?.Invoke(item.Type);
+                if(item.Type==Signal.Boost||item.Type==Signal.Jump||item.Type==Signal.Splash) continue;
+                Cue=item.Type;SignalValue=item.Value;
+                if(Cue==Signal.Impact||Cue==Signal.Rail) Impact=1;
+                if(Cue==Signal.Gate||Cue==Signal.Perfect||Cue==Signal.Linked||Cue==Signal.Air) Flash=1;
+                Notice=Cue==Signal.Miss?0:Cue==Signal.LastLap?2.5f:1.22f;
+            }
+        }
+
+        public static string RecordKey(Mode mode,int stage)=>"tb.pb.v2."+(mode==Mode.TimeTrial?"solo.":"race.")+stage;
+
+        /// <summary>Only the single crossing writes a record. Exhibition and LAN results cannot overwrite ghosts.</summary>
+        public void Post(Tour cup,bool save=true)
+        {
+            if(Posted||!Race.Finished) return;
+            Posted=true;
+            if(Race.Mode==Mode.Cup) cup.Add(Race);
+            if(!save || Race.Network || Race.Assisted || Story!=null) return;
+            string key=RecordKey(Race.Mode,Race.Track.Id);
+            float best=PlayerPrefs.GetFloat(key,0);
+            if(best>0 && Race.Me.Finish>=best) return;
+            Record=true; PlayerPrefs.SetFloat(key,Race.Me.Finish);
+            if(Race.Mode==Mode.TimeTrial) PlayerPrefs.SetString("tb.ghost.v1."+Race.Track.Id,Race.Tape.Pack());
+            PlayerPrefs.Save();
+        }
+    }
+}

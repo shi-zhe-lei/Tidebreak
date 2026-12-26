@@ -1,0 +1,213 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using static UnityEngine.Mathf;
+using Object=UnityEngine.Object;
+
+namespace Tidebreak
+{
+    /// <summary>One batched overlay mesh. Logical coordinates have a top-left origin and a 900-unit short edge.</summary>
+    internal sealed class Canvas2D : IDisposable
+    {
+        const float WhiteU=8f/2_048,WhiteV=1-WhiteU;
+        readonly struct Glyph
+        {
+            public readonly float U,V,Width,Height,Left,Top,Advance,Em;
+            public Glyph(BinaryReader b)
+            {
+                U=b.ReadUInt16(); V=b.ReadUInt16(); Width=b.ReadUInt16(); Height=b.ReadUInt16();
+                Left=b.ReadInt16(); Top=b.ReadInt16(); Advance=b.ReadSingle(); Em=b.ReadSingle();
+            }
+        }
+        readonly Dictionary<int,Glyph> glyphs=new(1_000);
+        readonly Geo brush=new();
+        readonly Mesh mesh;
+        readonly Material paint;
+        readonly MeshRenderer renderer;
+        public float W {get;private set;}
+        public float H {get;private set;}
+        public float Scale {get;private set;}
+        public float Pad=>Max(34,Min(W*.054f,94));
+        public float Mid=>W*.5f;
+        public bool Tall=>H>W;
+        public Vector2 Pointer;
+        public bool Pressed, Interacting=true, Hover, Consumed;
+        public static readonly Color32 Milk=C(0xfcfff8), Ice=C(0xc7ecf6), Ink=C(0x061932), Sky=C(0x60efff);
+        public static readonly Color32 Lime=C(0xe1ff41), Ember=C(0xff6135), Soft=C(0xdfedf5,207);
+
+        public Canvas2D(Transform owner)
+        {
+            var font=Resources.Load<Texture2D>("Letters");
+            using var data=new MemoryStream(Resources.Load<TextAsset>("Metrics").bytes);
+            using var bytes=new BinaryReader(data);
+            while(data.Position<data.Length)
+            {
+                int face=bytes.ReadByte(),id=bytes.ReadUInt16();
+                glyphs[face*65_536+id]=new Glyph(bytes);
+            }
+            paint=Geo.Material("Overlay");
+            paint.mainTexture=font;
+            mesh=new Mesh{name="Instruments"}; mesh.MarkDynamic();
+            renderer=Geo.Attach(owner,mesh,paint,5);
+            renderer.sortingOrder=400;
+        }
+
+        public static Color32 C(int code,int alpha=255)=>Geo.Ink(code,(byte)Clamp(alpha,0,255));
+        public static Color32 A(Color32 c,int alpha)=>new Color32(c.r,c.g,c.b,(byte)Clamp(alpha,0,255));
+        public static Vector2 P(float x,float y)=>new Vector2(x,y);
+
+        public void Begin(int w,int h,Vector2 pointer,bool click)
+        {
+            Scale=Min(w/1_260f,h/900f);
+            if(h>w) Scale=Min(w/700f,h/1_000f);
+            Scale=Max(.1f,Scale);
+            W=w/Scale; H=h/Scale;
+            Pointer=P(pointer.x/Scale,H-pointer.y/Scale);
+            Pressed=click; Consumed=Hover=false; Interacting=true;
+            brush.Clear();
+        }
+
+        public void End()
+        {
+            renderer.enabled=brush.Points.Count>0;
+            if(!renderer.enabled) return;
+            brush.Upload(mesh,false);
+            mesh.bounds=new Bounds(Vector3.zero,Vector3.one*40_000);
+        }
+
+        public bool Hot(float x,float y,float w,float h) =>
+            Interacting && Pointer.x>=x && Pointer.x<=x+w && Pointer.y>=y && Pointer.y<=y+h;
+
+        /// <summary>Consume a pointer edge once so a page change cannot click through a second button.</summary>
+        public bool Click(float x,float y,float w,float h)
+        {
+            if(!Hot(x,y,w,h)) return false;
+            Hover=true;
+            if(Consumed||!Pressed) return false;
+            Consumed=true; return true;
+        }
+
+        void Pt(float x,float y,Color32 color,float u=WhiteU,float v=WhiteV)
+        {
+            brush.Points.Add(new Vector3(x/W,y/H,0)); brush.Colors.Add(color); brush.UV.Add(P(u,v));
+        }
+
+        public void Quad(Vector2 a,Vector2 b,Vector2 c,Vector2 d,Color32 color)
+        {
+            int i=brush.Points.Count;
+            Pt(a.x,a.y,color);Pt(b.x,b.y,color);Pt(c.x,c.y,color);Pt(d.x,d.y,color);
+            brush.QuadIndex(i);
+        }
+
+        public void Tri(Vector2 a,Vector2 b,Vector2 c,Color32 color)
+        {
+            int i=brush.Points.Count;
+            Pt(a.x,a.y,color);Pt(b.x,b.y,color);Pt(c.x,c.y,color);brush.Triangle(i,i+1,i+2);
+        }
+
+        public void Rect(float x,float y,float w,float h,Color32 c,float slant=0)
+        {
+            if(w<=0 || h<=0 || c.a==0) return;
+            int i=brush.Points.Count;
+            Pt(x+slant,y,c);Pt(x+w+slant,y,c);Pt(x+w,y+h,c);Pt(x,y+h,c);brush.QuadIndex(i);
+        }
+
+        public void Fade(float x,float y,float w,float h,Color32 a,Color32 b,bool vertical=false)
+        {
+            int i=brush.Points.Count;
+            Pt(x,y,a);Pt(x+w,y,vertical?a:b);Pt(x+w,y+h,b);Pt(x,y+h,vertical?b:a);brush.QuadIndex(i);
+        }
+
+        /// <summary>Soft local contrast for instruments over bright reflections and white spray.</summary>
+        public void Shade(float x,float y,float rx,float ry,Color32 c)
+        {
+            const int count=22;
+            int at=brush.Points.Count;
+            Pt(x,y,c);
+            for(int j=0;j<=count;j++)
+            {
+                float angle=Geo.Tau*j/count;
+                Pt(x+rx*Cos(angle),y+ry*Sin(angle),A(c,0));
+                if(j>0) brush.Triangle(at,at+j,at+j+1);
+            }
+        }
+
+        public void Line(Vector2 a,Vector2 b,float thickness,Color32 c)
+        {
+            var n=(b-a).normalized;
+            n=P(n.y,-n.x)*(thickness*.5f);
+            Quad(a+n,b+n,b-n,a-n,c);
+        }
+
+        public void Arc(float x,float y,float radius,float width,float from,float to,Color32 c,int count=24)
+        {
+            if(to==from) return;
+            int first=brush.Points.Count;
+            for(int j=0;j<=count;j++)
+            {
+                float angle=Deg2Rad*Lerp(from,to,j/(float)count);
+                float dx=Cos(angle),dy=Sin(angle);
+                Pt(x+radius*dx,y+radius*dy,c); Pt(x+(radius-width)*dx,y+(radius-width)*dy,c);
+                int i=first+2*j;
+                if(j>0) {brush.Triangle(i-2,i-1,i); brush.Triangle(i-1,i+1,i);}
+            }
+        }
+
+        public void Dot(float x,float y,float radius,Color32 color,int n=18)=>Arc(x,y,radius,radius,0,360,color,n);
+
+        public void Chevron(float x,float y,float size,int dir,Color32 color,float width=3)
+        {
+            var apex=P(x+dir*.28f*size,y);
+            Line(P(x-dir*size*.26f,y-size*.5f),apex,width,color);
+            Line(apex,P(x-dir*size*.26f,y+size*.5f),width,color);
+        }
+
+        Glyph Get(char c,bool title)
+        {
+            if(glyphs.TryGetValue(c+(c>127?2:title?1:0)*65_536,out var item)) return item;
+            return glyphs['?'];
+        }
+
+        public float Measure(string text,float size,bool title=false,float spacing=0)
+        {
+            float w=0;
+            foreach(char letter in text)
+            {
+                var f=Get(letter,title);
+                w+=f.Advance*size/f.Em+spacing;
+            }
+            return Max(0,w-spacing);
+        }
+
+        /// <summary>Centre text vertically by its cap height. Fit long bilingual labels to their actual bounds.</summary>
+        public float Text(string text,float x,float y,float size,Color32 c,bool title=false,
+            float align=0,float spacing=0,float fit=0,float slant=0)
+        {
+            if(string.IsNullOrEmpty(text) || c.a==0) return 0;
+            float width=Measure(text,size,title,spacing);
+            if(fit>0 && width>fit) {float f=fit/width;size*=f; spacing*=f; width=fit;}
+            x-=width*align;
+            const float texel=1f/2_048;
+            foreach(char letter in text)
+            {
+                var f=Get(letter,title);
+                float scale=size/f.Em;
+                if(f.Height!=0)
+                {
+                    float left=x+(f.Left-1)*scale, right=left+(f.Width+2)*scale;
+                    float top=y+size*(letter>127?.38f:.35f)+(f.Top-1)*scale, bottom=top+(f.Height+2)*scale;
+                    float u=(f.U-1)*texel, v=1-(f.V-1)*texel, u1=(f.U+f.Width+1)*texel, v1=1-(f.V+f.Height+1)*texel;
+                    float a=(y-top)*slant,b=(y-bottom)*slant;
+                    int idx=brush.Points.Count;
+                    Pt(left+a,top,c,u,v);Pt(right+a,top,c,u1,v);
+                    Pt(right+b,bottom,c,u1,v1);Pt(left+b,bottom,c,u,v1);brush.QuadIndex(idx);
+                }
+                x+=f.Advance*scale+spacing;
+            }
+            return width;
+        }
+
+        public void Dispose() { Object.Destroy(paint); Object.Destroy(mesh); }
+    }
+}

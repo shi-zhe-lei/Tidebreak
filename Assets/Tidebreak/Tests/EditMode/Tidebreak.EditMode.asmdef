@@ -1,0 +1,13 @@
+{
+  "name": "Tidebreak.EditMode",
+  "rootNamespace": "Tidebreak.Tests",
+  "references": [
+    "Tidebreak"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

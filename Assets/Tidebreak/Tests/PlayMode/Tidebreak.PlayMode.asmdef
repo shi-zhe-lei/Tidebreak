@@ -1,0 +1,11 @@
+{
+  "name": "Tidebreak.PlayMode",
+  "rootNamespace": "Tidebreak.Tests",
+  "references": [
+    "Tidebreak",
+    "Unity.InputSystem"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

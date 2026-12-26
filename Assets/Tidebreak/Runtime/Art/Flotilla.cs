@@ -1,0 +1,297 @@
+using System;
+using UnityEngine;
+using static Tidebreak.Geo;
+using static UnityEngine.Mathf;
+using Object=UnityEngine.Object;
+
+namespace Tidebreak
+{
+    /// <summary>Composes the water, coastal landmarks, racer poses and camera from a read-only race snapshot.</summary>
+    internal sealed class Flotilla : IDisposable
+    {
+        readonly Transform owner;
+        readonly Camera lens;
+        readonly Material paint=Material("Surface"),memory=Material("Ghost");
+        readonly Mesh[] hulls=new Mesh[6];
+        readonly MeshRenderer[] ships=new MeshRenderer[6];
+        readonly MeshFilter[] filters=new MeshFilter[6];
+        readonly MeshRenderer ghost;
+        readonly Preferences settings;
+        readonly Wake spray;
+        readonly float[] visualS=new float[6],visualX=new float[6],visualH=new float[6];
+        readonly Horizon ocean;
+        Course track;
+        Coast coast;
+        bool home,story,initial;
+        float roll,boost,landing,menuTime,orbit,impact;
+        Vector2 displayCurrent;
+        int local;
+        Vector3 splashPoint;
+        public Horizon Ocean=>ocean;
+        public float Power=>boost;
+        public Vector3 Boat(int id)=>ships[id].transform.position;
+        public Vector3 Project(Vector3 point)=>lens.WorldToViewportPoint(point);
+
+        public Flotilla(Transform root,Camera camera,Preferences config)
+        {
+            owner=root; lens=camera; settings=config;
+            ocean=new Horizon(lens,settings);
+            spray=new Wake(owner,lens);
+            for(int i=0;i<6;i++)
+            {
+                hulls[i]=Foil.Build(i);
+                ships[i]=Attach(owner,hulls[i],paint);
+                filters[i]=ships[i].GetComponent<MeshFilter>();
+                ships[i].enabled=false;
+            }
+            ghost=Attach(owner,hulls[0],memory,4); ghost.enabled=false;
+        }
+
+        /// <summary>Replace only the venue. Resetting a run keeps the same coast and six cached craft.</summary>
+        public void Open(Course course,bool showroom,bool listening=false)
+        {
+            initial=true; boost=landing=impact=roll=orbit=0;
+            if(track==course && home==showroom && story==listening) return;
+            track=course; home=showroom; story=listening;
+            coast?.Dispose(); coast=new Coast(owner,course,paint,home,story);
+            ocean.SetScene(track.Id);
+        }
+
+        public void Feedback(Signal type)
+        {
+            if(type==Signal.Splash)
+            {
+                landing=1; splashPoint=ships[local].transform.position;
+            }
+            if(type==Signal.Impact||type==Signal.Rail) impact=1;
+        }
+
+        void Select(int i,int skin)
+        {
+            if(filters[i].sharedMesh!=hulls[skin])
+                filters[i].sharedMesh=hulls[skin];
+            ships[i].enabled=true;
+        }
+
+        /// <summary>Integrate only this frame's travel. Rotating a moored boat cannot advect the ocean.</summary>
+        internal static Vector2 SurfaceTravel(Vector2 previous,Vector3 heading,float dt,bool moored)
+        {
+            if(moored) return previous;
+            var current=previous+new Vector2(heading.x,heading.z).normalized*(8*dt);
+            // All four noise samplers repeat on whole multiples of a kilometre.
+            if(Abs(current.x)>500) current.x-=Sign(current.x)*1_000;
+            if(Abs(current.y)>500) current.y-=Sign(current.y)*1_000;
+            return current;
+        }
+
+        /// <summary>At anchor the boat follows the wave under the bow, stern and both sponsons.</summary>
+        public void Attract(float dt,bool hangar,float drag)
+        {
+            menuTime+=dt;
+            float t=menuTime;
+            float ratio=lens.aspect, shortness=Clamp01((1.69f-ratio)/.75f);
+            float tall=Clamp01((1.1f-ratio)/.38f);
+            coast.Tick(t);
+            Select(0,settings.Skin);
+            for(int i=1;i<ships.Length;i++) ships[i].enabled=false;
+            ghost.enabled=false;
+            var hull=ships[0].transform;
+            float x=Lerp(hangar?2.32f:2.86f,.13f,tall);
+            var pos=V(x,hangar?.36f:.57f,0);
+            pos.y+=track.Wave(pos,t)*(hangar?1:.81f);
+            if(hangar) orbit=Repeat(orbit+drag+(settings.LessMotion?0:dt*16),360);
+            else orbit=0;
+            float yaw=-128+orbit+(hangar?0:Sin(t*.35f)*3);
+            float pitch=-3.25f+Sin(t*1.91f)*.58f,bank=3+Sin(t*1.41f)*2;
+            if(hangar)
+            {
+                var heading=Quaternion.Euler(0,yaw,0);
+                var bow=heading*Fwd*2.8f;
+                var beam=heading*Vector3.right*1.8f;
+                pitch=-1.1f-Atan2(track.Wave(pos+bow,t)-track.Wave(pos-bow,t),5.6f)*Rad2Deg;
+                bank=Atan2(track.Wave(pos+beam,t)-track.Wave(pos-beam,t),3.6f)*Rad2Deg;
+            }
+            hull.SetPositionAndRotation(pos,Quaternion.Euler(pitch,yaw,bank));
+            displayCurrent=SurfaceTravel(displayCurrent,hull.forward,dt,hangar||settings.LessMotion);
+            float narrow=Clamp01((1.61f-ratio)/.49f);
+            float depth=12.5f+shortness*1.83f+tall*5.7f+narrow*(1-tall)*2.06f;
+            lens.fieldOfView=40+shortness*3+tall*7+(hangar?0:Sin(t*.51f)*.57f);
+            if(hangar)
+            {
+                // Keep the full turning circle inside the viewport, including a stern-on view.
+                float halfWidth=Lerp(8.48f,5.94f,tall);
+                depth=Max(14.1f,halfWidth/(Max(.1f,ratio)*Tan(lens.fieldOfView*.5f*Deg2Rad)));
+                lens.transform.SetPositionAndRotation(V(0,depth*.34f,-depth),Quaternion.Euler(12.8f,0,0));
+            }
+            else lens.transform.SetPositionAndRotation(V(0,2.72f+Sin(t*.814f)*.127f,-depth),
+                Quaternion.Euler(2.48f+tall*3.05f,0,settings.LessMotion?0:-1.6f));
+            if(!settings.LessMotion && !hangar)
+            {
+                spray.Begin(t,settings.Quality);
+                spray.Ship(hull,58,0,.03f,0,true,true);
+            }
+            else spray.Begin(t,settings.Quality);
+            spray.End();
+            ocean.Frame(t,hull,0,hangar?0:58,0,displayCurrent,hangar);
+        }
+
+        /// <summary>Interpolate authority updates while extrapolating at most a fraction of a second.</summary>
+        void Pose(Pilot p,float time,float dt,float lead)
+        {
+            Select(p.Id,p.Skin);
+            var craft=ships[p.Id].transform;
+            int k=p.Id;
+            float distance=p.S+p.Coast+lead*p.V, lateral=p.X+lead*p.Side;
+            // Use the same ballistic arc as the fixed clock between snapshots.
+            float altitude=Max(0,p.H+(p.Vy-13*lead)*lead);
+            if(initial || lead<.013f || Abs(visualS[k]-distance)>20)
+            {
+                visualS[k]=distance; visualX[k]=lateral;visualH[k]=altitude;
+            }
+            else
+            {
+                visualS[k]=Lerp(visualS[k]+dt*p.V,distance,1-Exp(-22*dt));
+                visualX[k]=Lerp(visualX[k]+dt*p.Side,lateral,1-Exp(-26*dt));
+                visualH[k]=Max(0,Lerp(visualH[k]+dt*p.Vy,altitude,1-Exp(-38*dt)));
+            }
+            var frame=track.Frame(visualS[k],visualX[k]);
+            float wave=track.Wave(frame.Pos,time);
+            float nose=track.Wave(frame.Pos+frame.Forward*2.8f,time);
+            float bank=track.Wave(frame.Pos+frame.Right*2.2f,time);
+            float flying=Clamp01(visualH[k]);
+            float tilt=-p.Steer*13.5f-(p.Side/25)*4.6f
+                -Clamp(frame.Bend*p.V*.3f,-.32f,.32f)*13+(bank-wave)*16*(1-flying);
+            float pitch=-1.36f-(nose-wave)*13*(1-flying)-p.Vy*.91f*flying;
+            if(p.Rolling && !settings.LessMotion) tilt+=360*SmoothStep(0,1,Clamp01((p.AirTime+lead)/1.413f));
+            var center=frame.Pos+Up*(wave*(1-.76f*flying)+.64f+visualH[k]+Sin(time*3+p.Id)*.035f);
+            craft.SetPositionAndRotation(center,frame.Rotation*Quaternion.Euler(pitch,p.Steer*5.7f+p.Side*.34f,tilt));
+        }
+
+        void Chase(Pilot p,float time,float dt,float ready,bool finish)
+        {
+            int mode=settings.View;
+            var boat=ships[p.Id].transform;
+            var frame=track.Frame(visualS[p.Id],visualX[p.Id]);
+            float fast=Clamp01(p.V/85);
+            float amount=settings.LessMotion ? .17f : 1;
+            float desired=Clamp(-frame.Bend*p.V*3.3f-p.Steer*2.05f,-5.4f,5.4f)*amount;
+            roll=Lerp(roll,desired,1-Exp(-6.1f*dt));
+            float bank=roll+impact*Sin(time*81)*1.82f*amount;
+            float shake=impact*.11f*Sin(time*72)*amount;
+            float aspect=Clamp01((1.37f-lens.aspect)*1.7f);
+            float fov=56+fast*7.2f+boost*amount*10+aspect*11;
+            lens.fieldOfView=fov;
+            var center=frame.Pos+Up*(visualH[p.Id]*.74f+track.Wave(frame.Pos,time)*.33f+shake);
+            float pull=SmoothStep(0,1,Clamp01(ready/3));
+            bool nose=mode==1 && !finish;
+            ships[p.Id].enabled=!nose;
+            if(nose)
+            {
+                lens.fieldOfView=fov+10;
+                lens.transform.SetPositionAndRotation(boat.position+Up*.96f+frame.Forward*1.9f,
+                    track.Frame(visualS[p.Id]+4).Rotation*Quaternion.Euler(3.2f-p.Vy*.27f,p.Steer*3,bank*1.32f));
+            }
+            else
+            {
+                float side=finish?6.82f:pull*3.2f;
+                var yaw=track.Frame(visualS[p.Id]+3.6f).Rotation;
+                float distance=mode==2?16.3f:12.5f;
+                float height=mode==2?8.3f:5.3f;
+                var eye=center-yaw*Fwd*(distance+aspect*2.8f-pull*2)+frame.Right*(side-p.Side*.029f)+Up*(height+pull-boost*.42f);
+                var aim=center+frame.Forward*(finish?1:6.3f)+Up*(mode==2?1:1.59f);
+                lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye)*Quaternion.Euler(0,0,bank));
+            }
+        }
+
+        public void RaceFrame(Race run,float time,float dt,float ready,Replay tape,float lead=0)
+        {
+            var p=run.Me; local=p.Id;
+            boost=Lerp(boost,p.Boost?1:p.Burst>0 ? .68f : 0,1-Exp(-9*dt));
+            impact=Max(0,impact-dt*2.15f); landing=Max(0,landing-dt*1.95f);
+            coast.Tick(time);
+            foreach(var pilot in run.Pilots) Pose(pilot,time,dt,lead);
+            for(int i=run.Pilots.Length;i<6;i++) ships[i].enabled=false;
+            Chase(p,time,dt,ready,run.Finished);
+            if(tape!=null && tape.Sample(run.Time,out var recorded))
+            {
+                var point=track.Frame(recorded.x,recorded.y);
+                float difference=Abs(recorded.x-p.S)+Abs(recorded.y-p.X);
+                ghost.enabled=difference>3.2f;
+                ghost.transform.SetPositionAndRotation(point.Pos+Up*(.64f+recorded.z+track.Wave(point.Pos,time)),
+                    point.Rotation*Quaternion.Euler(0,recorded.w*9,-recorded.w*14));
+            }
+            else ghost.enabled=false;
+            DrawWake(time,p,run.Pilots);
+        }
+
+        /// <summary>Render the recorded field with an aerial follow, a water-level tracking shot and a finish camera.</summary>
+        public void ReplayFrame(FinishReplay clip)
+        {
+            var p=clip.Me;
+            float time=clip.Time+3;
+            local=p.Id;
+            boost=p.Boost?1:p.Burst>0?.68f:0;
+            impact=landing=0;
+            coast.Tick(time);
+            foreach(var pilot in clip.Boats) Pose(pilot,time,0,0);
+            for(int i=clip.Boats.Length;i<6;i++) ships[i].enabled=false;
+            ghost.enabled=false;
+            var frame=track.Frame(p.S,p.X);
+            var target=ships[local].transform.position+Up*.54f;
+            var forward=frame.Forward;
+            float narrow=Clamp01((1.39f-lens.aspect)/.82f);
+            Vector3 eye;
+            if(clip.Chase)
+            {
+                eye=frame.Pos-forward*(13+5*narrow)+Up*5.7f+Up*p.H*.6f;
+                target+=forward*4;
+                lens.fieldOfView=57+10*narrow;
+            }
+            else if(clip.Clock<2.35f)
+            {
+                float u=SmoothStep(0,1,clip.Clock/2.35f);
+                eye=frame.Pos-forward*(18+7*narrow)-frame.Right*(11-6*u)+Up*(16-9*u+p.H*.5f);
+                target+=forward*(5-3*u);
+                lens.fieldOfView=53+9*narrow;
+            }
+            else if(clip.Clock<5.12f)
+            {
+                float u=SmoothStep(0,1,(clip.Clock-2.35f)/2.77f);
+                float side=Min(track.Width-2,p.X+9+narrow*5);
+                eye=track.Frame(p.S+9-2*u+narrow*7,side).Pos+Up*(2.9f+u*1.7f+p.H*.65f);
+                target+=forward*1.35f;
+                lens.fieldOfView=57+9*narrow;
+            }
+            else
+            {
+                eye=track.Frame(12,-track.Width*.56f).Pos+Up*4.6f;
+                float d=Vector3.Distance(eye,target);
+                lens.fieldOfView=Clamp(2*Atan2(8+5*narrow,d)*Rad2Deg,17+8*narrow,63+13*narrow);
+            }
+            lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(target-eye,Up));
+            DrawWake(time,p,clip.Boats);
+        }
+
+        void DrawWake(float time,Pilot p,Pilot[] pilots)
+        {
+            spray.Begin(time,settings.Quality);
+            foreach(var pilot in pilots)
+            {
+                var obj=ships[pilot.Id];
+                if(obj.enabled)
+                    spray.Ship(obj.transform,pilot.V,visualH[pilot.Id],pilot.Steer,pilot==p?boost:pilot.Boost?1:0,pilot==p,false,pilot==p?landing:0);
+            }
+            if(landing>0) spray.Splash(splashPoint,landing);
+            spray.End();
+            ocean.Frame(time,ships[p.Id].transform,visualH[p.Id],p.V,boost);
+            initial=false;
+        }
+
+        public void Dispose()
+        {
+            coast?.Dispose(); spray.Dispose(); ocean.Dispose();
+            Object.Destroy(paint);Object.Destroy(memory);
+            foreach(var mesh in hulls) Object.Destroy(mesh);
+        }
+    }
+}

@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.png binary
+*.bytes binary
+*.wav binary
+*.ogg binary
+# Unity and the upstream font licences use literal trailing whitespace.
+*.asset text whitespace=-blank-at-eol
+*.meta text whitespace=-blank-at-eol
+*.unity text whitespace=-blank-at-eol
+ThirdParty/*-OFL.txt text whitespace=-blank-at-eol

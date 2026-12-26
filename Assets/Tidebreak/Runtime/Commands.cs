@@ -1,0 +1,222 @@
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+namespace Tidebreak
+{
+    public sealed partial class Regatta
+    {
+        static int Cycle(int n,int step,int count)=>(n+step+count)%count;
+        void Fullscreen()
+        {
+            Screen.fullScreen=!Screen.fullScreen;
+        }
+
+        /// <summary>Translate keyboard and gamepad shortcuts through the same actions as pointer clicks.</summary>
+        void Commands()
+        {
+            if(helm.Stats) { prefs.Stats=(prefs.Stats+1)%3; Save(); }
+            if(helm.Sound && page!=Page.Lan) deck.Choose(Op.Mute);
+            if(helm.Expand && !Browser) deck.Choose(Op.Expand);
+            if(helm.Back || helm.Pause && (page==Page.Race || page==Page.Pause)) deck.Choose(Op.Back);
+            int side=helm.Left?-1:helm.Right?1:0;
+            int vertical=helm.Up?-1:helm.Down?1:0;
+            bool ok=helm.Accept;
+            switch(page)
+            {
+                case Page.Home:
+                    if(ok) deck.Choose(Op.Start);
+                    if(side!=0) deck.Choose(side>0?Op.NextCourse:Op.PreviousCourse);
+                    break;
+                case Page.Race:
+                    if(helm.Camera) deck.Choose(Op.Camera);
+                    if(helm.Auto && !Online) deck.Choose(Op.Assist);
+                    break;
+                case Page.Pause: if(ok) deck.Choose(Op.Resume);break;
+                case Page.Exit: if(ok) deck.Choose(Op.Quit);break;
+                case Page.Event:
+                    if(vertical!=0) deck.Choose(Op.Pick,Cycle(prefs.Event,vertical,3));
+                    if(side!=0 && prefs.Event!=2) deck.Choose(Op.Difficulty,side);
+                    if(ok) deck.Choose(Op.Back);
+                    break;
+                case Page.Hangar:
+                    if(side!=0) deck.Choose(Op.Pick,Cycle(prefs.Skin,side,6));
+                    if(ok) deck.Choose(Op.Back);
+                    break;
+                case Page.Setting:
+                    int count=deck.Tab==0?(Horizon.HdrActive?8:6):deck.Tab==1?3:5;
+                    if(helm.Tab) deck.Choose(Op.Display,(deck.Tab+1)%3);
+                    if(vertical!=0) deck.Row=Cycle(deck.Row,vertical,count);
+                    if(side!=0) deck.Choose(Op.Tune,side*(deck.Row+1));
+                    if(ok) deck.Choose(Op.Back);
+                    break;
+                case Page.Story: if(ok) deck.Choose(Op.PlayStory);break;
+                case Page.Manual: if(ok) deck.Choose(Op.Back);break;
+                case Page.Finish:
+                    if(helm.Replay && run.Race.Recap?.Ready==true) {deck.Choose(Op.Watch);break;}
+                    if(!ok) break;
+                    if(run.Story!=null) deck.Choose(run.Story.Chapter==2?Op.Reply:Op.Next);
+                    else if(run.Race.Mode==Mode.Cup && cup.Leg<2) deck.Choose(Op.Next);
+                    else if(!Online || Hosting) deck.Choose(Op.Retry);
+                    break;
+                case Page.Replay:
+                    if(helm.Replay) deck.Choose(Op.Watch);
+                    if(helm.Camera) deck.Choose(Op.Cut);
+                    if(helm.Jump && !helm.PadCursor || ok) deck.Choose(Op.Freeze);
+                    if(side!=0) deck.Choose(Op.Seek,RoundToInt(run.Race.Recap.Clock*1_000)+side*250);
+                    break;
+                case Page.Listening: if(helm.Jump || ok) deck.Choose(Op.Pick);break;
+                case Page.Finale: if(ok) deck.Choose(Op.Home);break;
+                case Page.Lan: if(ok && peer==null) deck.Choose(Op.Join);break;
+                case Page.Lobby: if(ok && Hosting) deck.Choose(Op.BeginRoom);break;
+            }
+        }
+
+        void Back()
+        {
+            switch(page)
+            {
+                case Page.Home: if(!Browser) page=Page.Exit; break;
+                case Page.Race: page=Page.Pause;break;
+                case Page.Pause: page=Page.Race;break;
+                case Page.Replay: page=Page.Finish;break;
+                case Page.Setting: page=returnTo;break;
+                case Page.Listening: reply=null; page=Page.Finish;break;
+                case Page.Lobby: LeaveLobby();break;
+                default: GoHome();break;
+            }
+        }
+
+        void Tune(int change)
+        {
+            int step=change>0?1:-1;
+            int row=Abs(change)-1;
+            switch(deck.Tab)
+            {
+                case 0:
+                    switch(row)
+                    {
+                        case 0: prefs.Quality=Cycle(prefs.Quality,step,4); break;
+                        case 1:
+                            if(Browser||prefs.VSync) return;
+                            prefs.StepLimit(step);break;
+                        case 2: if(Browser) return; prefs.VSync=!prefs.VSync;break;
+                        case 3:
+                            if(!Horizon.HdrAvailable && !Horizon.HdrActive) return;
+                            prefs.HdrDisabled=Horizon.HdrActive; break;
+                        case 4: prefs.Stats=Cycle(prefs.Stats,step,3);break;
+                        case 5: Fullscreen();break;
+                        case 6: if(Horizon.HdrActive) prefs.Peak=Cycle(prefs.Peak,step,Preferences.Peaks.Length);break;
+                        case 7: if(Horizon.HdrActive) prefs.White=Cycle(prefs.White,step,Preferences.Whites.Length);break;
+                    }
+                    if(row<4) prefs.ApplyDisplay(world.Ocean,row==3);
+                    break;
+                case 1:
+                    if(row==0) prefs.Muted=!prefs.Muted;
+                    if(row==1) prefs.Music=Clamp(prefs.Music+step,0,10);
+                    if(row==2) prefs.Fx=Clamp(prefs.Fx+step,0,10);
+                    break;
+                case 2:
+                    switch(row)
+                    {
+                        case 0: prefs.Language=1-prefs.Language;break;
+                        case 1: prefs.View=Cycle(prefs.View,step,3);break;
+                        case 2: prefs.LessMotion=!prefs.LessMotion;break;
+                        case 3: prefs.Hint=!prefs.Hint;break;
+                        case 4: prefs.Class=Cycle(prefs.Class,step,3);break;
+                    }
+                    break;
+            }
+            Save();
+        }
+
+        void Retry()
+        {
+            if(Online) {StartRoom();return;}
+            var mode=run.Race.Mode;
+            if(mode==Mode.Cup && run.Posted) cup.Start(cup.First);
+            Launch(mode,mode==Mode.Cup?cup.Venue:Track.Id);
+        }
+
+        /// <summary>One owner for transitions. Single-player records never pass through the LAN state machine.</summary>
+        internal void Act(Op action,int value=0)
+        {
+            switch(action)
+            {
+                case Op.Back: Back();break;
+                case Op.Home: GoHome();break;
+                case Op.Close: page=Page.Exit;break;
+                case Op.Quit: if(!Browser) Application.Quit();break;
+                case Op.Start:
+                    if(EventMode==Mode.Cup) cup.Start(prefs.Course);
+                    Launch(EventMode,prefs.Course);break;
+                case Op.PreviousCourse: case Op.NextCourse:
+                    prefs.Course=Cycle(prefs.Course,action==Op.NextCourse?1:-1,3);
+                    ShowCourse(prefs.Course);Save();break;
+                case Op.Manual: page=Page.Manual; break;
+                case Op.Hangar: page=Page.Hangar;break;
+                case Op.Settings: deck.Tab=deck.Row=0; returnTo=page;page=Page.Setting;break;
+                case Op.Display: deck.Tab=value;deck.Row=0;break;
+                case Op.Tune: Tune(value);break;
+                case Op.Mute: prefs.Muted=!prefs.Muted;Save();break;
+                case Op.Expand: Fullscreen();break;
+                case Op.Event: page=Page.Event; break;
+                case Op.Difficulty: prefs.Class=Cycle(prefs.Class,value,3);Save();break;
+                case Op.Pick:
+                    if(page==Page.Listening) {if(reply.Tap()) radio.Cup();break;}
+                    if(page==Page.Event) {prefs.Event=value;ShowCourse(prefs.Course);}
+                    else if(page==Page.Hangar) prefs.Skin=value;
+                    Save();break;
+                case Op.Camera: prefs.View=(prefs.View+1)%3;Save();break;
+                case Op.Assist: if(!Online && page==Page.Race) run.Auto=!run.Auto;break;
+                case Op.Pause: page=Page.Pause;break;
+                case Op.Resume: page=Page.Race;break;
+                case Op.Watch:
+                    if((page==Page.Finish || page==Page.Replay) && run.Race.Recap?.Ready==true)
+                    {
+                        run.Race.Recap.Restart(prefs.LessMotion);
+                        freezeTime=0;page=Page.Replay;
+                    }
+                    break;
+                case Op.Freeze:
+                    if(page==Page.Replay)
+                    {
+                        var roll=run.Race.Recap;
+                        roll.Paused=!roll.Paused;
+                        if(!roll.Paused && roll.Clock>=FinishReplay.Duration) {roll.Seek(0);freezeTime=0;}
+                    }
+                    break;
+                case Op.Seek:
+                    if(page==Page.Replay)
+                    {
+                        run.Race.Recap.Seek(value*.001f);
+                        run.Race.Recap.Paused=true;
+                        freezeTime=0;
+                    }
+                    break;
+                case Op.Cut: if(page==Page.Replay) run.Race.Recap.Chase=!run.Race.Recap.Chase;break;
+                case Op.Retry: Retry();break;
+                case Op.Next:
+                    if(run.Story!=null) Brief(run.Story.Chapter+1);
+                    else {cup.Next();Launch(Mode.Cup,cup.Venue);}
+                    break;
+                case Op.Story:
+                    if(prefs.StoryDone && prefs.Chapter==2) { page=Page.Finale;reply=null;playback=null; }
+                    else Brief(prefs.Chapter);
+                    break;
+                case Op.ReplayStory: prefs.StoryDone=false;Brief(0);break;
+                case Op.PlayStory: Launch(Mode.Story,prefs.Chapter);break;
+                case Op.Reply: reply=new Reply();page=Page.Listening;break;
+                case Op.LeaveBlank: SignOff("");break;
+                case Op.Confirm: ListenBack();break;
+                case Op.Local: OpenLan();break;
+                case Op.HostDuel: Host(Mode.Versus);break;
+                case Op.HostRelay: Host(Mode.Relay);break;
+                case Op.LanNext: case Op.LanPrev: CycleAdapter(action==Op.LanNext?1:-1);break;
+                case Op.Join: Connect(Browser?invite:address);break;
+                case Op.BeginRoom: StartRoom();break;
+                case Op.Leave: LeaveLobby();break;
+                case Op.Copy: CopyInvite();break;
+            }
+        }
+    }
+}

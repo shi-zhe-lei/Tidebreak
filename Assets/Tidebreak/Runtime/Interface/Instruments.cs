@@ -1,0 +1,293 @@
+using System;
+using UnityEngine;
+using static UnityEngine.Mathf;
+using static Tidebreak.Canvas2D;
+
+namespace Tidebreak
+{
+    internal sealed partial class Deck
+    {
+        public static string Timecode(float seconds)
+        {
+            int ms=RoundToInt(Max(0,seconds)*1_000);
+            return $"{ms/60_000:00}:{ms/1_000%60:00}.{ms%1_000:000}";
+        }
+
+        string PilotLabel(Race race,Pilot p)
+        {
+            if(p==race.Me) return T("你","YOU");
+            return race.Network?"P"+(p.Id+1):Race.Names[p.Id];
+        }
+
+        /// <summary>Visual warnings make every important audio cue playable while muted.</summary>
+        string SignalText(RegattaRun game)
+        {
+            var kind=game.Cue;
+            string label=kind switch {
+                Signal.Gate=>T("穿门","GATE"),Signal.Perfect=>T("正中","PERFECT"),
+                Signal.Air=>T("高空穿门","SKY GATE"),Signal.Skim=>T("擦身而过","NEAR MISS"),
+                Signal.Vault=>T("越障","VAULT"),Signal.Ramp=>T("飞跃","TAKEOFF"),
+                Signal.Impact=>T("撞上拦杆","IMPACT"), Signal.Rail=>T("触碰浮标","RAIL HIT"),
+                Signal.LastLap=>T("最后一圈","FINAL LAP"), Signal.Linked=>T("同步成功","LINKED"),
+                _=>""
+            };
+            if(game.SignalValue>0 && kind!=Signal.LastLap && kind!=Signal.Linked) label+="   +"+(int)game.SignalValue;
+            return label;
+        }
+
+        void Banner(string text,float y,Color32 color,float size=23)
+        {
+            if(string.IsNullOrEmpty(text)) return;
+            float w=Min(W-46,ui.Measure(text,size,false,.62f)+46);
+            ui.Rect(M-w*.5f-4,y-24,w,48,C(0x02142a,206),9);
+            ui.Text(text,M,y,size,color,false,.5f,.62f,w-20);
+        }
+
+        /// <summary>Bow-mount guidance always takes priority over the move list and transient combo text.</summary>
+        void Prompts(RegattaRun game,bool touch)
+        {
+            var race=game.Race; var p=race.Me;
+            if(p.Finish>0)
+            {
+                Banner(T("已抵达，等待其他船手","FINISHED   /   WAITING FOR CREW"),H*.28f,Lime);
+                return;
+            }
+            if(game.Countdown>0 || race.Time<.74f)
+            {
+                string n=game.Countdown>0?CeilToInt(game.Countdown).ToString():"GO";
+                ui.Text(n,M,H*.38f+6,192,C(0x001d30,170),true,.5f);
+                ui.Text(n,M,H*.38f,192,game.Countdown>0?Milk:Lime,true,.5f);
+                if(game.Countdown>0)
+                    Banner(T(race.Track.Spec.Chinese,race.Track.Spec.English.ToUpperInvariant()),H*.219f,Milk);
+                return;
+            }
+            var line=race.Ahead(p,out float gap);
+            float y=Tall?H*.244f:170;
+            var story=game.Story;
+            if(story!=null && p.S>story.Start-280 && (p.S<story.End+180 || story.Remaining>0))
+            {
+                if(story.Remaining>0)
+                {
+                    string words=story.Chapter==0?T("叮，叮。搪瓷杯响了两声。","Ting, ting. An enamel cup."):
+                        story.Chapter==1?T("船壳上，三下敲击声。","Three knocks on the hull."):T("咔嗒。录音停了。","Click. The tape stops.");
+                    Banner(words,y,Lime);return;
+                }
+                if(!story.Heard && p.S<story.End)
+                {
+                    string how=p.S<story.Start?T("前方黄帆  ·  松开油门听一听","YELLOW SAILS   /   RELEASE THROTTLE"):
+                        T("松开油门  ·  听海","COAST AND LISTEN");
+                    Banner(how,y,Lime);
+                    ui.Rect(M-136,y+22,272,4,Ink);ui.Rect(M-136,y+22,272*Clamp01(story.HeardTime/.94f),4,Lime);
+                    return;
+                }
+            }
+            if(story==null && !game.Auto && gap<Max(80,p.V*1.86f) && gap>1)
+            {
+                bool jump=line.Kind==Feature.Air || (line.Kind==Feature.Boom && Abs(line.X-p.X)<line.Radius+1.5f);
+                if(jump)
+                {
+                    string target=line.Kind==Feature.Boom?T("红色拦杆","BARRIER"):T("高空门","SKY GATE");
+                    bool now=gap<p.V*.84f && p.H<.25f;
+                    if(p.H>.24f) return;
+                    string jumpKey=touch?T("跳跃","JUMP"):T("空格跳跃","SPACE");
+                    Banner(now?jumpKey:target+"    "+CeilToInt(gap)+" M",y,now?Lime:Milk);return;
+                }
+            }
+            if(game.Notice>.1f)
+            {
+                string notice=SignalText(game);
+                if(notice!="")
+                    Banner(notice,y,game.Cue==Signal.Rail||game.Cue==Signal.Impact?Ember:Lime);
+            }
+            else if(p.Draft>.5f) Banner(T("尾流充能","DRAFT   +   ENERGY"),y,Sky,20);
+            if(race.Mode==Mode.Relay && !Tall && !touch)
+            {
+                var mate=race.Pilots[1-p.Id];
+                float delta=p.S-mate.S;
+                if(Abs(delta)>103 && mate.Finish<=0 && race.Links<race.LinkTarget)
+                {
+                    string call=delta>0?T("稍等队友","EASE OFF"):T("追上队友","CLOSE THE GAP");
+                    Banner(call+"   /   "+RoundToInt(Abs(delta))+" M",H-81,Ice,19);
+                    return;
+                }
+            }
+            if(options.Hint && !game.Auto && !touch && !Tall && race.Time<12)
+            {
+                string tip=race.Time<5?T("A  D  转向      W  加速      S  制动","A  D   STEER      W   THROTTLE      S   BRAKE"):
+                    T("穿蓝门充能      按住 SHIFT 冲刺","BLUE GATES RECHARGE      HOLD SHIFT TO BOOST");
+                Banner(tip,H-81,Milk,19);
+            }
+        }
+
+        public void RaceHud(RegattaRun game,Flotilla world,Tour cup,bool touch,bool passive)
+        {
+            var race=game.Race;var p=race.Me;
+            float edge=Max(28,Pad*.66f);
+            ui.Fade(0,0,W,211,C(0x03132c,216),A(Ink,0),true);
+            ui.Fade(0,0,W,115,C(0x03132c,92),A(Ink,0),true);
+            ui.Fade(0,H-266,W,266,A(Ink,0),C(0x021429,157),true);
+            if(game.Impact>0)
+            {
+                ui.Fade(0,0,W*.22f,H,A(Ember,(int)(171*game.Impact)),A(Ember,0));
+                ui.Fade(W*.78f,0,W*.22f,H,A(Ember,0),A(Ember,(int)(171*game.Impact)));
+            }
+            if(game.Flash>0 || world.Power>.2f)
+            {
+                float level=Max(game.Flash*.9f,world.Power);
+                ui.Fade(0,0,W*.12f,H,A(Sky,(int)(75*level)),A(Sky,0));
+                ui.Fade(W*.88f,0,W*.12f,H,A(Sky,0),A(Sky,(int)(75*level)));
+                if(!options.LessMotion)
+                    for(int i=0;i<26;i++)
+                    {
+                        float rad=Repeat(race.Time*(1.13f+i*.025f)+i*.151f,1);
+                        float a=(i+1)*2.39996f;
+                        var dir=P(Cos(a)*W,Sin(a)*H);
+                        var origin=P(M,H*.52f);
+                        ui.Line(origin+dir*(.38f+rad*.24f),origin+dir*(.47f+rad*.28f),1.1f,A(Milk,(int)(91*level*Sin(rad*PI))));
+                    }
+            }
+            bool pair=race.Mode==Mode.Relay;
+            bool solo=race.Mode==Mode.TimeTrial||game.Story!=null;
+            float top=Tall?60:72;
+            string label=pair?T("同步门","LINKS"):solo?T("航程","DISTANCE"):T("名次","POSITION");
+            ui.Text(label,edge,top-33,19,Ice,false,0,2);
+            float w=ui.Text(solo?FloorToInt(p.S/race.Total*100)+"%":(pair?race.Links:p.Place).ToString(),
+                edge-2,top+14,solo?56:79,Lime,true);
+            if(!solo) ui.Text("/ "+(pair?race.LinkTarget:race.Pilots.Length),edge+w+8,top+19,39,Milk,true);
+            if(!Tall)
+            {
+                ui.Rect(edge+137,top-34,2,67,A(Milk,119),7);
+                string title=race.Mode==Mode.Cup?T("杯赛","CUP")+"    "+(cup.Leg+1)+" / 3":T(race.Track.Spec.Chinese,race.Track.Spec.English);
+                ui.Text(title,edge+165,top-24,22,Milk,false,0,1);
+                string lap=game.Story==null?T("圈数  ","LAP  ")+p.Lap+" / "+race.LapCount:T("空白六秒","SIX SECONDS");
+                ui.Text(lap,edge+164,top+14,24,Ice,false,0,.8f);
+            }
+            float end=W-edge;
+            ui.Text(Timecode(p.Finish>0?p.Finish:race.Time),end-86,top-11,46,Milk,true,1,.62f);
+            string sub=game.Auto?T("自动领航","AUTOPILOT"):race.Network?"P"+(p.Id+1)+"   /   LAN":
+                p.FirstLap>0?"L1   "+Timecode(p.FirstLap):T("得分  ","SCORE  ")+p.Score.ToString("00000");
+            ui.Text(sub,end-88,top+31,18,game.Auto?Lime:Ice,false,1,1.1f);
+            if(!passive) IconButton(end-24,top,Mark.Pause,Op.Pause,53);
+            if(!Tall)
+            {
+                float d=Min(382f,W*.263f);
+                ui.Rect(M-d*.5f,52,d,4,A(Milk,124));
+                ui.Rect(M-d*.5f,52,d*p.S/race.Total,4,Lime);
+                if(race.LapCount>1) ui.Rect(M-1.6f,47,3.2f,14,Milk);
+                if(game.Story!=null) ui.Rect(M-d*.5f+d*game.Story.Start/race.Total,47,14,14,C(0xffac20));
+                ui.Dot(M-d*.5f+d*p.S/race.Total,54,6.3f,Lime);
+                if(p.Chain>1) ui.Text("×"+p.Chain+"    "+T("连续穿门","GATE CHAIN"),M,86,18,Milk,false,.5f,1.3f);
+            }
+            else ui.Text(game.Story!=null?T("空白六秒","SIX SECONDS"):"LAP  "+p.Lap+"/"+race.LapCount,edge,top+72,21,Milk);
+
+            foreach(var rival in race.Pilots)
+            {
+                if(rival==p || Abs(rival.S-p.S)>151) continue;
+                var projected=world.Project(world.Boat(rival.Id)+Vector3.up*2.9f);
+                if(projected.z<3 || projected.y<.29f || projected.y>.79f || projected.x<.07f || projected.x>.93f) continue;
+                float sx=projected.x*W,sy=H*(1-projected.y)-12;
+                var accent=pair?Sky:Milk;
+                ui.Tri(P(sx-6,sy-2),P(sx+6,sy-2),P(sx,sy+5),accent);
+                if(projected.z<64)
+                {
+                    ui.Rect(sx-42,sy-34,79,25,C(0x04182e,177),4);
+                    ui.Text(PilotLabel(race,rival),sx,sy-22,17,accent,true,.5f,1.7f);
+                }
+            }
+            float by=H-(touch?(Tall?388:265):106), ex=end-10;
+            if(!Tall)
+            {
+                ui.Shade(edge+92,by-19,149,145,A(Ink,161));
+                RouteMap(race.Track,race,edge+92,by-19,157,A(Milk,212));
+            }
+            float kmh=p.V*3.6f;
+            ui.Shade(ex-103,by-13,282,175,C(0x04142e,174));
+            ui.Text(Mathf.RoundToInt(kmh).ToString("000"),ex-67,by-51,99,A(Ink,139),true,1,-1.7f);
+            ui.Text("KM/H",ex,by-51,20,Milk,false,1,.8f);
+            ui.Text(Mathf.RoundToInt(kmh).ToString("000"),ex-68,by-55,99,p.Boost?Lime:Milk,true,1,-1.7f);
+            ui.Text(Clamp(RoundToInt(p.Energy),0,100)+"%",ex,by+29,20,Milk,false,1);
+            float start=ex-273;
+            marks.Draw(Mark.Bolt,start+6,by+27,31,p.Boost?Lime:Sky);
+            for(int i=0;i<16;i++)
+            {
+                float u=start+28+i*11.3f;
+                ui.Rect(u,by+15,8.7f,23,p.Energy/100*16>i?(p.Boost?Lime:Sky):A(Milk,71),5);
+            }
+            if(!passive) Prompts(game,touch);
+        }
+
+        static readonly string Adapter=AdapterLabel(SystemInfo.graphicsDeviceName);
+
+        /// <summary>Keep the identifying model number when the device name is wider than the FPS header.</summary>
+        internal static string AdapterLabel(string device)
+        {
+            if(string.IsNullOrWhiteSpace(device)) return "--";
+            if(device.StartsWith("ANGLE (",StringComparison.Ordinal)) return "WebGL 2";
+            return device.Replace("NVIDIA GeForce ","").Replace(" Laptop GPU","")
+                .Replace("(R)","").Replace("(TM)","").Replace(" Graphics","")
+                .Replace("AMD Radeon ","Radeon ").Trim();
+        }
+
+        /// <summary>Show actual frame durations against the current display budget. No inferred cap on the web.</summary>
+        void FrameGraph(Telemetry performance,float x,float bottom)
+        {
+            int limit=options.FrameCap;
+            float budget=limit>0?1_000f/limit:Max(1,performance.Average);
+            ui.Rect(x,bottom-31,208,31,C(0x1a3a57,173));
+            for(int col=0;col<Telemetry.Bars;col++)
+            {
+                float ms=performance.Peak(col);
+                if(ms<=0) continue;
+                float h=Clamp(13*ms/budget,1,31);
+                ui.Rect(x+col*4,bottom-h,3,h,limit>0 && ms>budget*1.5f?C(0xff9862):Sky);
+            }
+            if(limit>0) ui.Rect(x,bottom-13,208,1.5f,A(Lime,212));
+        }
+
+        public void Stats(Telemetry performance,Horizon horizon,int ping,bool playing)
+        {
+            if(options.Stats==0) return;
+            float x=18,y=playing?157:118;
+            bool full=options.Stats==2;
+            float left=playing?x:W-258;
+            float width=full?240:133;
+            if(!playing && !full) left=W-151;
+            int height=full?267:43;
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if(full) height+=23;
+#endif
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if(full) height+=23;
+#endif
+            ui.Rect(left,y,width,height,C(0x020c19,209));
+            ui.Rect(left,y,3,height,Lime);
+            ui.Text(performance.Samples<8?"-- FPS":$"{performance.Fps:F0} FPS",left+16,y+21,23,Lime,false,0,.47f,100);
+            if(!full) return;
+            ui.Text(Adapter,left+223,y+21,16,Milk,false,1,0,103);
+            FrameGraph(performance,left+16,y+height-11);
+            string Timed(double v)=>v>0.01?v.ToString("F1")+" ms":"--";
+            void Pair(int row,string title,string value)
+            {
+                ui.Text(title,left+16,y+50+row*23,16,Soft);
+                ui.Text(value,left+223,y+50+row*23,16,Milk,false,1);
+            }
+            Pair(0,"FRAME / P99",$"{performance.Average:F1} / {performance.Tail:F1} ms");
+            Pair(1,"CPU / GPU",Timed(performance.Cpu)+" / "+Timed(performance.Gpu));
+            Pair(2,"SCREEN",$"{Screen.width} × {Screen.height}");
+            Pair(3,"RENDER",$"{horizon.RenderScale*100:F0}%  /  "+Preset(options.Quality));
+            Pair(4,"URP / DISPLAY",horizon.HdrInternal ?
+                (Horizon.HdrActive?"HDR / HDR":"HDR / SDR"):"-- / SDR");
+            Pair(5,"UNITY MEM",performance.Memory>0?performance.Memory+" MB":"--");
+            Pair(6,ping>=0?"LAN RTT":"CLOCK",ping>=0?ping+" ms":"120 Hz");
+            Pair(7,"API",SystemInfo.graphicsDeviceType.ToString());
+#if !UNITY_WEBGL || UNITY_EDITOR
+            Pair(8,"HZ / CAP",options.Refresh>0?$"{options.Refresh} Hz / {options.FrameCap} FPS":"--");
+#endif
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            var display=WindowsDisplay.Current;
+            Pair(9,"WINDOWS",display.Output==WindowsDisplay.Mode.Unknown?"--":
+                (display.Output==WindowsDisplay.Mode.Hdr?"HDR":"SDR")+"  /  "+display.Bits+" BIT");
+#endif
+        }
+    }
+}

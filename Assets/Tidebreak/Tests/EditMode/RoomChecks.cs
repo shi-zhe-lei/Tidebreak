@@ -1,0 +1,134 @@
+using System;
+using System.Net;
+using NUnit.Framework;
+using UnityEngine;
+using Tidebreak.Net;
+
+namespace Tidebreak.Tests
+{
+    public class RoomChecks
+    {
+        Room room;
+        readonly string code="482751";
+
+        [SetUp]
+        public void SetUp()=>room=new Room(code,Mode.Versus,new Course(0),1);
+
+        Request Guest()=>new Request{code=code,peer=Guid.NewGuid().ToString("N"),serial=1,join=true};
+        Snapshot Send(Request command,double time=0)=>JsonUtility.FromJson<Snapshot>(room.Dispatch(JsonUtility.ToJson(command),time));
+
+        [TestCase("http://127.0.0.1:37691/?join=482751",true)]
+        [TestCase("127.0.0.1:37700/482751",true)]
+        [TestCase("http://example.org:37691/?join=482751",false)]
+        [TestCase("http://192.0.2.42:37691/?join=482751",false)]
+        [TestCase("127.0.0.1:37691/48275",false)]
+        [TestCase("127.0.0.1:37701/482751",false)]
+        [TestCase("127.0.0.1:37691/482751#hash",false)]
+        [TestCase("https://127.0.0.1:37691/482751",false)]
+        public void InviteOnlySelectsLocalGameEndpoints(string link,bool valid)
+        {
+            Assert.AreEqual(valid,Wire.Address(link,out var address,out string key));
+            if(valid) {Assert.IsTrue(address.EndsWith("/sync")); Assert.AreEqual(code,key);}
+        }
+
+        [Test]
+        public void DeniedPacketsDoNotCreateOrStartASeat()
+        {
+            Assert.IsFalse(room.Start());
+            var guest=Guest();
+            guest.code="000000"; Assert.AreEqual("code",Send(guest).error);
+            guest.code=code;guest.version=-1;Assert.AreEqual("version",Send(guest).error);
+            Assert.IsTrue(room.Dispatch(new string('a',1_025),0).Contains("malformed"));
+            Assert.AreEqual(1,room.Seats);
+        }
+
+        [TestCase(Mode.Versus,6)]
+        [TestCase(Mode.Relay,2)]
+        public void CapacityAndRepeatedJoins(Mode mode,int count)
+        {
+            room=new Room(code,mode,new Course(1),2);
+            var first=Guest(); Assert.AreEqual(1,Send(first).seat);Assert.AreEqual(1,Send(first).seat);
+            for(int i=2;i<count;i++) Assert.AreEqual(i,Send(Guest()).seat);
+            Assert.AreEqual(count,room.Seats);
+            Assert.AreEqual("full",Send(Guest()).error);
+            Assert.IsTrue(room.Start());Assert.IsFalse(room.Start());
+            Assert.AreEqual("started",Send(Guest()).error);
+            Assert.IsTrue(Follower.Valid(Send(first)));
+        }
+
+        [Test]
+        public void LostGuestReturnsTheWholeCrewToTheLobby()
+        {
+            var first=Guest(); var second=Guest();
+            Send(first);Send(second);room.Start();
+            Send(second,9);
+            room.Update(Room.Timeout+.1,.04f,default);
+            Assert.AreEqual(2,room.Seats);
+            Assert.IsNull(room.Run); Assert.AreEqual("left",room.Alert);
+            first.join=false; Assert.AreEqual("expired",Send(first,17).error);
+            Assert.AreEqual(1,Send(second,17).seat);
+            Assert.IsTrue(room.Start()); Assert.Greater(room.Heat,1);
+            second.leave=true; Send(second,18);
+            Assert.IsNull(room.Run);Assert.IsFalse(room.Start());
+        }
+
+        [Test]
+        public void PendingJumpSurvivesMultiplePacketsAndIsNotDuplicated()
+        {
+            var player=Guest(); Send(player);room.Start();room.Run.Countdown=0;
+            var boat=room.Run.Race.Pilots[1];boat.V=54;
+            player.heat=room.Heat;player.join=false; player.jumps=1;
+            player.serial=2;Send(player);
+            player.serial=3;Send(player);
+            room.Update(.01,.001f,default);
+            Assert.AreEqual(0,boat.Jumps);
+            room.Update(.02,.01f,default);
+            Assert.AreEqual(1,boat.Jumps);
+            room.Update(.06,1.6f,default);
+            player.serial=4;Send(player,.06);
+            room.Update(.07,.2f,default);
+            Assert.AreEqual(1,boat.Jumps);
+        }
+
+        [Test]
+        public void ObsoleteHeatAndOutOfOrderControlsCannotRewriteAnInput()
+        {
+            var player=Guest();Send(player);room.Start();room.Run.Countdown=0;
+            player.heat=room.Heat;player.serial=3;player.buttons=1;player.axis=-180;Send(player);
+            player.serial=2;player.axis=100;Send(player);
+            player.serial=4;player.heat=0;Send(player);
+            room.Update(.1f,.15f,default);
+            var pilot=room.Run.Race.Pilots[1];
+            Assert.Less(pilot.Steer,-.5f);
+            room.Update(.8,.23f,default);
+            Assert.Greater(pilot.Steer,-.1f);
+        }
+
+        [Test]
+        public void IncomingSnapshotsHaveBoundedValues()
+        {
+            var player=Guest();Send(player);room.Start();
+            var snapshot=Send(player); Assert.IsTrue(Follower.Valid(snapshot));
+            snapshot.seat=12; Assert.IsFalse(Follower.Valid(snapshot));snapshot.seat=1;
+            snapshot.boats[1].X=float.PositiveInfinity;Assert.IsFalse(Follower.Valid(snapshot));
+            snapshot.boats[1].X=0;snapshot.boats[1].Next=-9;Assert.IsFalse(Follower.Valid(snapshot));
+        }
+
+        [Test]
+        public void LoopbackIsIsolatedAndListenerCanReopenTheSamePort()
+        {
+            var local=LanAdapter.Loopback;
+            Assert.IsTrue(local.Accept(IPAddress.Loopback));
+            Assert.IsFalse(local.Accept(IPAddress.Parse("192.0.2.4")));
+            int port;
+            using(var a=new Harbour(room,local,null))
+            {
+                port=a.Port;Assert.IsFalse(a.WebReady);
+                using var b=new Harbour(room,local,null);
+                Assert.AreNotEqual(a.Port,b.Port);
+            }
+            using var c=new Harbour(room,local,null);
+            Assert.AreEqual(port,c.Port);
+        }
+    }
+}

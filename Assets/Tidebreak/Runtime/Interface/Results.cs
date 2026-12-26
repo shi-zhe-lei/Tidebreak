@@ -1,0 +1,190 @@
+using UnityEngine;
+using static UnityEngine.Mathf;
+using static Tidebreak.Canvas2D;
+
+namespace Tidebreak
+{
+    internal sealed partial class Deck
+    {
+        public void Briefing(int chapter,RegattaRun completed=null)
+        {
+            bool arrival=completed!=null;
+            bool en=En;
+            string title=arrival?Story.Title(chapter,en):T("空白六秒","SIX SECONDS");
+            Modal(T("故事航线","STORY")+"    /    "+Index(chapter+1)+"   —   03",title,836,655);
+            var place=CourseSpec.List[chapter];
+            string label=T(place.Chinese,place.English.ToUpperInvariant());
+            marks.Draw(arrival?Mark.Sound:Mark.Pin,px+61,py+202,33,Lime);
+            ui.Text(label+"    /    "+(arrival?Timecode(completed.Race.Me.Finish):Story.Title(chapter,en)),
+                px+94,py+201,23,Lime,false,0,.83f,panelW-148);
+            var copy=arrival?Story.Clue(chapter,completed.Story.Heard,en):Story.Intro(chapter,en);
+            for(int i=0;i<copy.Length;i++)
+                ui.Text(copy[i],px+48,py+278+i*54,En?28:26,Milk,false,0,.94f,panelW-96);
+            if(arrival)
+            {
+                TapeLine(px+55,py+455,panelW-117,Repeat(Time.unscaledTime,6f)/6,chapter+2);
+                if(chapter==2)
+                {
+                    float w=(panelW-124)*.5f;
+                    Button(px+46,py+544,w,65,T("留下节奏","TAP BACK"),Mark.Sound,Op.Reply,true);
+                    Button(px+71+w,py+544,w,65,T("保留空白","SILENCE"),Mark.Next,Op.LeaveBlank);
+                }
+                else Button(px+43,py+544,panelW-101,65,T("下一站","NEXT STOP"),Mark.Next,Op.Next,true);
+            }
+            else
+            {
+                ui.Rect(px+46,py+442,panelW-92,60,C(0x15344b));
+                ui.Text(T("见到黄帆，松开油门听一听。","When you see yellow sails, release the throttle."),
+                    px+67,py+472,22,Ice,false,0,.37f,panelW-140);
+                Button(px+43,py+544,panelW-101,65,T("出发","SET OUT"),Mark.Wing,Op.PlayStory,true);
+                if(options.Chapter>0 || options.StoryDone)
+                {
+                    float x=px+panelW-176;
+                    ui.Text(T("回到首章","RESTART"),x,py+97,17,Ice,false,.5f);
+                    if(ui.Click(x-64,py+72,128,50)) Choose(Op.ReplayStory);
+                }
+            }
+        }
+
+        void TapeLine(float x,float y,float width,float progress,int count)
+        {
+            for(int i=0;i<88;i++)
+            {
+                float t=i/87f;
+                float wave=Sin(i*.32f)*.5f+Sin(i*1.4f)*.24f+.61f;
+                float h=3+wave*38*Exp(-Pow(Sin(t*PI*count+.66f)*4,2));
+                ui.Rect(x+width*t,y-h*.5f,3.74f,h,t<progress?Lime:Ice);
+            }
+        }
+
+        public void Epilogue(Reply reply,string saved,bool playback,float clock)
+        {
+            bool live=reply!=null&&!reply.Complete;
+            Modal("06.000 S    /    "+T("岛上电台","ISLAND RADIO"),live?T("轮到你了","YOUR TURN"):T("空白六秒","SIX SECONDS"),836,599);
+            float elapsed=live?reply.Clock:playback?clock:6;
+            float x=px+58,w=panelW-116;
+            ui.Text(live?T("按空格，或点这里敲杯子。","Tap here or press Space to play the cup."):
+                string.IsNullOrEmpty(saved)?T("你留了六秒，给下一位听众。","Six quiet seconds for the next listener."):
+                T("你的节奏，留在了这台收音机里。","Your rhythm stayed on this radio."),M,py+216,27,Milk,false,.5f,.35f,w);
+            ui.Rect(x,py+313,w,3,C(0x456076));
+            for(int i=0;i<=60;i++) ui.Rect(x+i*w/60,py+307,i%10==0?2:1,i%10==0?18:11,Ice);
+            void Beat(float t)
+            {
+                float u=x+w*t/Story.Duration;
+                var color=t<=elapsed?Lime:A(Ice,167);
+                ui.Rect(u-2.5f,py+276,5,73,color); ui.Dot(u,py+276,5,color);
+            }
+            if(live) foreach(float t in reply.Beats) Beat(t);
+            else foreach(float t in Reply.Read(saved)) Beat(t);
+            ui.Rect(x+w*elapsed/Story.Duration-2,py+259,4,106,Milk);
+            if(live && ui.Click(x,py+171,w,213)) Choose(Op.Pick);
+            ui.Text(live||playback?(6-elapsed).ToString("0.0")+" S":T("航程结束","END OF TRANSMISSION"),
+                M,py+409,25,Ice,false,.5f,2);
+            if(!live)
+            {
+                float xr=px+panelW-176;
+                ui.Text(T("重走航线","RESTART"),xr,py+97,18,Ice,false,.5f);
+                if(ui.Click(xr-69,py+72,138,50)) Choose(Op.ReplayStory);
+            }
+            if(live) Button(px+47,py+491,panelW-106,64,T("轻敲","TAP"),Mark.Sound,Op.Pick,true);
+            else
+            {
+                float half=(panelW-129)*.5f;
+                Button(px+47,py+491,half,64,T("返回码头","HOME"),Mark.Home,Op.Home,true);
+                Button(px+69+half,py+491,half,64,playback?T("播放中","PLAYING"):T("再听一次","LISTEN"),Mark.Replay,Op.Confirm);
+            }
+        }
+
+        /// <summary>Rewind one moment from the results. The camera and timeline never issue gameplay inputs.</summary>
+        public void ShowReplay(FinishReplay clip)
+        {
+            float margin=Min(Pad,61),bottom=H-64;
+            ui.Fade(0,0,W,185,C(0x02162d,222),C(0x02162d,0),true);
+            ui.Fade(0,H-204,W,204,C(0x02152a,0),C(0x02152a,231),true);
+            ui.Rect(margin,41,92,33,Lime,7);
+            ui.Text("REPLAY",margin+49,57,18,Ink,false,.5f,1.1f);
+            ui.Text(T("最后六秒","FINAL SIX"),margin+117,57,22,Milk,false,0,2);
+            ui.Text(Timecode(clip.Time),W-margin-85,58,42,Milk,true,1,.7f);
+            IconButton(W-margin-24,57,Mark.Close,Op.Back,52);
+            string number=Index(Livery.All[clip.Me.Skin].Number);
+            ui.Text("#"+number+"   /   "+RoundToInt(clip.Me.V*3.6f)+" KM/H",margin,H-126,27,Milk,true,0,1.1f);
+            ui.Text((clip.Clock-FinishReplay.Duration).ToString("0.000")+" S",W-margin,H-123,23,Milk,false,1,1);
+            IconButton(margin+25,bottom,clip.Paused?Mark.Resume:Mark.Pause,Op.Freeze,54);
+            float w=Tall?142:204;
+            Button(W-margin-w-9,bottom-24,w,48,clip.Chase?T("追尾","CHASE"):T("电影","CINEMA"),Mark.Expand,Op.Cut);
+            float start=margin+88,width=W-margin-w-48-start,portion=clip.Clock/FinishReplay.Duration;
+            ui.Rect(start,bottom-2,width,4,A(Ice,136));
+            ui.Rect(start,bottom-3,width*portion,6,Lime);
+            for(int i=0;i<=6;i++) ui.Rect(start+width*i/6-1,bottom-8,2,16,i<=clip.Clock?Lime:Ice);
+            ui.Dot(start+width*portion,bottom,8,Lime);
+            if(ui.Click(start-12,bottom-25,width+24,50))
+                Choose(Op.Seek,RoundToInt(Clamp01((ui.Pointer.x-start)/width)*6_000));
+        }
+
+        public void Result(RegattaRun game,Tour cup,bool host)
+        {
+            var race=game.Race;var p=race.Me;
+            bool tour=race.Mode==Mode.Cup, last=tour && cup.Leg==2;
+            bool team=race.Mode==Mode.Relay, trial=race.Mode==Mode.TimeTrial;
+            bool linked=race.Links>=race.LinkTarget;
+            bool gold=last?cup.Position==1:p.Place==1;
+            string title=team?(linked?T("同步成功","IN SYNC"):T("再试一次","TRY AGAIN")):
+                trial?T("计时完成","TIME TRIAL"):last?T("杯赛结束","CUP COMPLETE"):gold?T("赢得比赛","VICTORY"):T("冲线","FINISH");
+            Modal(T(race.Track.Spec.Chinese,race.Track.Spec.English.ToUpperInvariant())+
+                (tour?"    /    "+(cup.Leg+1)+" — 3":race.Network?"    /    LAN":""),title,933,744);
+            float x=px+46,w=panelW-92;
+            if(race.Recap?.Ready==true)
+                Button(px+panelW-258,py+81,208,46,T("回看六秒  R","REPLAY   R"),Mark.Resume,Op.Watch);
+            string label=team?race.Links+" / "+race.LinkTarget:trial?Timecode(p.Finish):
+                "#"+(last?cup.Position:p.Place);
+            ui.Text(label,x,py+222,trial?68:92,Lime,true,0,-1,w*.46f);
+            ui.Text(team?T("同步穿门","LINKED GATES"):trial?T("个人用时","TOTAL TIME"):
+                last?T("杯赛总排名","CUP STANDING"):T("本场排名","POSITION"),x+3,py+292,20,Soft,false,0,1.09f);
+            string stats=trial?Mathf.RoundToInt(p.Top*3.6f)+" KM/H":Timecode(p.Finish);
+            ui.Text(stats,px+panelW-46,py+222,65,Milk,true,1,.38f,w*.47f);
+            string tag=game.Auto||race.Assisted||(tour&&cup.Exhibited)?T("领航体验","ASSISTED"):game.Record?
+                T("个人新纪录","NEW PERSONAL BEST"):trial?T("最高速度","PEAK SPEED"):T("用时","TIME");
+            ui.Text(tag,px+panelW-47,py+292,20,game.Record?Lime:Ice,false,1,1);
+            ui.Rect(x,py+327,w,1,A(Ice,100));
+            if(tour || race.Network)
+            {
+                int count=race.Pilots.Length;
+                for(int i=0;i<count;i++)
+                {
+                    var boat=tour?race.Pilots[cup.Order[i]]:race.Order[i];
+                    float sy=py+359+i*40;
+                    var ink=boat==p?Lime:Ice;
+                    if(boat==p) ui.Rect(x,sy-18,w,36,A(Lime,22));
+                    ui.Text("#"+(i+1),x+16,sy,22,ink,true);
+                    ui.Text(PilotLabel(race,boat),x+78,sy,21,ink);
+                    ui.Text(tour?"P"+boat.Place:boat.Gates+" "+T("门","GATES"),x+w*.55f,sy,20,ink);
+                    ui.Text(tour?cup.Scores[boat.Id]+" PTS":Timecode(boat.Finish),x+w-15,sy,22,ink,false,1);
+                }
+                if(team) ui.Text(T("两艇在四秒内穿过同一扇门，计一次同步。","Cross the same gate within four seconds of each other."),
+                    x,py+498,21,Soft,false,0,.35f,w);
+            }
+            else
+            {
+                void Stat(int i,string key,string val)
+                {
+                    float a=x+(i%2)*w*.51f,b=py+379+i/2*77;
+                    ui.Text(key,a,b,19,Ice,false,0,.51f);
+                    ui.Text(val,a+w*.448f,b,31,Milk,true,1);
+                }
+                Stat(0,T("首圈","LAP 1"),Timecode(p.FirstLap));
+                Stat(1,T("末圈","LAP 2"),Timecode(p.Finish-p.FirstLap));
+                Stat(2,T("穿门","GATES"),p.Gates.ToString());
+                Stat(3,T("最多连击","BEST CHAIN"),"× "+p.MaxChain);
+                Stat(4,trial?T("越障","DODGES"):T("最高速度","PEAK SPEED"),trial?p.Dodges.ToString():RoundToInt(p.Top*3.6f)+" KM/H");
+                Stat(5,T("得分","SCORE"),p.Score.ToString());
+            }
+            bool toNext=tour&&!last;
+            string again=toNext?T("下一站","NEXT RACE"):race.Network?
+                (host?T("再来一场","REMATCH"):T("等待房主","WAITING")):T("再来一场","RETRY");
+            float half=(w-42)*.52f;
+            if(!race.Network||host) Button(x,py+642,half,65,again,toNext?Mark.Next:Mark.Replay,toNext?Op.Next:Op.Retry,true);
+            else ui.Text(again,x+17,py+677,23,Lime);
+            Button(x+half+25,py+642,w-half-37,65,race.Network?T("离开房间","LEAVE ROOM"):T("主菜单","HOME"),Mark.Home,Op.Home);
+        }
+    }
+}

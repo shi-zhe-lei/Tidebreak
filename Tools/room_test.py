@@ -1,0 +1,127 @@
+"""Exercise native Tidebreak LAN games using independent loopback Players."""
+import argparse
+import os
+from pathlib import Path
+import plistlib
+import re
+import subprocess
+import time
+
+INVITE = re.compile(r"TIDEBREAK_INVITE http://127\.0\.0\.1:(3769[1-9]|37700)/\?join=(\d{6}) ")
+RESULT = re.compile(
+    r"TIDEBREAK_NET_COMPLETE (\w+) seat=(\d+) heat=(\d+) links=(\d+) order=([\d:,\.]+) tick=(\d+)"
+)
+
+
+def executable(path):
+    """Resolve a local Windows Player or the executable declared by a Mac app."""
+    path = path.resolve(strict=True)
+    if path.suffix == ".app":
+        contents = path / "Contents"
+        name = plistlib.loads((contents / "Info.plist").read_bytes())["CFBundleExecutable"]
+        if Path(name).name != name:
+            raise ValueError("Unexpected Mac executable name")
+        path = contents / "MacOS" / name
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    return path
+
+
+def run_player(exe, log, args, role, address):
+    """Launch a batch-only Player. Hosts in this mode always select loopback."""
+    options = {}
+    if os.name == "nt":
+        info = subprocess.STARTUPINFO()
+        info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        info.wShowWindow = subprocess.SW_HIDE
+        options["startupinfo"] = info
+    command = [str(exe), "-batchmode", "-screen-fullscreen", "0", "-screen-width", "640",
+               "-screen-height", "360", "-job-worker-count", "2", "-logFile", str(log),
+               "-tideseats", str(args.seats), "-tideheats", str(args.heats),
+               "-tidespeed", "3", role, address]
+    return subprocess.Popen(command, cwd=exe.parent, **options)
+
+
+def invitation(process, log):
+    """Accept invitations only on the batch host's numeric loopback endpoint."""
+    until = time.monotonic() + 45
+    while time.monotonic() < until and process.poll() is None:
+        if log.is_file():
+            match = INVITE.search(log.read_text(encoding="utf-8", errors="replace"))
+            if match:
+                port, code = match.groups()
+                return "127.0.0.1:" + port + "/" + code
+        time.sleep(.2)
+    raise RuntimeError("No loopback invitation. See " + str(log))
+
+
+def check(logs, args):
+    """Every heat must be reported exactly once by each seat with identical results."""
+    mode = "Relay" if args.relay else "Versus"
+    by_heat = [{} for _ in range(args.heats)]
+    expected = set(range(args.seats))
+    for log in logs:
+        data = log.read_text(encoding="utf-8", errors="replace")
+        results = RESULT.findall(data)
+        if len(results) != args.heats or "Exception:" in data or "TIDEBREAK_NET Timed out" in data:
+            raise AssertionError("Incomplete race or Player error in " + str(log))
+        for index, (kind, seat, heat, links, order, tick) in enumerate(results):
+            if kind != mode or int(heat) != index + 1 or int(tick) <= 0:
+                raise AssertionError("Unexpected heat in " + str(log))
+            if args.relay and int(links) < 6:
+                raise AssertionError("Crew did not reach the first course link goal")
+            pairs = [entry.split(":") for entry in order.split(",")]
+            if len(pairs) != args.seats or {int(pair[0]) for pair in pairs} != expected:
+                raise AssertionError("Invalid finish order in " + str(log))
+            times = [float(pair[1]) for pair in pairs]
+            if times != sorted(times) or min(times) <= 0:
+                raise AssertionError("Invalid finish times in " + str(log))
+            by_heat[index][int(seat)] = (int(links), order, int(tick))
+    for index, seats in enumerate(by_heat, 1):
+        if set(seats) != expected or len(set(seats.values())) != 1:
+            raise AssertionError(f"Clients disagree in heat {index}: {seats}")
+        links, order, tick = seats[0]
+        print(f"{mode} heat {index} passed on all {args.seats} seats, tick={tick}, links={links}, order={order}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("player", type=Path)
+    parser.add_argument("--logs", type=Path, required=True)
+    parser.add_argument("--seats", type=int, choices=range(2, 7), default=2)
+    parser.add_argument("--heats", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--relay", action="store_true")
+    args = parser.parse_args()
+    if args.relay and args.seats != 2:
+        parser.error("Team mode has exactly two seats")
+    exe = executable(args.player)
+    args.logs = args.logs.resolve()
+    args.logs.mkdir(parents=True, exist_ok=False)
+    logs = [args.logs / f"player-{seat}.log" for seat in range(args.seats)]
+    players = []
+    try:
+        players.append(run_player(exe, logs[0], args, "-tidehost", "relay" if args.relay else "duel"))
+        address = invitation(players[0], logs[0])
+        for log in logs[1:]:
+            players.append(run_player(exe, log, args, "-tidepeer", address))
+        end = time.monotonic() + 245
+        while any(proc.poll() is None for proc in players):
+            if time.monotonic() >= end or any(proc.poll() not in (0, None) for proc in players):
+                raise RuntimeError("Unexpected Player failure. See " + str(args.logs))
+            time.sleep(.25)
+        if any(proc.returncode != 0 for proc in players):
+            raise RuntimeError("Player failed. See " + str(args.logs))
+        check(logs, args)
+    finally:
+        for proc in players:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+
+
+if __name__ == "__main__":
+    main()
