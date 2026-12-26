@@ -34,6 +34,7 @@ namespace Tidebreak.Tests
 #endif
 
         [TestCase(0,3_254)] [TestCase(1,4_351)] [TestCase(2,5_291)]
+        [TestCase(3,6_404)] [TestCase(4,8_982)] [TestCase(5,11_368)]
         public void ContinuousDistanceAndClearInteractionOrder(int index,int metres)
         {
             var c=new Course(index);

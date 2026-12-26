@@ -12,6 +12,8 @@ namespace Tidebreak
         readonly Transform owner;
         readonly Camera lens;
         readonly Material paint=Material("Surface"),memory=Material("Ghost");
+        readonly Material lacquer=Material("Lacquer");
+        readonly FlightRig rig;
         readonly Mesh[] hulls=new Mesh[6];
         readonly MeshRenderer[] ships=new MeshRenderer[6];
         readonly MeshFilter[] filters=new MeshFilter[6];
@@ -23,9 +25,9 @@ namespace Tidebreak
         Course track;
         Coast coast;
         bool home,story,initial;
-        float roll,boost,landing,menuTime,orbit,impact;
+        float roll,boost,landing,menuTime,orbit,impact,manualHold;
         Vector2 displayCurrent;
-        int local;
+        int local,inspection;
         Vector3 splashPoint;
         public Horizon Ocean=>ocean;
         public float Power=>boost;
@@ -37,10 +39,11 @@ namespace Tidebreak
             owner=root; lens=camera; settings=config;
             ocean=new Horizon(lens,settings);
             spray=new Wake(owner,lens);
+            rig=new FlightRig(owner,lacquer);
             for(int i=0;i<6;i++)
             {
                 hulls[i]=Foil.Build(i);
-                ships[i]=Attach(owner,hulls[i],paint);
+                ships[i]=Attach(owner,hulls[i],lacquer);
                 filters[i]=ships[i].GetComponent<MeshFilter>();
                 ships[i].enabled=false;
             }
@@ -50,12 +53,24 @@ namespace Tidebreak
         /// <summary>Replace only the venue. Resetting a run keeps the same coast and six cached craft.</summary>
         public void Open(Course course,bool showroom,bool listening=false)
         {
-            initial=true; boost=landing=impact=roll=orbit=0;
+            initial=true; boost=landing=impact=roll=orbit=manualHold=0;
             if(track==course && home==showroom && story==listening) return;
             track=course; home=showroom; story=listening;
             coast?.Dispose(); coast=new Coast(owner,course,paint,home,story);
             ocean.SetScene(track.Id);
         }
+
+#if UNITY_STANDALONE && !UNITY_EDITOR
+        /// <summary>Dedicated still camera. Recompute all view-dependent reflections after reframing.</summary>
+        public void Photograph(float metres,float height,float yaw,float pitch,float fov)
+        {
+            var f=track.Frame(metres);
+            coast.Tick(4.1f);
+            lens.transform.SetPositionAndRotation(f.Pos+Up*height,f.Rotation*Quaternion.Euler(pitch,yaw,0));
+            lens.fieldOfView=fov;
+            ocean.Frame(4.1f,ships[0].transform,0,0,0);
+        }
+#endif
 
         public void Feedback(Signal type)
         {
@@ -68,8 +83,8 @@ namespace Tidebreak
 
         void Select(int i,int skin)
         {
-            if(filters[i].sharedMesh!=hulls[skin])
-                filters[i].sharedMesh=hulls[skin];
+            var shell=i==local?rig.Hull(skin):hulls[skin];
+            if(filters[i].sharedMesh!=shell) filters[i].sharedMesh=shell;
             ships[i].enabled=true;
         }
 
@@ -85,13 +100,14 @@ namespace Tidebreak
         }
 
         /// <summary>At anchor the boat follows the wave under the bow, stern and both sponsons.</summary>
-        public void Attract(float dt,bool hangar,float drag)
+        public void Attract(float dt,bool hangar,float drag,bool held=false,int detail=0)
         {
             menuTime+=dt;
             float t=menuTime;
             float ratio=lens.aspect, shortness=Clamp01((1.69f-ratio)/.75f);
             float tall=Clamp01((1.1f-ratio)/.38f);
             coast.Tick(t);
+            local=0;
             Select(0,settings.Skin);
             for(int i=1;i<ships.Length;i++) ships[i].enabled=false;
             ghost.enabled=false;
@@ -99,8 +115,21 @@ namespace Tidebreak
             float x=Lerp(hangar?2.32f:2.86f,.13f,tall);
             var pos=V(x,hangar?.36f:.57f,0);
             pos.y+=track.Wave(pos,t)*(hangar?1:.81f);
-            if(hangar) orbit=Repeat(orbit+drag+(settings.LessMotion?0:dt*16),360);
-            else orbit=0;
+            if(hangar)
+            {
+                if(inspection!=detail)
+                {
+                    inspection=detail;
+                    orbit=detail switch {1=>9,2=>188,3=>141,_=>0};
+                    manualHold=2.5f;
+                }
+                // The camera faces +Z. Negative yaw moves the surface nearest the viewer to the right.
+                // Stop the turntable while held, then give the player time to inspect their chosen angle.
+                manualHold=held || drag!=0?2.5f:Max(0,manualHold-dt);
+                float turn=settings.LessMotion || detail>0?0:16*dt*SmoothStep(0,1,1-manualHold*2);
+                orbit=Repeat(orbit-drag+turn,360);
+            }
+            else {inspection=0;orbit=manualHold=0;}
             float yaw=-128+orbit+(hangar?0:Sin(t*.35f)*3);
             float pitch=-3.25f+Sin(t*1.91f)*.58f,bank=3+Sin(t*1.41f)*2;
             if(hangar)
@@ -116,7 +145,25 @@ namespace Tidebreak
             float narrow=Clamp01((1.61f-ratio)/.49f);
             float depth=12.5f+shortness*1.83f+tall*5.7f+narrow*(1-tall)*2.06f;
             lens.fieldOfView=40+shortness*3+tall*7+(hangar?0:Sin(t*.51f)*.57f);
-            if(hangar)
+            if(hangar && detail!=0)
+            {
+                // Keep the pivot in hull space while the player changes heading or livery.
+                var pivot=detail switch {
+                    1=>V(0,1.01f,-.12f),2=>V(1.61f,.451f,-.314f),_=>V(0,.729f,-3.46f)
+                };
+                var aim=hull.TransformPoint(pivot);
+                float angle=detail==1?22:detail==2?31:13.2f;
+                float reach=detail==1?6.65f:detail==2?8.84f:9.52f;
+                float span=detail==1?5.68f:detail==2?8.6f:7.59f;
+                float fov=detail==1?29:detail==2?32:26;
+                reach=Max(reach,span/(2*ratio*Tan(fov*.5f*Deg2Rad)));
+                var pose=Quaternion.Euler(angle,0,0);
+                float width=2*reach*Tan(fov*.5f*Deg2Rad)*ratio;
+                var eye=aim-pose*Fwd*reach-Right*(width*.115f*(1-tall))+Up*(.14f*tall);
+                lens.fieldOfView=fov;
+                lens.transform.SetPositionAndRotation(eye,pose);
+            }
+            else if(hangar)
             {
                 // Keep the full turning circle inside the viewport, including a stern-on view.
                 float halfWidth=Lerp(8.48f,5.94f,tall);
@@ -132,6 +179,7 @@ namespace Tidebreak
             }
             else spray.Begin(t,settings.Quality);
             spray.End();
+            rig.Pose(ships[0],t,hangar?0:58,0,0,settings.LessMotion);
             ocean.Frame(t,hull,0,hangar?0:58,0,displayCurrent,hangar);
         }
 
@@ -185,7 +233,18 @@ namespace Tidebreak
             float pull=SmoothStep(0,1,Clamp01(ready/3));
             bool nose=mode==1 && !finish;
             ships[p.Id].enabled=!nose;
-            if(nose)
+            if(mode==3 && !finish)
+            {
+                // The craft still banks relative to the driver. Hold the horizon through rolls and jump landings.
+                float tilt=settings.LessMotion?.14f:.56f;
+                var heading=frame.Rotation*Quaternion.Euler(Clamp(-p.Vy*.32f,-6,6)*tilt,
+                    p.Steer*3.1f,Clamp(-p.Steer*12,-12,12)*tilt);
+                boat.rotation=heading;
+                lens.fieldOfView=76+aspect*9+fast*3+boost*4;
+                lens.transform.SetPositionAndRotation(boat.TransformPoint(V(0,1.337f,-.274f)),
+                    heading*Quaternion.Euler(5.6f,0,-bank*.13f+p.Steer*3*tilt));
+            }
+            else if(nose)
             {
                 lens.fieldOfView=fov+10;
                 lens.transform.SetPositionAndRotation(boat.position+Up*.96f+frame.Forward*1.9f,
@@ -221,7 +280,7 @@ namespace Tidebreak
                     point.Rotation*Quaternion.Euler(0,recorded.w*9,-recorded.w*14));
             }
             else ghost.enabled=false;
-            DrawWake(time,p,run.Pilots);
+            DrawWake(time,p,run.Pilots,settings.View==3 && !run.Finished);
         }
 
         /// <summary>Render the recorded field with an aerial follow, a water-level tracking shot and a finish camera.</summary>
@@ -272,7 +331,7 @@ namespace Tidebreak
             DrawWake(time,p,clip.Boats);
         }
 
-        void DrawWake(float time,Pilot p,Pilot[] pilots)
+        void DrawWake(float time,Pilot p,Pilot[] pilots,bool inside=false)
         {
             spray.Begin(time,settings.Quality);
             foreach(var pilot in pilots)
@@ -283,6 +342,7 @@ namespace Tidebreak
             }
             if(landing>0) spray.Splash(splashPoint,landing);
             spray.End();
+            rig.Pose(ships[p.Id],time,p.V,p.Steer,boost,settings.LessMotion,inside,p.Energy);
             ocean.Frame(time,ships[p.Id].transform,visualH[p.Id],p.V,boost);
             initial=false;
         }
@@ -290,6 +350,7 @@ namespace Tidebreak
         public void Dispose()
         {
             coast?.Dispose(); spray.Dispose(); ocean.Dispose();
+            rig.Dispose();Object.Destroy(lacquer);
             Object.Destroy(paint);Object.Destroy(memory);
             foreach(var mesh in hulls) Object.Destroy(mesh);
         }

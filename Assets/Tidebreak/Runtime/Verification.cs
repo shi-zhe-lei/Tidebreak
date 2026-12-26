@@ -28,6 +28,8 @@ namespace Tidebreak
         {
             if(!testing) yield break;
             diagnostic=true;
+            if(int.TryParse(Option("-tidecourse"),out int selected) && selected>=0 && selected<CourseSpec.Count)
+                Act(Op.SelectCourse,selected);
             Application.targetFrameRate=-1;
             QualitySettings.vSyncCount=0;
             if(!Application.isBatchMode)
@@ -53,6 +55,9 @@ namespace Tidebreak
             else if(host!=null || client!=null) yield return NetworkCheck(host,client);
             else if(level!=null) yield return Benchmark(int.Parse(level));
             else if(captureRoot!=null && Option("-tidewater")!=null) yield return WaterCheck();
+            else if(captureRoot!=null && Option("-tidecraft")!=null) yield return InspectCraft();
+            else if(captureRoot!=null && Option("-tidevista")!=null) yield return LongViews();
+            else if(captureRoot!=null && Option("-tidecards")!=null) yield return MakeCards();
             else if(captureRoot!=null) yield return Pictures();
             else {Debug.Log("TIDEBREAK_TEST Startup complete");yield return null;}
             if(surface!=null) {Lens.targetTexture=null;surface.Release();Destroy(surface);}
@@ -61,7 +66,7 @@ namespace Tidebreak
 
         partial void TestInput(ref Controls input,ref float dt)
         {
-            if(recording) dt=1/60f;
+            if(recording) {dt=1/60f;helm.Drag=inspectionDrift;}
             else if(hold) dt=0;
             else if(captureRoot!=null && !testPilot) dt=1/60f;
             else dt=Mathf.Min(.1f,dt*multiplier);
@@ -113,7 +118,7 @@ namespace Tidebreak
         {
             hold=true;
             prefs.Muted=true;
-            for(int venue=0;venue<3;venue++)
+            for(int venue=0;venue<CourseSpec.Count;venue++)
             {
                 for(int k=0;k<900;k++) world.Attract(.1f,false,0);
                 Act(Op.Hangar);Act(Op.Pick,venue);
@@ -129,7 +134,7 @@ namespace Tidebreak
                 if(Shader.GetGlobalVector("_SurfaceTravel")!=before) throw new InvalidOperationException("Water moved during rotation.");
                 Act(Op.Back);Act(Op.NextCourse);
             }
-            Debug.Log("TIDEBREAK_WATER 3 venues, 90 degree turns and timed drags passed");
+            Debug.Log($"TIDEBREAK_WATER {CourseSpec.Count} venues, 90 degree turns and timed drags passed");
         }
 
         IEnumerator Pictures()
@@ -138,7 +143,7 @@ namespace Tidebreak
             yield return Shot("dock");
             Act(Op.NextCourse); yield return Shot("sunset");
             Act(Op.NextCourse);yield return Shot("ice");
-            Act(Op.NextCourse);Act(Op.Manual);yield return Shot("guide");
+            Act(Op.SelectCourse,0);Act(Op.Manual);yield return Shot("guide");
             Act(Op.Back);Act(Op.Hangar);Act(Op.Pick,1);yield return Shot("livery");
             Act(Op.Pick,0);Act(Op.Back);Act(Op.Settings);yield return Shot("settings");
             Act(Op.Display,2);Act(Op.Tune,1);yield return Shot("english");
@@ -314,7 +319,7 @@ namespace Tidebreak
                 { Debug.LogError("TIDEBREAK_NET Invalid loopback fixture");Application.Quit(2);yield break; }
                 Connect(client);
             }
-            double deadline=Now+230,joined=-1,finished=-1;
+            double deadline=Now+60+heats*420/multiplier,joined=-1,finished=-1;
             int heat=0;
             bool middle=false;
             var timer=new Stopwatch();
@@ -342,7 +347,7 @@ namespace Tidebreak
                         var r=run.Race;
                         string order=string.Join(",",Array.ConvertAll(r.Order,p=>$"{p.Id}:{p.Finish:F3}"));
                         if(!r.Recap.Ready) throw new InvalidOperationException("Missing local crossing.");
-                        Debug.Log($"TIDEBREAK_NET_COMPLETE {r.Mode} seat={r.LocalId} heat={heat} links={r.Links} order={order} tick={r.Ticks}");
+                        Debug.Log($"TIDEBREAK_NET_COMPLETE {r.Mode} seat={r.LocalId} heat={heat} links={r.Links} order={order} tick={r.Ticks} course={r.Track.Id}");
                         Capture((Hosting?"host":"peer")+"-finish");
                         if(heat<heats && !Hosting) Act(Op.Watch);
                     }

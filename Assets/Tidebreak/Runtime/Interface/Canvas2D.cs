@@ -48,6 +48,7 @@ namespace Tidebreak
             }
             paint=Geo.Material("Overlay");
             paint.mainTexture=font;
+            paint.SetTexture("_Coasts",Resources.Load<Texture2D>("Coasts"));
             mesh=new Mesh{name="Instruments"}; mesh.MarkDynamic();
             renderer=Geo.Attach(owner,mesh,paint,5);
             renderer.sortingOrder=400;
@@ -111,6 +112,17 @@ namespace Tidebreak
             if(w<=0 || h<=0 || c.a==0) return;
             int i=brush.Points.Count;
             Pt(x+slant,y,c);Pt(x+w+slant,y,c);Pt(x+w,y+h,c);Pt(x,y+h,c);brush.QuadIndex(i);
+        }
+
+        /// <summary>Fit one of six live course stills to a card, using a separate UV range in the same draw.</summary>
+        public void Postcard(int id,float x,float y,float w,float h)
+        {
+            int i=brush.Points.Count;
+            float u=2.25f+(id%2)*.5f,v=1-(id/2+.5f)/3f;
+            float a=.248f*Min(1,w/(h*2)),b=.165f*Min(1,2*h/w);
+            Pt(x,y,Milk,u-a,v+b);Pt(x+w,y,Milk,u+a,v+b);
+            Pt(x+w,y+h,Milk,u+a,v-b);Pt(x,y+h,Milk,u-a,v-b);
+            brush.QuadIndex(i);
         }
 
         public void Fade(float x,float y,float w,float h,Color32 a,Color32 b,bool vertical=false)

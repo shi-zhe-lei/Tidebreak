@@ -12,13 +12,13 @@ Shader "Tidebreak/Enamel"
             #pragma target 3.0
             #include "../Shaders/Tide.hlsl"
             struct Input {float3 pos:POSITION; float3 n:NORMAL; float4 c:COLOR; float2 uv:TEXCOORD0;};
-            struct Vary {float4 pos:SV_POSITION; float3 ws:TEXCOORD0; float3 n:TEXCOORD1; float4 c:COLOR; float passage:TEXCOORD2;};
+            struct Vary {float4 pos:SV_POSITION; float3 ws:TEXCOORD0; float3 n:TEXCOORD1; float4 c:COLOR; float passage:TEXCOORD2; float2 uv:TEXCOORD3;};
             Vary vert(Input v)
             {
                 Vary o;
                 o.ws=TransformObjectToWorld(v.pos);
                 o.pos=TransformWorldToHClip(o.ws);
-                o.passage=step(3,v.uv.y);
+                o.passage=step(3,v.uv.y); o.uv=v.uv;
                 o.c=v.c; o.n=TransformObjectToWorldNormal(v.n);
                 return o;
             }
@@ -52,6 +52,27 @@ Shader "Tidebreak/Enamel"
                 float3 col=i.c.rgb*light;
                 col+=_SeaLight.rgb*.12*saturate(-n.y)*saturate(1-i.ws.y*.15);
                 float3 env=lerp(_SeaDeep.rgb*.7,skyColor(ref),smoothstep(-.18,.06,ref.y));
+                if(kind>.037 && kind<.063)
+                {
+                    // Weathered limestone: long runoff streaks with shorter offsets at each bedding layer.
+                    float2 p=float2(i.ws.x+i.ws.z*.63,i.ws.y);
+                    float2 stone=tex2D(_BreakNoise,p*float2(.057,.0091)).rg;
+                    float2 seam=tex2D(_BreakNoise,p*float2(.012,.083)+stone*.037).rg;
+                    float stripe=smoothstep(.62,.86,seam.x);
+                    float moss=smoothstep(.48,.81,stone.y*.67+seam.y*.44);
+                    col*=.84+.29*stone.x+.18*stripe;
+                    col=lerp(col,float3(.159,.379,.192)*light,moss*.63);
+                    col*=.77+.23*smoothstep(.1,3.66,i.ws.y);
+                }
+                if(kind>.07 && kind<.09 && abs(n.y)<.72)
+                {
+                    float rib=frac(i.uv.y*22);
+                    float end=step(.04,i.uv.x)*step(i.uv.x,.96);
+                    float relief=(smoothstep(.04,.28,rib)-smoothstep(.46,.69,rib))*(1-smoothstep(22,81,dist));
+                    col*=.88+.12*end-.16*end*relief;
+                    float label=step(.71,i.uv.x)*step(i.uv.x,.845)*step(.061,i.uv.y)*step(i.uv.y,.224);
+                    col=lerp(col,float3(.89,.89,.78)*light,label*.83);
+                }
                 if(kind>.1)
                 {
                     float metal=1-step(.32,kind);
@@ -66,6 +87,28 @@ Shader "Tidebreak/Enamel"
                         col=lerp(i.c.rgb*float3(.29,.34,.43),env,.15+.59*fresnel+.25*sky);
                         col+=saturate(ref.y)*.26+stripe*.24+pow(highlight,200)*1.5;
                         col+=saturate(.86-dot(v,n))*.38+(.12+.13*sky)*float3(.08,.47,.68);
+                    }
+                    // Office bands are aligned to the facade, including towers on rotated foundations.
+                    if(kind>.76 && kind<.81 && abs(n.y)<.1)
+                    {
+                        float2 grid=float2(dot(i.ws.xz,float2(n.z,-n.x))*.412,i.ws.y*.302);
+                        float2 cell=floor(grid);
+                        float2 edge=abs(frac(grid)-.5);
+                        float random=frac(sin(dot(cell,float2(2.143,41.73)))*345.71);
+                        float pane=1-smoothstep(.32,.44,max(edge.x,edge.y*1.47));
+                        float3 led=lerp(float3(.34,.71,1),float3(1,.62,.28),step(.71,random));
+                        col=i.c.rgb*(.78+.11*sky)+env*(.087+.18*fresnel);
+                        col+=pane*led*smoothstep(.54,.84,random)*(.85-.56*smoothstep(165,550,dist));
+                    }
+                    if(kind>.81 && kind<.84)
+                    {
+                        // Downstream UV motion is independent of the camera and reverses on a replay seek.
+                        float2 p=float2(i.uv.x*1.8,i.uv.y*.32+_Motion.x*.25);
+                        float2 veil=tex2D(_BreakNoise,p).rg;
+                        float stream=tex2D(_BreakNoise,p*float2(.63,1.85)+float2(0,_Motion.x*.18)).r;
+                        float foam=saturate((1-smoothstep(.0,.28,i.uv.y))+.64*smoothstep(.78,1,i.uv.y));
+                        col=lerp(i.c.rgb,float3(.92,1,1),saturate(foam*.83+veil.x*.52+stream*.43));
+                        col+=.19*smoothstep(.36,.71,veil.y+stream*.18);
                     }
                     if(kind>.84) col=i.c.rgb*1.28;
                 }

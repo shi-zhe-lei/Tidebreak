@@ -11,7 +11,7 @@ namespace Tidebreak.Net
     {
         public int version=Wire.Version;
         public string code,peer;
-        public int serial,heat,axis,buttons,jumps;
+        public int serial,heat,axis,buttons,jumps,courseCount;
         public bool join,leave;
         public Controls Decode(bool jump)=>new Controls {
             Steer=Clamp(axis,-100,100)*.01f,Throttle=(buttons&1)!=0,
@@ -152,6 +152,8 @@ namespace Tidebreak.Net
             if(at<0)
             {
                 if(!packet.join) return Wire.Fail("expired");
+                // v1.0 peers omit courseCount. Let them race the original cup without reserving an unusable seat.
+                if(Course.Id>=(packet.courseCount==0 ? 3 : packet.courseCount)) return Wire.Fail("version");
                 if(Run!=null) return Wire.Fail("started");
                 if(Seats>=MaxSeats) return Wire.Fail("full");
                 at=guests.Count;

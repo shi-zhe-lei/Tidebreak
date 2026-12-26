@@ -6,10 +6,11 @@ namespace Tidebreak.Tests
     public class RaceChecks
     {
         [TestCase(0)] [TestCase(1)] [TestCase(2)]
+        [TestCase(3)] [TestCase(4)] [TestCase(5)]
         public void AssistCanReadEveryLineWithoutHittingARecordedBarrier(int id)
         {
             var race=new Race(new Course(id));
-            for(int i=0;i<30_000 && !race.Finished;i++) race.Tick(default,true);
+            for(int i=0;i<60_000 && !race.Finished;i++) race.Tick(default,true);
             Assert.IsTrue(race.Finished);
             Assert.AreEqual(0,race.Me.Bumps);
             Assert.AreEqual(race.Track.Lines.Length*Race.Laps,race.Me.Next);

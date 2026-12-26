@@ -11,7 +11,8 @@ namespace Tidebreak
         public int Leg { get; private set; }
         public int First {get; private set;}
         public bool Exhibited { get; private set; }
-        public int Venue=>(First+Leg)%3;
+        // Both cups start on the selected course and stay inside its own set of three.
+        public int Venue=>First-First%CourseSpec.CupSize+(First+Leg)%CourseSpec.CupSize;
         public int Position=>Array.IndexOf(Order,0)+1;
         bool posted;
 
@@ -20,7 +21,7 @@ namespace Tidebreak
             First=course; Leg=0;posted=Exhibited=false;
             for(int i=0;i<6;i++) {Scores[i]=0; Order[i]=i;}
         }
-        public void Next() { if(posted && Leg<2) {posted=false; Leg++;} }
+        public void Next() { if(posted && Leg<CourseSpec.CupSize-1) {posted=false; Leg++;} }
         public void Add(Race r)
         {
             if(posted || !r.Finished || r.Mode!=Mode.Cup) return;

@@ -15,7 +15,7 @@ namespace Tidebreak
         internal Page ScreenPage=>page;
         internal RegattaRun Current=>run;
         internal Preferences Options=>prefs;
-        readonly Course[] tracks=new Course[3];
+        readonly Course[] tracks=new Course[CourseSpec.Count];
         readonly Tour cup=new Tour();
         readonly Helm helm=new Helm();
         readonly Telemetry stats=new Telemetry();
@@ -180,9 +180,10 @@ namespace Tidebreak
                 float t=run.Race.Time+lead+3-run.Countdown+flyby;
                 world.RaceFrame(run.Race,t,advance,run.Countdown,run.Ghost,lead);
             }
-            else world.Attract(dt,page==Page.Hangar,helm.Drag);
+            else world.Attract(dt,page==Page.Hangar,helm.Drag,helm.Held,deck.Detail);
             switch(page)
             {
+                case Page.Atlas: deck.Atlas(tracks);break;
                 case Page.Home: deck.Home(Track,Time.unscaledTime,personal);break;
                 case Page.Race:
                     deck.RaceHud(run,world,cup,helm.Touch,false);
@@ -204,7 +205,7 @@ namespace Tidebreak
                 case Page.Exit: deck.ExitPrompt();break;
                 case Page.Lan: case Page.Lobby: DrawNetwork();break;
             }
-            if(page!=Page.Replay && (page==Page.Race || page==Page.Home || page==Page.Hangar || !deck.IsCompact))
+            if(page!=Page.Replay && page!=Page.Atlas && (page==Page.Race || page==Page.Home || page==Page.Hangar || !deck.IsCompact))
                 deck.Stats(stats,world.Ocean,peer?.Ping??(Hosting?0:-1),page==Page.Race);
             if(helm.PadCursor) deck.CursorMark();
             deck.End();

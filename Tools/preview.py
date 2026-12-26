@@ -24,6 +24,8 @@ def soundtrack(events, dest):
     """Use actual speed, altitude, boost and race cues to drive the engine and spray buses."""
     duration = len(events) // FPS
     extras = duration == 14
+    voyage = events[0]["view"] == "Race"
+    inspection = extras and not any(row["view"] == "Replay" for row in events)
     t = np.arange(RATE * duration) / RATE
 
     def mix(field):
@@ -33,7 +35,15 @@ def soundtrack(events, dest):
     def fade(start, end):
         return np.clip((t-start) / (end-start), 0, 1)
 
-    if extras:
+    if voyage:
+        active = fade(0, .16)
+        bed = fade(0, .14) * (1-fade(29.2, 30))
+        music = read("Station6")[RATE*10:RATE*10+len(t)] * (bed*.74)[:,None]
+    elif inspection:
+        active = fade(11.27, 11.48)
+        bed = fade(0, .21) * (1-fade(13.38, 14))
+        music = read("Station4")[RATE*8:RATE*8+len(t)] * (bed*.72)[:,None]
+    elif extras:
         active = fade(6.34, 6.64) * (1-fade(12.55, 13.14))
         bed = fade(0, .32) * (1-fade(13, 13.95))
         music = read("Station0")[:len(t)] * (bed*.78)[:,None]
@@ -65,7 +75,7 @@ def soundtrack(events, dest):
                "Rail": "Impact", "Linked": "Perfect", "LastLap": "Gate"}.get(sound, sound)
         level = {"Perfect": .21, "Tick": .32, "Start": .36, "Gate": .25, "Boost": .31}.get(key, .43)
         cue(key, int(row["frame"]) / FPS, level)
-    if not extras:
+    if not extras and not voyage:
         cue("Clue0", 27.16, .57)
     audio = np.tanh(music * 1.33) * (1-fade(duration-.75,duration))[:,None]
     pcm = np.rint(audio * 31900).astype("<i2")

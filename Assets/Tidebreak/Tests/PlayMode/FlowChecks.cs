@@ -47,6 +47,66 @@ namespace Tidebreak.Tests
         }
 
         [UnityTest]
+        public IEnumerator MouseAndTouchPullTheNearSideOfTheHullWithThePointer()
+        {
+            var settings=InputSystem.settings;
+            var oldEditor=settings.editorInputBehaviorInPlayMode;
+            var oldFocus=settings.backgroundBehavior;
+            settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            var mouse=InputSystem.AddDevice<Mouse>();
+            var screen=InputSystem.AddDevice<Touchscreen>();
+            try
+            {
+                app.Act(Op.Hangar);
+                yield return null;
+                var hull=System.Array.Find(app.GetComponentsInChildren<MeshRenderer>(),
+                    r=>r.enabled && r.name.StartsWith("TB")).transform;
+                var point=new Vector2(Screen.width*.62f,Screen.height*.54f);
+                var step=Vector2.right*56;
+                var current=Shader.GetGlobalVector("_SurfaceTravel");
+                foreach(bool touch in new[]{false,true})
+                {
+                    app.Options.LessMotion=touch;
+                    void Drag(Vector2 p,Vector2 delta, UnityEngine.InputSystem.TouchPhase phase)
+                    {
+                        if(touch) InputSystem.QueueStateEvent(screen,new TouchState { touchId=1,position=p,delta=delta,phase=phase });
+                        else InputSystem.QueueStateEvent(mouse,new MouseState {position=p,delta=delta,
+                            buttons=(ushort)(phase==UnityEngine.InputSystem.TouchPhase.Ended?0:1)});
+                    }
+                    Drag(point,Vector2.zero,UnityEngine.InputSystem.TouchPhase.Began);
+                    yield return null;
+                    // Project a point on the side facing the player, not the stern or a particular compass direction.
+                    var mark=hull.InverseTransformPoint(hull.position+Vector3.back*2);
+                    float ScreenX()=>app.Lens.WorldToViewportPoint(hull.TransformPoint(mark)).x;
+                    float before=ScreenX(),initialYaw=hull.eulerAngles.y;
+                    Drag(point+step,step,UnityEngine.InputSystem.TouchPhase.Moved);
+                    yield return null;
+                    Assert.Greater(ScreenX(),before+.001f);
+                    float angle=hull.eulerAngles.y;
+                    yield return null;
+                    Assert.Less(Mathf.Abs(Mathf.DeltaAngle(angle,hull.eulerAngles.y)),.05f);
+                    Drag(point-step,-2*step,UnityEngine.InputSystem.TouchPhase.Moved);
+                    yield return null;
+                    Assert.Less(ScreenX(),before-.001f);
+                    Drag(point,step,UnityEngine.InputSystem.TouchPhase.Moved);
+                    yield return null;
+                    Assert.Less(Mathf.Abs(Mathf.DeltaAngle(initialYaw,hull.eulerAngles.y)),.05f);
+                    Drag(point,Vector2.zero,UnityEngine.InputSystem.TouchPhase.Ended);
+                    yield return null;
+                    Assert.Less(Mathf.Abs(Mathf.DeltaAngle(initialYaw,hull.eulerAngles.y)),.05f);
+                    Assert.AreEqual(current,Shader.GetGlobalVector("_SurfaceTravel"));
+                }
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);InputSystem.RemoveDevice(screen);
+                settings.backgroundBehavior=oldFocus;
+                settings.editorInputBehaviorInPlayMode=oldEditor;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ARealMouseEdgeStartsOneHeatAndEscapeFreezesIt()
         {
             // A batch editor has no focused Game view. Route this fixture's devices to the Player only.
@@ -93,6 +153,82 @@ namespace Tidebreak.Tests
         }
 
         [UnityTest]
+        public IEnumerator AtlasChangesCupAndInspectionLeavesNoVisorInTheDriversView()
+        {
+            app.Act(Op.Atlas);yield return null;
+            Assert.AreEqual(Page.Atlas,app.ScreenPage);
+            app.Act(Op.Back);Assert.AreEqual(0,app.Track.Id);
+            app.Act(Op.Atlas);app.Act(Op.SelectCourse,5);
+            yield return null;
+            Assert.AreEqual(5,app.Track.Id);
+            app.Act(Op.NextCourse); Assert.AreEqual(0,app.Track.Id);
+            app.Act(Op.PreviousCourse);Assert.AreEqual(5,app.Track.Id);
+            yield return null;
+            app.Act(Op.Hangar);
+            yield return null;
+            var current=Shader.GetGlobalVector("_SurfaceTravel");
+            for(int i=0;i<4;i++)
+            {
+                app.Act(Op.Inspect,i);
+                app.Act(Op.Pick,i);
+                yield return null;
+                Assert.AreEqual(current,Shader.GetGlobalVector("_SurfaceTravel"));
+                if(i!=0) Assert.Less(app.Lens.fieldOfView,34);
+            }
+            app.Act(Op.Back);app.Act(Op.Start);yield return null;
+            Assert.AreEqual(11_368,app.Current.Race.Track.Length);
+            var rig=GameObject.Find("Flight surfaces");
+            Assert.NotNull(rig);
+            app.Act(Op.Camera);yield return null;
+            Assert.IsFalse(rig.activeSelf);
+            app.Act(Op.Camera);app.Act(Op.Camera);yield return null;
+            Assert.AreEqual(3,app.Options.View);
+            Assert.IsTrue(rig.activeSelf);
+            var helmet=System.Array.Find(rig.GetComponentsInChildren<MeshRenderer>(),x=>x.name.StartsWith("Pilot /"));
+            Assert.NotNull(helmet);Assert.IsFalse(helmet.enabled);
+            Assert.Less(Vector3.Distance(helmet.transform.position,app.Lens.transform.position),.16f);
+            app.Act(Op.Camera);yield return null;
+            Assert.AreEqual(0,app.Options.View);Assert.IsTrue(helmet.enabled);
+        }
+
+        /// <summary>Reject a stray support, quay, rock or aerial tram inside the playable channel.</summary>
+        [UnityTest]
+        public IEnumerator AllCoastsLeaveTheDrivingCorridorClear()
+        {
+            for(int id=0;id<CourseSpec.Count;id++)
+            {
+                app.Act(Op.SelectCourse,id);app.Act(Op.Start);
+                yield return null;
+                var track=app.Track;
+                var root=GameObject.Find("Course / "+track.Spec.Code);
+                Assert.IsNotNull(root);
+                var channel=new System.Collections.Generic.HashSet<Vector2Int>();
+                Vector2Int Cell(Vector3 v)=>new Vector2Int(Mathf.RoundToInt(v.x*.5f),Mathf.RoundToInt(v.z*.5f));
+                for(int s=0;s<track.Length;s++)
+                    for(int x=-(int)track.Width+1;x<track.Width;x++) channel.Add(Cell(track.Frame(s,x).Pos));
+                int verts=0,faces=0,draws=0,hits=0;
+                string first="";
+                foreach(var part in root.GetComponentsInChildren<MeshFilter>())
+                {
+                    var mesh=part.sharedMesh;
+                    verts+=mesh.vertexCount;faces+=(int)mesh.GetIndexCount(0)/3;draws++;
+                    if(part.name.StartsWith("Buoys ") || part.name.StartsWith("Timing buoys") || part.name=="Arrival") continue;
+                    var matrix=part.transform.localToWorldMatrix;
+                    foreach(var pos in mesh.vertices)
+                    {
+                        var v=matrix.MultiplyPoint3x4(pos);
+                        if(v.y<-.5f || v.y>10 || !channel.Contains(Cell(v))) continue;
+                        if(hits++==0) first=part.name+" at "+v;
+                    }
+                }
+                Debug.Log($"COAST {id} vertices={verts} faces={faces} batches={draws} intrusions={hits} {first}");
+                Assert.Zero(hits,first);
+                app.Act(Op.Home);
+                yield return null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AllFourRenderingPresetsPreserveThePausedRaceAndReturnToTheCorrectMenu()
         {
             app.Act(Op.Start);app.Current.Countdown=0;
@@ -105,6 +241,13 @@ namespace Tidebreak.Tests
                 app.Act(Op.Tune,1);
                 yield return null;
                 Assert.AreEqual((old+i+1)%4,app.Options.Quality);
+                var limits=app.Lens.layerCullDistances;
+                Assert.AreEqual(new[]{540,690,840,1_060}[app.Options.Quality],limits[0]);
+                Assert.Zero(limits[4],"Water keeps its full horizon.");
+                Assert.Zero(limits[5],"Interface visibility is independent of the detail preset.");
+                var reflected=System.Array.Find(app.GetComponentsInChildren<Camera>(true),c=>c!=app.Lens);
+                Assert.NotNull(reflected);
+                Assert.AreEqual(limits[0]*.77f,reflected.layerCullDistances[0],.01f);
                 Assert.AreEqual(before,app.Current.Race.Ticks);
             }
             app.Act(Op.Back);
@@ -134,7 +277,7 @@ namespace Tidebreak.Tests
             yield return null;
             Assert.Greater(Vector3.Distance(start,app.Lens.transform.position),2);
             Assert.GreaterOrEqual(app.GetComponentsInChildren<AudioSource>().Length,6);
-            for(int i=0;i<4;i++)
+            for(int i=0;i<=CourseSpec.Count;i++)
             {
                 var track=Resources.Load<AudioClip>("Radio/Station"+i);
                 Assert.IsNotNull(track);

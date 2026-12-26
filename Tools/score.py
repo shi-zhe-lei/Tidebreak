@@ -108,6 +108,20 @@ def instrument(key, length, sound):
         theta=.49*np.sin(2*PI*t*.72+freq*.14)
         x=(np.sin(p*.997+theta)+np.sin(p*1.003-theta)+np.sin(p*2)*.4+np.sin(p*3.001)*.18)
         return x*env(t,.171,.29,.22)
+    if sound=="steel":
+        # A quick inharmonic clang that falls back into the pitched body.
+        x=np.sin(p+.9*np.sin(p*2.014)*np.exp(-t*15))+.22*np.sin(p*3.87)*np.exp(-t*5)
+        return x*env(t,.003,.081,2.1)
+    if sound=="reed":
+        v=.106*np.sin(t*TAU*5.13)*np.minimum(1,t*5)
+        x=np.sin(p+v)+.29*np.sin(2*p+v*2)+.1*np.sin(3*p)*np.exp(-t*7)
+        return x*env(t,.043,.16,.69)
+    if sound=="glass":
+        x=np.sin(p)+.31*np.sin(p*2.01)+.24*np.sin(p*3.97)*np.exp(-t*6)
+        return x*env(t,.004,.23,3.5)
+    if sound=="pulse":
+        x=sum(np.sin(p*k+k*.9*np.sin(8*t)*.14)/k for k in range(1,7))
+        return np.tanh(x*1.23)*env(t,.008,.065,1.38)
     if sound=="pluck":
         x=np.sin(p+1.1*np.sin(p*2)*np.exp(-t*11))+.4*np.sin(p*2)+.13*np.sin(p*3)
         return x*env(t,.005,.15,6.4)
@@ -119,6 +133,8 @@ def instrument(key, length, sound):
 def section(index, bpm, root, chords, phrase):
     """32-bar form. Alternate the melody with a response in the upper register."""
     menu=index==0
+    voice={4:"steel",5:"reed",6:"pulse"}.get(index,"lead")
+    arp={4:(0,1,2,3,1,0,2,1),5:(3,2,1,0,2,1,3,1),6:(0,2,0,3,0,2,1,3)}
     beat=60/bpm
     bars=16 if menu else 32
     n=round(bars*4*beat*SR)
@@ -150,15 +166,21 @@ def section(index, bpm, root, chords, phrase):
         for k,note in enumerate(keys):
             put(base,start,instrument(note+12,beat*4.52,"pad"),.061,(k%2-.5)*1.15)
         for i in range(8):
-            a=(0,1,2,1,3,2,1,2)[i]
+            a=arp.get(index,(0,1,2,1,3,2,1,2))[i]
             note=keys[a]+24+(12 if bar%4==3 and i==7 else 0)
             when=start+i*.5
-            if i%2 or menu or reduced:
-                put(echo,when,instrument(note,.49,"pluck"),.103 if menu else .073,math.sin(i)*.58)
+            if i%2 or menu or reduced or index==6 or index==5 and bar%4==3:
+                bell=index==5
+                put(echo,when,instrument(note,.84 if bell else .49,"glass" if bell else "pluck"),
+                    .103 if menu else .055 if index==6 else .073,math.sin(i)*.58)
         if not reduced:
             for i in range(4):
                 offset=start+i
-                if not menu or i in (0,2):
+                if index==4 and i==2:
+                    put(kit,offset+.25,kick,.74)
+                elif index==5 and i in (1,3):
+                    if i==3: put(kit,offset-.25,kick,.51)
+                elif not menu or i in (0,2):
                     put(kit,offset,kick,.51 if menu else .82)
                 if i%2: put(kit,offset,clap,.375 if menu else .5,.06)
                 put(kit,offset+.5,openhat,.078 if menu else .095,-.22)
@@ -169,12 +191,16 @@ def section(index, bpm, root, chords, phrase):
                 for j in range(3): put(kit,start+3.25+.25*j,snare,.15+.053*j,j*.26-.32)
         bass=[(0,1.31,0),(1.5,1.2,0),(3,.76,7)] if menu or reduced else [
             (.02,.68,0),(.78,.52,0),(1.5,.41,12),(2.02,.59,0),(2.75,.43,0),(3.5,.47,7)]
+        if not reduced:
+            if index==4: bass=[(0,.74,0),(.75,.52,7),(1.5,.62,0),(2.25,.74,0),(3.25,.46,12),(3.75,.23,7)]
+            if index==5: bass=[(0,1.41,0),(1.5,.45,7),(2,1.55,0),(3.5,.49,12)]
+            if index==6: bass=[(j/2,.42,12 if j in (1,3,6) else 0) for j in range(8)]
         for at,length,plus in bass:
             put(base,start+at,instrument(keys[0]+plus,beat*length,"bass"),.24 if menu else .32)
         if menu or 4<=bar<16 or bar>=20:
             for at,note,length in phrase[bar%len(phrase)]:
                 lead=root+24+note
-                put(echo,start+at,instrument(lead,beat*length,"lead"),.184 if menu else .204,.06)
+                put(echo,start+at,instrument(lead,beat*length,voice),.184 if menu else .204,.06)
                 if not menu and bar>=24:
                     put(echo,start+at,instrument(lead+12,beat*length,"pluck"),.074,-.38)
         if not menu and bar%8==7:
@@ -210,3 +236,18 @@ if __name__=="__main__":
     section(3,120,40,[(0,7,10,14),(5,12,16,19),(3,10,14,17),(-2,5,9,14)],[
         [(0,14,.67),(.75,14,.57),(2.5,10,1.44)],[(.5,9,2.11),(3,7,.73)],
         [(0,10,1.1),(1.5,7,1.04),(3,5,.88)],[(.5,2,.89),(1.75,5,.63),(2.5,7,1.24)]])
+    # A staggered crane rhythm, a falling interlock of bells, then a pulsing night train.
+    section(4,126,39,[(0,7,10,14),(-2,5,9,12),(3,10,14,19),(-5,2,5,12)],[
+        [(0,7,.45),(.75,7,.38),(1.5,10,.6),(2.25,14,.65),(3.25,10,.51)],
+        [(.5,9,.6),(1.25,5,.57),(2,2,1.72)],[(0,3,.47),(.75,7,.62),(2,14,.4),(2.75,15,1.08)],
+        [(0,12,.67),(1,10,.64),(2.25,7,.72),(3.25,5,.47)]])
+    section(5,118,43,[(0,7,12,16),(-5,2,7,11),(-3,4,7,14),(-7,0,4,9)],[
+        [(0,16,1.21),(1.5,14,.44),(2,12,1.79)],[(.5,9,.58),(1.5,7,1.56),(3.25,4,.71)],
+        [(.25,2,.62),(1,4,.71),(1.75,7,1.16),(3,9,.82)],[(0,7,1.84),(2.5,4,.65),(3.25,2,.58)],
+        [(.25,16,.79),(1.25,14,.49),(2,12,.78),(3,7,.86)],[(0,11,1.2),(1.5,14,1.56),(3.5,11,.45)],
+        [(0,9,1.2),(1.5,7,.68),(2.25,4,1.55)],[(0,2,.75),(1,4,.72),(2,7,1.8)]])
+    section(6,144,37,[(0,7,10,15),(3,10,14,19),(-4,3,7,12),(-2,5,9,14)],[
+        [(0,12,.37),(.5,12,.42),(1.25,15,.56),(2,19,.74),(3,15,.68)],
+        [(.25,14,.55),(1,10,.45),(1.75,7,.63),(2.5,10,1.1)],
+        [(0,8,.76),(1,7,.46),(1.75,3,.57),(2.5,8,.37),(3.25,12,.55)],
+        [(0,14,.65),(1,12,.45),(1.5,10,.41),(2.25,9,.64),(3,5,.64)]])

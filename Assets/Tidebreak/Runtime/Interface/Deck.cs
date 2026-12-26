@@ -5,14 +5,14 @@ using static Tidebreak.Canvas2D;
 
 namespace Tidebreak
 {
-    internal enum Page { Home, Race, Pause, Finish, Setting, Manual, Event, Hangar, Story, Listening, Finale, Lan, Lobby, Exit, Replay }
+    internal enum Page { Home, Race, Pause, Finish, Setting, Manual, Event, Hangar, Story, Listening, Finale, Lan, Lobby, Exit, Replay, Atlas }
     internal enum Op
     {
         None, Back, Home, Resume, Retry, Next, Start, PreviousCourse, NextCourse,
         Settings, Manual, Hangar, Event, Story, Local, Mute, Expand, Close, Quit,
         Quick, Cup, Trial, Difficulty, SkinPrev, SkinNext, Pick, PlayStory, Reply, LeaveBlank, ReplayStory,
         General, Audio, Display, Tune, HostDuel, HostRelay, Join, Copy, BeginRoom, Leave, LanPrev, LanNext,
-        Pause, Camera, Assist, Confirm, Watch, Freeze, Seek, Cut
+        Pause, Camera, Assist, Confirm, Watch, Freeze, Seek, Cut, Atlas, SelectCourse, Inspect
     }
 
     /// <summary>The deck draws from snapshots and posts one intent. Scene changes are owned by Regatta.</summary>
@@ -23,7 +23,7 @@ namespace Tidebreak
         readonly Marks marks;
         public Op Command {get;private set;}
         public int Value {get;private set;}
-        public int Tab, Row;
+        public int Tab, Row, ChartFocus, Detail;
         public float W=>ui.W;
         public bool IsCompact=>W<1_490 || Tall;
         public float H=>ui.H;
@@ -150,7 +150,7 @@ namespace Tidebreak
             float half=(block-15)*.5f;
             Button(x,cta+91,half,61,T("故事航线","STORY"),Mark.Book,Op.Story);
             Button(x+half+15,cta+91,half,61,T("局域网","LAN PLAY"),Mark.Crew,Op.Local);
-            string mode=options.Event switch {1=>T("三站杯赛","TOUR CUP"),2=>T("计时挑战","TIME TRIAL"),_=>T("单场竞速","QUICK RACE")};
+            string mode=options.Event switch {1=>CupName(options.Course),2=>T("计时挑战","TIME TRIAL"),_=>T("单场竞速","QUICK RACE")};
             float navY=Tall ? H-202 : H-73;
             LabelButton(x+4,navY,mode,Mark.Cup,Op.Event,En?188:162);
             ui.Rect(x+(En?183:154),navY-10,1.45f,20,C(0xedffff,133));
@@ -159,12 +159,17 @@ namespace Tidebreak
             float baseX=Tall?Pad:Max(W-Pad-437,W*.55f);
             if(Tall) ui.Rect(Pad,H-161,W-Pad*2,1,C(0xf5ffff,109));
             float size=Tall?111:105;
-            RouteMap(track,null,baseX+size*.5f,cy,size,Milk);
-            ui.Text("0"+(track.Id+1)+"   /   03",baseX+size+25,cy-28,17,Lime,false,0,1.4f);
+            float card=right-baseX-116;
+            bool over=ui.Hot(baseX-8,cy-57,card+8,114);
+            if(over) ui.Rect(baseX-8,cy-57,card+8,114,A(Over,170),6);
+            if(ui.Click(baseX-8,cy-57,card+8,114)) Choose(Op.Atlas);
+            RouteMap(track,null,baseX+size*.5f,cy,size,over?Lime:Milk);
+            string total=Index(track.Id+1)+" / "+Index(CourseSpec.Count);
+            ui.Text(total+"     "+T("赛道一览","COURSES"),baseX+size+24,cy-30,17,Lime,false,0,1.1f,card-size-25);
             ui.Text(T(track.Spec.Chinese,track.Spec.English.ToUpperInvariant()),baseX+size+23,cy+2,En?36:30,Milk,En,0,1.38f,right-baseX-size-150,.036f);
             string lap=$"{track.Length*.001f:F2} KM";
             string sub=string.IsNullOrEmpty(best)?lap+"   /   "+T("2 圈","2 LAPS"):lap+"   /   "+best;
-            ui.Text(sub,baseX+size+25,cy+37,17,Ice,false,0,1.28f);
+            ui.Text(sub,baseX+size+25,cy+37,17,Ice,false,0,1.28f,card-size-25);
             for(int i=0;i<2;i++)
             {
                 float u=right-82+i*58;
@@ -187,7 +192,7 @@ namespace Tidebreak
             float k=size/Max(max.x-min.x,max.z-min.z);
             var center=(min+max)*.5f;
             Vector2 Pos(Vector3 v)=>P(x+(v.x-center.x)*k,y-(v.z-center.z)*k);
-            int samples=race==null?70:105;
+            int samples=Max(race==null?70:105,track.Length/72);
             var prev=Pos(track.Path[0]);
             for(int i=1;i<=samples;i++)
             {

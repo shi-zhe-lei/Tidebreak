@@ -10,7 +10,7 @@ namespace Tidebreak
     {
         public Vector2 Point;
         public float Drag;
-        public bool Click,Touch,PadCursor;
+        public bool Click,Touch,PadCursor,Held;
         public Controls Control;
         public bool Accept,Back,Left,Right,Up,Down,Tab,Pause,Jump,Camera,Auto,Sound,Stats,Expand,Replay;
 
@@ -19,14 +19,15 @@ namespace Tidebreak
             var mouse=Mouse.current;
             var pad=Gamepad.current;
             var k=Keyboard.current;
-            Drag=0;Click=false;
+            Drag=0;Click=Held=false;
             if(mouse!=null)
             {
                 Click=mouse.leftButton.wasPressedThisFrame;
                 Vector2 delta=mouse.delta.ReadValue();
                 if(Click || delta.sqrMagnitude>2) Touch=PadCursor=false;
                 if(!PadCursor) Point=mouse.position.ReadValue();
-                if(mouse.leftButton.isPressed) Drag=delta.x*.32f;
+                Held=mouse.leftButton.isPressed;
+                if(Held && !Click) Drag=delta.x*.32f;
             }
             var screen=Touchscreen.current;
             if(screen!=null && screen.primaryTouch.press.isPressed)
@@ -34,7 +35,8 @@ namespace Tidebreak
                 Touch=true; PadCursor=false;
                 Point=screen.primaryTouch.position.ReadValue();
                 Click=screen.primaryTouch.press.wasPressedThisFrame;
-                Drag=screen.primaryTouch.delta.ReadValue().x*.3f;
+                Held=true;
+                Drag=Click?0:screen.primaryTouch.delta.ReadValue().x*.3f;
             }
             if(!racing && pad!=null)
             {

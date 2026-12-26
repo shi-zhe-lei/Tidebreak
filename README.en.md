@@ -10,12 +10,47 @@ Six seconds are missing from the first island race tape. The timekeeper sends a 
 
 Tidebreak is an independent hydrofoil racer. Catch a gate just above the waves, charge your jets in a rival's wake, or ease off at the yellow sails to hear an island conversation.
 
-## Choose a route
+## Six courses, two cups
+
+Press **Tab** or click the [chart](Media/Chart.png) at the lower right of the title screen to compare views, routes and marks. Choose a course, then select the cup event at the lower left. Two laps per stop bring the Classic Cup to 25.792 km and the Voyage Cup to 53.508 km.
+
+| Cup | Course | Lap | Along the way |
+| --- | --- | ---: | --- |
+| Classic | Azure Keys | 3.254 km | White fishing villages, lighthouses and a sea bridge |
+| Classic | Ember Strait | 4.351 km | Sunset rock spires and a city skyline |
+| Classic | Polar Sound | 5.291 km | Icebergs, snowy shores and northern lights |
+| Voyage | Harbour Works | 6.404 km | Container cranes, freighters, wind farms and shipyards |
+| Voyage | Jade Falls | 8.982 km | Spray, stone arches, hillside tea houses and cable cars |
+| Voyage | Neon Circuit | 11.368 km | Moon Bay, elevated trains and light arcades that follow the bends |
+
+<p>
+  <img src="Media/Docks.png" width="49%" alt="Launching between two freighters">
+  <img src="Media/Jade.png" width="49%" alt="Rounding the cliffs on the way to the falls">
+  <br>
+  <img src="Media/Neon.png" width="49%" alt="The observation wheel at the Neon Circuit start">
+  <img src="Media/Arcade.png" width="49%" alt="An aerial gate in the light arcade">
+</p>
+
+## Inside the hangar
+
+Drag with a finger or mouse. The near side of the hull follows your movement. Use **Up / Down** or **Tab** to inspect the hull, cockpit, wings and jets. Six liveries share three tail profiles and identical handling. Press **C** during a race to take the pilot's seat and watch the yoke, speed readout and energy gauges respond.
+
+<p>
+  <img src="Media/Cockpit.png" width="49%" alt="Peregrine canopy and pilot">
+  <img src="Media/Wing.png" width="49%" alt="Deck vents, race numbers and service hatches">
+  <br>
+  <img src="Media/Jets.png" width="49%" alt="Counter-rotating impellers and split trim surfaces">
+  <img src="Media/Bridge.png" width="49%" alt="Neon Circuit from the cockpit">
+</p>
+
+[Export six animated GLBs and a standalone gallery](Tools/README.en.md#models-and-offline-gallery) to inspect the keel, remove the canopy or switch on the wireframe.
+
+## Choose an event
 
 | Event | Goal |
 | --- | --- |
 | Quick race | Beat five computer-controlled rivals over two laps |
-| Tour cup | Begin at your chosen coast and score points over three races |
+| Classic or Voyage Cup | Begin at your chosen coast and score points over three races |
 | Time trial | Chase a ghost of your fastest unassisted run |
 | Six Seconds | Three single-lap trips. Missing a sound never blocks the story. Leave a rhythm at the end if you like |
 | LAN versus | Race 2–6 human pilots, ranked by crossing time |
@@ -35,7 +70,7 @@ Press **R** at the results to relive your final six seconds from the air, waterl
 
 Open the repository root in Unity Hub with **Unity 6000.6.3f1** and let the package manager resolve dependencies. Open [Regatta](Assets/Tidebreak/Regatta.unity) and press Play. For English, open settings, select the third tab **驾驶** and toggle the first row **语言**. See the [pilot guide](Play.en.md) for packaged builds.
 
-Steer with A and D, accelerate with W and brake with S. Hold Shift to boost and press Space to jump. C cycles through three camera positions. P switches on solo autopilot. Assisted runs do not set personal records.
+Steer with A and D, accelerate with W and brake with S. Hold Shift to boost and press Space to jump. C cycles through chase, bow, wide and cockpit views. P switches on solo autopilot. Assisted runs do not set personal records.
 
 F3 cycles the performance overlay. Four presets change render scale, reflection size, sampling and spray density. Physics advances at 120 Hz regardless of graphics choices. The desktop frame cap follows the refresh rate of the display containing the window. Lower caps and V-sync are available. Windows and Mac players check [HDR output](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/post-processing/hdr-output.html) availability. Browsers use SDR.
 
@@ -47,7 +82,7 @@ F3 cycles the performance overlay. Four presets change render scale, reflection 
 | macOS 12 or later | Metal. Universal Intel x64 and Apple silicon. Host and join LAN rooms. Public distribution still requires developer signing and notarization |
 | WebGL 2 | Offline play in a desktop browser. Join through the full invitation URL supplied by a desktop host. The browser controls refresh |
 
-LAN rooms use plain HTTP bound to the selected IPv4 adapter. The host owns the simulation. Clients submit controls. Hosting selects the first free TCP port from 37691 through 37700. Play on a trusted common subnet and do not forward ports. Closing the room shuts down the listener.
+Voyage races require version 1.1.0 or later. Version 1.0 guests can join the classic courses. LAN rooms use plain HTTP bound to the selected IPv4 adapter. The host owns the simulation. Clients submit controls. Hosting selects the first free TCP port from 37691 through 37700. Play on a trusted common subnet and do not forward ports. Closing the room shuts down the listener.
 
 ## Distribution and assets
 

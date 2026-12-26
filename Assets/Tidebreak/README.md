@@ -16,9 +16,15 @@
 
 [FinishReplay](Runtime/Core/FinishReplay.cs) 用固定大小的环形缓冲区保留全场艇的最近姿态。原生房主与单人比赛每秒采样 60 次，客机使用带有房主时间戳的快照。玩家本人冲线后立即保留画面。回放时插值到独立的艇对象，拖动进度、切换镜头与等待重赛都不会改写比赛结果或发送额外报文。
 
+## 船体与海域
+
+[Airframe](Runtime/Art/Airframe.cs) 用连续剖面生成艇壳，叠加[舱内结构](Runtime/Art/Cockpit.cs)、[翼面](Runtime/Art/Wing.cs)、[进水口和龙骨](Runtime/Art/Keel.cs)与[喷泵](Runtime/Art/JetDrive.cs)。本机的 [FlightRig](Runtime/Art/FlightRig.cs) 按涂装缓存艇壳，按时间和比赛数据驱动叶轮、驾驶员、仪表和活动翼面。座舱镜头隐藏驾驶员头部。对手与计时影像沿用同一组剖面，减少细节和独立活动部件。形状差异不参与碰撞判定。
+
+[Atlas](Runtime/Interface/Atlas.cs) 使用实际赛道样条、里程和挑战数。选择第 1–3 条赛道进入经典杯，选择第 4–6 条进入远航杯。每组按选中站点循环三站。远航杯每个海域拥有独立的分段地名和音乐。[Port](Runtime/Art/Port.cs)、[Gorge](Runtime/Art/Gorge.cs) 和 [City](Runtime/Art/City.cs) 生成岸线模型，[Transit](Runtime/Art/Transit.cs) 负责沿路径移动的设施。静态景物按空间分组。更换海域时释放上一组网格和材质。
+
 ## 空白六秒
 
-[Story](Runtime/Core/Story.cs) 为每个海域设置一段黄帆航道。艇贴近水面且玩家松开油门与冲刺，累计满约一秒时，[Radio](Runtime/Radio.cs) 压低环境声，播放线索。靠岸时有对应文字，漏听可继续。在结尾留下的节奏只存相对毫秒数，不调用麦克风。
+[Story](Runtime/Core/Story.cs) 为经典杯的每个海域设置一段黄帆航道。艇贴近水面且玩家松开油门与冲刺，累计满约一秒时，[Radio](Runtime/Radio.cs) 压低环境声，播放线索。靠岸时有对应文字，漏听可继续。在结尾留下的节奏只存相对毫秒数，不调用麦克风。
 
 ## 局域网
 
@@ -26,6 +32,8 @@
 - [Room](Runtime/Net/Room.cs) 在 Unity 主线程接收操作，按比赛编号和包序号过滤过期输入。每次跳跃独立编号。过线、名次与合作分数由房主计算。
 - [Follower](Runtime/Net/Follower.cs) 在客机接收快照。若选手持续掉线，房主结束本场并返回房间。联机局不写入单人纪录。
 - 更改报文时同步修改 `Wire.Version`、房主与客机的测试，并重新导出原生和网页客户端。仅在可信的同一 IPv4 子网内使用。
+
+房主在加入时读取客户端报告的赛道数量。缺少这个字段的 1.0 客机只支持前三条赛道，进入长赛道会在分配席位前收到版本提示。客机按相应赛道的实际里程、圈数和挑战数检查快照。测试长赛道时要覆盖第二圈和冲线。
 
 ## 扩展内容
 

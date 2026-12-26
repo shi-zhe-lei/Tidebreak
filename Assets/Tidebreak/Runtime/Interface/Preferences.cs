@@ -41,8 +41,8 @@ namespace Tidebreak
                 catch(ArgumentException) { Debug.LogWarning("Unreadable Tidebreak settings. Using defaults."); p=new Preferences(); }
             }
             p.Limit=Clamp(p.Limit,0,FollowScreen); p.Quality=Clamp(p.Quality,0,3);
-            p.Course=Clamp(p.Course,0,2); p.Class=Clamp(p.Class,0,2); p.Event=Clamp(p.Event,0,2);
-            p.Skin=Clamp(p.Skin,0,5); p.Stats=Clamp(p.Stats,0,2); p.View=Clamp(p.View,0,2);
+            p.Course=Clamp(p.Course,0,CourseSpec.Count-1); p.Class=Clamp(p.Class,0,2); p.Event=Clamp(p.Event,0,2);
+            p.Skin=Clamp(p.Skin,0,5); p.Stats=Clamp(p.Stats,0,2); p.View=Clamp(p.View,0,3);
             p.Language=Clamp(p.Language,0,1); p.Music=Clamp(p.Music,0,10);p.Fx=Clamp(p.Fx,0,10);
             p.Chapter=Clamp(p.Chapter,0,2);
             p.Peak=Clamp(p.Peak,0,Peaks.Length-1); p.White=Clamp(p.White,0,Whites.Length-1);

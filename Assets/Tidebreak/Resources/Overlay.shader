@@ -1,6 +1,6 @@
 Shader "Tidebreak/Overlay"
 {
-    Properties { _MainTex ("Glyphs", 2D) = "white" {} }
+    Properties { _MainTex ("Glyphs", 2D) = "white" {} _Coasts ("Course stills", 2D) = "black" {} }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Overlay" "RenderType"="Transparent" }
@@ -13,7 +13,7 @@ Shader "Tidebreak/Overlay"
             #pragma fragment frag
             #pragma target 3.0
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            sampler2D _MainTex;
+            sampler2D _MainTex, _Coasts;
             struct Input {float3 p:POSITION; float2 uv:TEXCOORD0; float4 c:COLOR;};
             struct Vary {float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 c:COLOR;};
             Vary vert(Input v)
@@ -26,6 +26,7 @@ Shader "Tidebreak/Overlay"
             }
             float4 frag(Vary v):SV_Target
             {
+                if(v.uv.x>1.5) return float4(tex2D(_Coasts,v.uv-float2(2,0)).rgb,1);
                 float mask=tex2D(_MainTex,v.uv).a;
                 return float4(v.c.rgb,v.c.a*mask);
             }

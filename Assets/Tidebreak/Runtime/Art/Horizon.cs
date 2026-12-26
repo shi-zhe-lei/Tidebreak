@@ -120,12 +120,33 @@ namespace Tidebreak
                 ColorKey("_SeaLight",0xd27582); ColorKey("_SeaDeep",0x221c58);
                 Shader.SetGlobalVector("_SunVector",V(.294f,.168f,1).normalized);
             }
-            else
+            else if(id==2)
             {
                 ColorKey("_Horizon",0x688ace); ColorKey("_Zenith",0x04112f);
                 ColorKey("_Shade",0x6076b2); ColorKey("_SunTint",0x95e8ff);
                 ColorKey("_SeaLight",0x0694ad); ColorKey("_SeaDeep",0x030c31);
                 Shader.SetGlobalVector("_SunVector",V(.387f,.311f,1).normalized);
+            }
+            else if(id==3)
+            {
+                ColorKey("_Horizon",0xffdeaf); ColorKey("_Zenith",0x3278a1);
+                ColorKey("_Shade",0x919eb5); ColorKey("_SunTint",0xffbc6d);
+                ColorKey("_SeaLight",0x50bfb5); ColorKey("_SeaDeep",0x144462);
+                Shader.SetGlobalVector("_SunVector",V(.16f,.154f,1).normalized);
+            }
+            else if(id==4)
+            {
+                ColorKey("_Horizon",0xd7f9e6); ColorKey("_Zenith",0x158cbf);
+                ColorKey("_Shade",0x86b3c8); ColorKey("_SunTint",0xfff1b7);
+                ColorKey("_SeaLight",0x1df0b3); ColorKey("_SeaDeep",0x05566b);
+                Shader.SetGlobalVector("_SunVector",V(-.6f,.66f,.54f).normalized);
+            }
+            else
+            {
+                ColorKey("_Horizon",0xa65592); ColorKey("_Zenith",0x060d33);
+                ColorKey("_Shade",0x625e9b); ColorKey("_SunTint",0x86aef5);
+                ColorKey("_SeaLight",0x455da9); ColorKey("_SeaDeep",0x0b0b33);
+                Shader.SetGlobalVector("_SunVector",V(.124f,.296f,1).normalized);
             }
         }
 
@@ -133,6 +154,13 @@ namespace Tidebreak
         public void SetQuality(int level)
         {
             quality=level;
+            // Ocean, sky and instruments cover the full frustum. Cull distant coastal batches behind the fog.
+            var limits=new float[32];
+            limits[0]=level switch {0=>540,1=>690,2=>840,_=>1_060};
+            // URP uses the planar layer limits. The spherical switch only applies to the built-in pipeline.
+            camera.layerCullDistances=limits;
+            limits[0]*=.77f;
+            mirror.layerCullDistances=limits;
             pipeline.renderScale=level switch {0=>.7f,1=>.87f,2=>1f,_=>1.15f};
             pipeline.msaaSampleCount=level switch {0=>1,1=>2,_=>4};
             lastAspect=0;
@@ -242,7 +270,7 @@ namespace Tidebreak
             Shader.SetGlobalVector("_Hull",new Vector4(boat.x,boat.z,dir.x,dir.z));
             Shader.SetGlobalVector("_Stern",new Vector4(altitude,speed,power,quality));
             Shader.SetGlobalVector("_SurfaceTravel",new Vector4(current.x,current.y,0,0));
-            Shader.SetGlobalVector("_Motion",new Vector4(t,1+scene*.19f,moored?1:0,scene));
+            Shader.SetGlobalVector("_Motion",new Vector4(t,CourseSpec.SeaState(scene),moored?1:0,scene));
             // A PNG capture target is SDR even if the desktop swap chain runs in HDR.
             bool active=camera.targetTexture==null && HdrActive;
             var desired=active?TonemappingMode.Neutral:TonemappingMode.None;

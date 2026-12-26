@@ -152,7 +152,7 @@ namespace Tidebreak
             else
             {
                 ToggleRow(0,T("语言","LANGUAGE"),En?"English":"中文");
-                ToggleRow(1,T("驾驶视角  /  C","CAMERA  /  C"),options.View switch {0=>T("追尾","CHASE"),1=>T("艇首","BOW"),_=>T("远景","WIDE")});
+                ToggleRow(1,T("驾驶视角  /  C","CAMERA  /  C"),options.View switch {0=>T("追尾","CHASE"),1=>T("艇首","BOW"),2=>T("远景","WIDE"),_=>T("座舱","COCKPIT")});
                 ToggleRow(2,T("减少镜头晃动","REDUCED MOTION"),Toggle(options.LessMotion));
                 ToggleRow(3,T("入门提示","PILOT TIPS"),Toggle(options.Hint));
                 ToggleRow(4,T("电脑对手","RIVAL SKILL"),Skill());
@@ -176,7 +176,7 @@ namespace Tidebreak
                 marks.Draw(i==0?Mark.Race:i==1?Mark.Cup:Mark.Replay,x+49,y+47,40,fg);
                 string title=i==0?T("单场竞速","QUICK RACE"):i==1?T("三站杯赛","TOUR CUP"):T("计时挑战","TIME TRIAL");
                 string desc=i==0?T("两圈决胜，和五艘艇同场争先。","Two laps with five rivals."):i==1?
-                    T("从当前海域出发，三站累计积分。","Start here and score across all three courses."):
+                    CupName(options.Course)+T("，从当前海域出发，三站累计积分。","   /   Three races starting here."):
                     T("独自出发，追赶自己最快一场的影像。","Race a ghost of your best solo time.");
                 ui.Text(title,x+95,y+29,En?30:24,fg,En,0,1.12f);
                 ui.Text(desc,x+95,y+66,20,selected?Ink:Ice,false,0,.4f,w-134);
@@ -209,6 +209,16 @@ namespace Tidebreak
             ui.Text(T(l.Chinese,l.English),x,383,58,Milk,En,0,2,440,.1f);
             if(!En) ui.Text(l.English,x+2,441,23,Ice,true,0,3);
             float y=H-202;
+            float tabWidth=Tall?Min(144,(W-2*Pad-32)/4):96;
+            for(int i=0;i<4;i++)
+            {
+                float u=x+i*(tabWidth+8);
+                bool active=Detail==i;
+                string name=i switch {1=>T("座舱","CANOPY"),2=>T("翼面","WINGS"),3=>T("推进器","JETS"),_=>T("全艇","HULL")};
+                ui.Rect(u,y-79,tabWidth,47,active?Lime:ui.Hot(u,y-79,tabWidth,47)?Over:Panel,6);
+                ui.Text(name,u+tabWidth*.5f+3,y-56,En?22:19,active?Ink:Milk,En,.5f,1,tabWidth-14);
+                if(ui.Click(u,y-79,tabWidth+5,47)) Choose(Op.Inspect,i);
+            }
             for(int i=0;i<6;i++)
             {
                 float u=x+i*70;
@@ -218,7 +228,8 @@ namespace Tidebreak
                 if(ui.Click(u-3,y-9,66,65)) Choose(Op.Pick,i);
             }
             Button(x,H-112,395,68,T("使用涂装","EQUIP"),Mark.Wing,Op.Back,true);
-            if(!Tall) ui.Text(T("拖动查看艇身    /    所有涂装性能相同","DRAG TO ROTATE    /    EQUAL PERFORMANCE"),W-Pad,H-76,20,Soft,false,1,1);
+            if(!Tall && Detail!=0) ui.Rect(W-Pad-524,H-99,535,48,C(0x03182e,192),8);
+            if(!Tall) ui.Text(T("拖动旋转    /    ↑ ↓ 切换视角    /    所有涂装性能相同","DRAG TO ROTATE    /    UP + DOWN FOR DETAILS    /    EQUAL PERFORMANCE"),W-Pad,H-76,19,Soft,false,1,.8f,W-Pad*2-451);
         }
     }
 }

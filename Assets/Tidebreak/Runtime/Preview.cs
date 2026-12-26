@@ -9,6 +9,7 @@ namespace Tidebreak
     public sealed partial class Regatta
     {
         bool recording;
+        float inspectionDrift;
 
         /// <summary>
         /// Record a deterministic reel of real play at 60 fps. Every shot passes through
@@ -41,12 +42,38 @@ namespace Tidebreak
                 Launch(Mode.Sprint,course);Seek(time);
                 Bind();cue="";
             }
-            bool shortFilm=Option("-tideextras")=="1";
+            var reel=Option("-tideextras");
+            bool shortFilm=reel=="1" || reel=="3";
             int length=shortFilm?840:1_800;
             int serial=-1;
             for(int frame=0;frame<length;frame++)
             {
-                if(shortFilm)
+                if(reel=="2")
+                {
+                    switch(frame)
+                    {
+                        case 0: Cut(3,1.32f,0); break;
+                        case 250: Cut(3,40.92f,2); break;
+                        case 500: Cut(4,4.27f,0); break;
+                        case 750: Cut(4,11.88f,2); break;
+                        case 1_000: Cut(5,1.03f,0); break;
+                        case 1_200: Cut(5,18.91f,3); break;
+                        case 1_500: Cut(5,124.46f,0); break;
+                    }
+                }
+                else if(reel=="3")
+                {
+                    switch(frame)
+                    {
+                        case 0: Act(Op.SelectCourse,0);Act(Op.Hangar);break;
+                        case 145: Act(Op.Inspect,1);inspectionDrift=.199f;cue="Click";break;
+                        case 290: Act(Op.Inspect,2);inspectionDrift=.115f;cue="Click";break;
+                        case 416: Act(Op.Inspect,3);inspectionDrift=.248f;cue="Click";break;
+                        case 563: inspectionDrift=0;Act(Op.SelectCourse,5);Act(Op.Hangar);Act(Op.Pick,5);cue="Click";break;
+                        case 682: Cut(5,4.17f,3);break;
+                    }
+                }
+                else if(shortFilm)
                 {
                     switch(frame)
                     {

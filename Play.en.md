@@ -27,9 +27,23 @@ Use the mouse for menus, or move a gamepad pointer with the left stick and selec
 - Select the event at the lower left to switch between a single race, a three-stop cup and a time trial. Use the arrows at the lower right to change course. Rival skill takes effect next race.
 - Jump for gold gates. Slipstream behind a rival to recharge. Time trial keeps a ghost of your fastest local run. Assisted and LAN runs do not set personal records.
 - **Story** has three one-lap trips. Release the throttle and boost at the yellow sails. You can continue even if you miss the sound. In the ending, tap out six seconds of rhythm or leave the time quiet. Only tap timings are saved locally.
-- Drag in **Hangar** to view six liveries with identical performance.
+- In **Hangar**, use Left / Right for the six equally matched liveries. Up / Down or Tab selects the hull, canopy, wings or jets. The near side follows your drag. Holding pauses automatic rotation. Close-ups stay in place when you let go.
+- Press **C** in a race for chase, bow, wide and cockpit views. The digital speedometer reads km/h. The yoke, arms and gauges respond to your inputs.
+
+## Choose a course
+
+Press **Tab** or the right shoulder button at the title screen, or click the chart at the lower right. Select a postcard or use the arrows and Enter. Esc goes back. A cup starts at the chosen course and cycles through all three in its group, two laps apiece.
+
+| Cup | Courses and lap distances | Total |
+| --- | --- | ---: |
+| Classic | Azure Keys 3.254 km, Ember Strait 4.351 km, Polar Sound 5.291 km | 25.792 km |
+| Voyage | Harbour Works 6.404 km, Jade Falls 8.982 km, Neon Circuit 11.368 km | 53.508 km |
+
+All three long courses support quick races, time trials, versus and co-op. The minimap shows the current sector and distance left in the lap. Story mode keeps its original three stops.
 
 ## Invite a friend
+
+Use matching versions when possible. Version 1.0 guests can join the classic courses. To race at a Voyage venue, upgrade or open the host's web invitation.
 
 1. Connect to the same LAN. On a desktop, pick a course, open **LAN PLAY** and choose the correct network adapter. **THIS DEVICE** only supports local tests.
 2. Choose **VERSUS** or **TEAM UP**, then copy the invitation to a friend. If prompted, allow local network access only on a trusted network.

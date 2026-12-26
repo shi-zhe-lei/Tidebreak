@@ -42,6 +42,25 @@ namespace Tidebreak.Tests
             Assert.AreEqual(1,room.Seats);
         }
 
+        [Test]
+        public void LongCourseRejectsLegacyJoinAndSynchronisesTheLastKilometre()
+        {
+            var track=new Course(5);
+            room=new Room(code,Mode.Versus,track,0);
+            var guest=Guest();
+            Assert.AreEqual("version",Send(guest).error);
+            Assert.AreEqual(1,room.Seats);
+            guest.courseCount=CourseSpec.Count;
+            Assert.AreEqual(1,Send(guest).seat);
+            Assert.IsTrue(room.Start());
+            room.Run.Race.Me.S=room.Run.Race.Total-500;
+            var snapshot=Send(guest);
+            Assert.IsTrue(Follower.Valid(snapshot));
+            Assert.AreEqual(22_236,snapshot.boats[0].S);
+            snapshot.course=CourseSpec.Count;
+            Assert.IsFalse(Follower.Valid(snapshot));
+        }
+
         [TestCase(Mode.Versus,6)]
         [TestCase(Mode.Relay,2)]
         public void CapacityAndRepeatedJoins(Mode mode,int count)

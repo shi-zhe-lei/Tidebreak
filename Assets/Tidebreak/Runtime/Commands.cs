@@ -23,7 +23,14 @@ namespace Tidebreak
             bool ok=helm.Accept;
             switch(page)
             {
+                case Page.Atlas:
+                    if(helm.Tab) deck.Choose(Op.Back);
+                    if(side!=0 || vertical!=0)
+                        deck.ChartFocus=Cycle(deck.ChartFocus,side+vertical*deck.ChartColumns,CourseSpec.Count);
+                    if(ok) deck.Choose(Op.SelectCourse,deck.ChartFocus);
+                    break;
                 case Page.Home:
+                    if(helm.Tab) deck.Choose(Op.Atlas);
                     if(ok) deck.Choose(Op.Start);
                     if(side!=0) deck.Choose(side>0?Op.NextCourse:Op.PreviousCourse);
                     break;
@@ -39,6 +46,7 @@ namespace Tidebreak
                     if(ok) deck.Choose(Op.Back);
                     break;
                 case Page.Hangar:
+                    if(vertical!=0 || helm.Tab) deck.Choose(Op.Inspect,Cycle(deck.Detail,helm.Tab?1:vertical,4));
                     if(side!=0) deck.Choose(Op.Pick,Cycle(prefs.Skin,side,6));
                     if(ok) deck.Choose(Op.Back);
                     break;
@@ -75,6 +83,7 @@ namespace Tidebreak
         {
             switch(page)
             {
+                case Page.Atlas: page=Page.Home;break;
                 case Page.Home: if(!Browser) page=Page.Exit; break;
                 case Page.Race: page=Page.Pause;break;
                 case Page.Pause: page=Page.Race;break;
@@ -119,7 +128,7 @@ namespace Tidebreak
                     switch(row)
                     {
                         case 0: prefs.Language=1-prefs.Language;break;
-                        case 1: prefs.View=Cycle(prefs.View,step,3);break;
+                        case 1: prefs.View=Cycle(prefs.View,step,4);break;
                         case 2: prefs.LessMotion=!prefs.LessMotion;break;
                         case 3: prefs.Hint=!prefs.Hint;break;
                         case 4: prefs.Class=Cycle(prefs.Class,step,3);break;
@@ -149,11 +158,19 @@ namespace Tidebreak
                 case Op.Start:
                     if(EventMode==Mode.Cup) cup.Start(prefs.Course);
                     Launch(EventMode,prefs.Course);break;
+                case Op.Atlas:
+                    for(int i=0;i<tracks.Length;i++) Venue(i);
+                    deck.ChartFocus=prefs.Course;
+                    page=Page.Atlas;break;
+                case Op.SelectCourse:
+                    if(value<0 || value>=tracks.Length) break;
+                    prefs.Course=value;GoHome();Save();break;
                 case Op.PreviousCourse: case Op.NextCourse:
-                    prefs.Course=Cycle(prefs.Course,action==Op.NextCourse?1:-1,3);
+                    prefs.Course=Cycle(prefs.Course,action==Op.NextCourse?1:-1,CourseSpec.Count);
                     ShowCourse(prefs.Course);Save();break;
                 case Op.Manual: page=Page.Manual; break;
-                case Op.Hangar: page=Page.Hangar;break;
+                case Op.Hangar: deck.Detail=0;page=Page.Hangar;break;
+                case Op.Inspect: deck.Detail=Clamp(value,0,3);break;
                 case Op.Settings: deck.Tab=deck.Row=0; returnTo=page;page=Page.Setting;break;
                 case Op.Display: deck.Tab=value;deck.Row=0;break;
                 case Op.Tune: Tune(value);break;
@@ -166,7 +183,7 @@ namespace Tidebreak
                     if(page==Page.Event) {prefs.Event=value;ShowCourse(prefs.Course);}
                     else if(page==Page.Hangar) prefs.Skin=value;
                     Save();break;
-                case Op.Camera: prefs.View=(prefs.View+1)%3;Save();break;
+                case Op.Camera: prefs.View=(prefs.View+1)%4;Save();break;
                 case Op.Assist: if(!Online && page==Page.Race) run.Auto=!run.Auto;break;
                 case Op.Pause: page=Page.Pause;break;
                 case Op.Resume: page=Page.Race;break;

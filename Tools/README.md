@@ -49,7 +49,7 @@ Builds/Windows/Tidebreak.exe -batchmode -tidebench 2 -screen-fullscreen 0 -scree
 Builds/Windows/Tidebreak.exe -tideprofile hdr -logFile Builds/Display.log
 ```
 
-水面测试模拟停留、原地旋转 90 度和连续拖动，输出三片海域的对照片。离屏测试会暂时移除上限，日常游戏仍按屏幕刷新率限帧。最后一条命令使用桌面显示窗口，记录屏幕刷新率、目标上限、HDR 可用性、实际输出状态和色彩格式。它会切换游戏内的 HDR 两次，不保存偏好，不修改系统显示设置。可在 Windows 上追加 `-force-d3d11` 或 `-force-d3d12` 分别测试。多显卡设备可用 [Unity 的 `-force-device-index` 参数](https://docs.unity3d.com/6000.0/Documentation/Manual/PlayerCommandLineArguments.html)在本次进程选择渲染设备。以日志中的显卡型号和实际输出为准，设备编号在不同电脑上可能不同。系统状态通过 [DisplayConfigGetDeviceInfo](https://learn.microsoft.com/en-us/windows/desktop/api/winuser/nf-winuser-displayconfiggetdeviceinfo) 读取，旧版 Windows 不提供完整状态时显示 `--`。
+水面测试模拟停留、原地旋转 90 度和连续拖动，输出六片海域的对照片。离屏测试会暂时移除上限，日常游戏仍按屏幕刷新率限帧。最后一条命令使用桌面显示窗口，记录屏幕刷新率、目标上限、HDR 可用性、实际输出状态和色彩格式。它会切换游戏内的 HDR 两次，不保存偏好，不修改系统显示设置。可在 Windows 上追加 `-force-d3d11` 或 `-force-d3d12` 分别测试。多显卡设备可用 [Unity 的 `-force-device-index` 参数](https://docs.unity3d.com/6000.0/Documentation/Manual/PlayerCommandLineArguments.html)在本次进程选择渲染设备。以日志中的显卡型号和实际输出为准，设备编号在不同电脑上可能不同。系统状态通过 [DisplayConfigGetDeviceInfo](https://learn.microsoft.com/en-us/windows/desktop/api/winuser/nf-winuser-displayconfiggetdeviceinfo) 读取，旧版 Windows 不提供完整状态时显示 `--`。
 
 预览片按每秒 60 帧录制 30 秒游戏画面。使用新的录制目录，1080p 原始帧约需 11.2 GB。混音和编码需要 NumPy 与带 H.264、AAC 编码器的 FFmpeg。
 
@@ -58,13 +58,31 @@ Builds/Windows/Tidebreak.exe -batchmode -tidefilm Builds/Film -screen-fullscreen
 python Tools/preview.py Builds/Film Builds/Gameplay.mp4
 ```
 
-录制命令增加 `-tideextras 1` 会生成 14 秒的机库与六秒回放短片。为它另选空目录和输出文件名。混音脚本会按实际帧数选择对应配乐。
+为每次录制另选空目录和文件名。`-tideextras 1` 录制 14 秒的机库与冲线回放，`-tideextras 2` 录制 30 秒的远航杯，`-tideextras 3` 录制 14 秒的飞船特写与座舱。混音脚本按录制的提示轨选择对应配乐。
+
+在截图命令后追加 `-tidecraft 1` 查看六套涂装、特写和四种驾驶视角，或追加 `-tidevista 1` 检查长赛道。使用 `-tidecourse 0` 到 `-tidecourse 5` 选择起始赛道或单条性能测试的场地。用 2∶1 画幅执行 `-tidecapture Builds/Cards -tidecards 1` 重新渲染六张无界面实景图。检查生成的 `Coasts.png` 后替换 Resources 下的同名图集，保留原有导入设置。
+
+## 飞船模型与离线展厅
+
+在有 NumPy 的 Python 环境中运行。下面使用 PowerShell，进入项目根目录后设置 `$Unity` 为编辑器可执行文件。每次选择新的输出目录和文件名。
+
+```powershell
+$env:TIDEBREAK_MODELS = Join-Path $PWD 'Builds/RigSamples'
+& $Unity -batchmode -nographics -projectPath . -buildTarget Win64 -executeMethod Tidebreak.ModelExport.Dump -quit -logFile Builds/Rigs.log
+python Tools/models.py Builds/RigSamples Builds/Models
+python Tools/showroom.py Builds/Models Builds/Tidebreak-Showroom.html
+python Tools/check_models.py Builds/Models Builds/Tidebreak-Showroom.html
+```
+
+等编辑器退出且日志包含六条 `TIDEBREAK_MODEL` 记录后，再执行 Python 命令。[ModelExport](../Assets/Tidebreak/Runtime/Art/ModelExport.cs) 采样真实艇壳、座舱和运动部件。[models.py](models.py) 转成米制、Y 轴向上的 glTF 2.0，艇首指向 −Z。每个文件包含一次循环操舵与双涡轮反转动画。按键操控、海面反射和动态仪表由游戏驱动。GLB 采用标准材质近似游戏涂层，仪表保留停泊状态。
+
+[showroom.py](showroom.py) 把六套 GLB 压缩并嵌入[展厅页面](showroom.html)。用支持 WebGL 2 和 DecompressionStream 的浏览器打开生成的 HTML。左右键或数字 1–6 选艇，上下键切特写，拖动、滚轮或双指缩放，双击复位。可关舱盖、暂停机构动画或显示线框。生成的页面离线运行，无需本地服务器。[check_models.py](check_models.py) 检查网格边界、退化面、法线、动画首尾、叶轮方向与舵面对称性，并逐个对比页面和独立模型的二进制数据。
 
 ## 按需重新生成素材
 
 | 工具 | 依赖及输出 |
 | --- | --- |
-| [score.py](score.py) | NumPy，生成四首配乐和环境声、引擎、提示音等 WAV |
+| [score.py](score.py) | NumPy，生成七首配乐和环境声、引擎、提示音等 WAV |
 | [field.py](field.py) | NumPy 和 Pillow，生成无缝水面纹理 |
 | [emblem.py](emblem.py) | Pillow，生成应用图标 |
 | [letters.py](letters.py) | Pillow，扫描运行时代码生成 `Letters.png` 与 `Metrics.bytes` |

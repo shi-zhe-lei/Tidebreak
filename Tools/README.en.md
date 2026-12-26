@@ -49,7 +49,7 @@ Builds/Windows/Tidebreak.exe -batchmode -tidebench 2 -screen-fullscreen 0 -scree
 Builds/Windows/Tidebreak.exe -tideprofile hdr -logFile Builds/Display.log
 ```
 
-The water test simulates a long menu visit, an in-place 90-degree turn and sustained drags in all three venues. Offscreen benchmarks temporarily bypass the normal display cap. The last command uses a desktop window to report refresh, frame cap, HDR support, output state and pixel format. It toggles in-game HDR twice when available, leaving game preferences and system display settings untouched. Append `-force-d3d11` or `-force-d3d12` to test either Windows backend. On multi-GPU machines, [Unity’s `-force-device-index` option](https://docs.unity3d.com/6000.0/Documentation/Manual/PlayerCommandLineArguments.html) selects a rendering device for this run. Verify the model and active output in the log. Adapter order varies by machine. The OS reading uses [DisplayConfigGetDeviceInfo](https://learn.microsoft.com/en-us/windows/desktop/api/winuser/nf-winuser-displayconfiggetdeviceinfo) and shows `--` when unavailable.
+The water test simulates a long menu visit, an in-place 90-degree turn and sustained drags in all six venues. Offscreen benchmarks temporarily bypass the normal display cap. The last command uses a desktop window to report refresh, frame cap, HDR support, output state and pixel format. It toggles in-game HDR twice when available, leaving game preferences and system display settings untouched. Append `-force-d3d11` or `-force-d3d12` to test either Windows backend. On multi-GPU machines, [Unity’s `-force-device-index` option](https://docs.unity3d.com/6000.0/Documentation/Manual/PlayerCommandLineArguments.html) selects a rendering device for this run. Verify the model and active output in the log. Adapter order varies by machine. The OS reading uses [DisplayConfigGetDeviceInfo](https://learn.microsoft.com/en-us/windows/desktop/api/winuser/nf-winuser-displayconfiggetdeviceinfo) and shows `--` when unavailable.
 
 For a 30-second, 60 FPS gameplay clip, choose a fresh capture directory. Raw 1080p frames need about 11.2 GB of free space. Mixing and encoding require NumPy and FFmpeg with H.264 and AAC encoders.
 
@@ -58,13 +58,31 @@ Builds/Windows/Tidebreak.exe -batchmode -tidefilm Builds/Film -screen-fullscreen
 python Tools/preview.py Builds/Film Builds/Gameplay.mp4
 ```
 
-Append `-tideextras 1` to the capture command for a 14-second look at the hangar and finish replay. Use a new directory and output filename. The mixer selects the soundtrack from the frame count.
+Use a fresh directory and filename per recording. Choose `-tideextras 1` for a 14-second hangar and finish reel, `-tideextras 2` for 30 seconds of Voyage Cup racing or `-tideextras 3` for 14 seconds of model details and cockpit driving. The mixer reads the captured cue track.
+
+Append `-tidecraft 1` to a screenshot command to inspect all six liveries, details and four driving cameras. Use `-tidevista 1` for long-course checks. Choose `-tidecourse 0` through `-tidecourse 5` for the initial venue or the benchmark. Run `-tidecapture Builds/Cards -tidecards 1` at a 2:1 aspect ratio to regenerate six HUD-free postcards. Inspect the resulting `Coasts.png` and replace the matching atlas under Resources, preserving its import settings.
+
+## Models and offline gallery
+
+Use Python with NumPy. This PowerShell example assumes `$Unity` points to the editor executable and the working directory is the project root. Use fresh output paths.
+
+```powershell
+$env:TIDEBREAK_MODELS = Join-Path $PWD 'Builds/RigSamples'
+& $Unity -batchmode -nographics -projectPath . -buildTarget Win64 -executeMethod Tidebreak.ModelExport.Dump -quit -logFile Builds/Rigs.log
+python Tools/models.py Builds/RigSamples Builds/Models
+python Tools/showroom.py Builds/Models Builds/Tidebreak-Showroom.html
+python Tools/check_models.py Builds/Models Builds/Tidebreak-Showroom.html
+```
+
+Wait for the editor to exit and check for six `TIDEBREAK_MODEL` entries before running Python. [ModelExport](../Assets/Tidebreak/Runtime/Art/ModelExport.cs) samples the actual shell, cockpit and moving parts. [models.py](models.py) exports glTF 2.0 in metres, with +Y up and the bow along −Z. Each file contains a looping steering check and counter-rotating impellers. Standard materials approximate the game shaders. Instruments stay at idle. Live input, water reflections and telemetry belong to the game.
+
+[showroom.py](showroom.py) compresses all six GLBs into the [gallery template](showroom.html). Open the generated HTML in a browser with WebGL 2 and DecompressionStream. Use Left / Right or 1–6 for liveries, Up / Down for details, drag to orbit, scroll or pinch to zoom and double-click to reset. Toggle the canopy, animation or wireframe. It works offline without a server. [check_models.py](check_models.py) checks index bounds, degenerate triangles, normals, loop continuity, impeller direction and trim symmetry. It also compares each embedded payload to the corresponding GLB byte for byte.
 
 ## Optional asset regeneration
 
 | Tool | Requirements and output |
 | --- | --- |
-| [score.py](score.py) | NumPy for four music tracks, ambience, motor and cue WAVs |
+| [score.py](score.py) | NumPy for seven music tracks, ambience, motor and cue WAVs |
 | [field.py](field.py) | NumPy and Pillow for the tileable water texture |
 | [emblem.py](emblem.py) | Pillow for the application icon |
 | [letters.py](letters.py) | Pillow for `Letters.png` and `Metrics.bytes` generated from runtime text |

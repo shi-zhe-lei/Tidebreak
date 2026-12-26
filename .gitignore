@@ -9,6 +9,13 @@
 /[Rr]ecordings/
 /[Mm]emoryCaptures/
 /TestResults/
+# Unity Performance Testing stages run data in a temporary top-level Resources folder.
+# Game assets and their folder metadata live under Assets/Tidebreak/Resources.
+/Assets/Resources.meta
+/Assets/Resources/PerformanceTestRunInfo.json
+/Assets/Resources/PerformanceTestRunInfo.json.meta
+/Assets/Resources/PerformanceTestRunSettings.json
+/Assets/Resources/PerformanceTestRunSettings.json.meta
 /ServerData/
 /[Bb]urstDebugInformation_DoNotShip/
 *_BackUpThisFolder_ButDontShipItWithYourGame/

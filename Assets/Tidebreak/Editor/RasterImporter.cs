@@ -11,7 +11,7 @@ namespace Tidebreak.Tools
             if(!assetPath.StartsWith("Assets/Tidebreak/")) return;
             var imp=(TextureImporter)assetImporter;
             imp.textureCompression=TextureImporterCompression.Uncompressed;
-            imp.sRGBTexture=assetPath.EndsWith("/Icon.png");
+            imp.sRGBTexture=assetPath.EndsWith("/Icon.png") || assetPath.EndsWith("/Coasts.png");
             imp.wrapMode=assetPath.EndsWith("Roughness.png") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             imp.filterMode=FilterMode.Trilinear;
             imp.alphaSource=TextureImporterAlphaSource.FromInput;

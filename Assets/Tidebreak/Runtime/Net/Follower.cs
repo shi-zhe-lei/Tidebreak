@@ -30,7 +30,7 @@ namespace Tidebreak.Net
             Url=url;
             joined=received=now;
             if(!Wire.Address(url,out endpoint,out string code)) { Error="address";return; }
-            command=new Request {peer=Guid.NewGuid().ToString("N"),code=code,join=true};
+            command=new Request {peer=Guid.NewGuid().ToString("N"),code=code,join=true,courseCount=CourseSpec.Count};
         }
 
         UnityWebRequest Send()
@@ -49,7 +49,7 @@ namespace Tidebreak.Net
         public static bool Valid(Snapshot snap)
         {
             if(snap==null || snap.version!=Wire.Version || snap.seat<1 || snap.seat>=snap.slots ||
-               snap.slots>6 || snap.course<0 || snap.course>2 || snap.skin<0 || snap.skin>5 ||
+               snap.slots>6 || snap.course<0 || snap.course>=CourseSpec.Count || snap.skin<0 || snap.skin>5 ||
                snap.tick<0 || snap.heat<0 || !(snap.countdown>=0 && snap.countdown<=3) ||
                !(snap.mode==(int)Mode.Versus || snap.mode==(int)Mode.Relay && snap.slots==2)) return false;
             if(!snap.started) return !snap.finished;
@@ -57,7 +57,7 @@ namespace Tidebreak.Net
             for(int i=0;i<snap.slots;i++)
             {
                 var p=snap.boats[i];
-                if(p==null || p.Id!=i || p.Skin<0 || p.Skin>5 || !(p.S>=0 && p.S<16_000) ||
+                if(p==null || p.Id!=i || p.Skin<0 || p.Skin>5 || !(p.S>=0 && p.S<=26_000) ||
                     !(p.V>=0 && p.V<120) || !(Abs(p.X)<36) || !(Abs(p.Side)<256) ||
                     !(p.H>=0 && p.H<30) || !(Abs(p.Vy)<100) || p.Next<0 || p.Next>512 ||
                     !(p.Energy>=0 && p.Energy<=100)) return false;
@@ -78,6 +78,10 @@ namespace Tidebreak.Net
             received=now; command.join=false;
             Last=packet;
             if(Track==null || Track.Id!=packet.course) Track=new Course(packet.course);
+            if(packet.started)
+                foreach(var boat in packet.boats)
+                    if(boat.S>Track.Length*Race.Laps+.1f || boat.Next>Track.Lines.Length*Race.Laps)
+                    { Error="malformed";return; }
             command.heat=packet.heat;
             if(!packet.started) Run=null;
             else

@@ -35,17 +35,27 @@ namespace Tidebreak
             root=new GameObject(showroom?"Home waters":"Course / "+track.Spec.Code).transform;
             root.SetParent(owner,false);
             random=new Random(10_671+id);
-            cliff=Ink(id switch {0=>0x657881,1=>0x754c64,_=>0xa4dceb});
-            rock=Ink(id switch {0=>0xb1a694,1=>0xb76a5b,_=>0xdcecf8});
-            grass=Ink(id switch {0=>0x85b82b,1=>0xe48b37,_=>0xdcffff});
-            sand=Ink(id switch {0=>0xffdeb2,1=>0xeba765,_=>0x95deef});
+            cliff=Ink(id switch {0=>0x657881,1=>0x754c64,2=>0xa4dceb,3=>0x526178,4=>0x2d5455,_=>0x27315a});
+            if(id==4) cliff=new Color32(cliff.r,cliff.g,cliff.b,Limestone);
+            rock=Ink(id switch {0=>0xb1a694,1=>0xb76a5b,2=>0xdcecf8,3=>0xb19887,4=>0x829787,_=>0x46508c});
+            if(id==4) rock=new Color32(rock.r,rock.g,rock.b,Limestone);
+            grass=Ink(id switch {0=>0x85b82b,1=>0xe48b37,2=>0xdcffff,3=>0x94a949,4=>0x7cb735,_=>0x366f81});
+            sand=Ink(id switch {0=>0xffdeb2,1=>0xeba765,2=>0x95deef,3=>0xf2c980,4=>0xd6d098,_=>0x8475ae});
             if(showroom) Showcase(); else Raceway();
             Flush("Foreshore");
         }
 
         void Flush(string label)
         {
-            if(g.Points.Count>0) Attach(root,g.Finish(label),paint);
+            if(g.Points.Count>0)
+            {
+                var mesh=g.Finish(label);
+                Attach(root,mesh,paint);
+                // These chunks are immutable. The renderer can release its CPU copy on long circuits.
+#if !UNITY_EDITOR
+                mesh.UploadMeshData(true);
+#endif
+            }
             g.Clear();
         }
 
@@ -255,6 +265,7 @@ namespace Tidebreak
 
         void Showcase()
         {
+            if(id>=3) { LongShowcase();return; }
             for(int j=0;j<14;j++)
                 Ridge(V(R(-410,410),0,R(410,660)),R(84,194),R(39,90)*(id==2?1.35f:1));
             Island(V(-92,0,130),53,21,17,true,.49f);
@@ -278,6 +289,7 @@ namespace Tidebreak
 
         public void Tick(float time)
         {
+            foreach(var drive in motion) drive(time);
             for(int i=0;i<rotors.Count;i++)
             {
                 var f=rotors[i];
@@ -302,6 +314,7 @@ namespace Tidebreak
         public void Dispose()
         {
             root.gameObject.SetActive(false);
+            if(mistMaterial) Object.Destroy(mistMaterial);
             foreach(var f in root.GetComponentsInChildren<MeshFilter>(true)) Object.Destroy(f.sharedMesh);
             Object.Destroy(root.gameObject);
         }

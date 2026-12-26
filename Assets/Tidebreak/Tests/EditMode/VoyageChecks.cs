@@ -9,7 +9,7 @@ namespace Tidebreak.Tests
         {
             var run=new RegattaRun(new Race(new Course(stage),mode),false){Countdown=0,Auto=assist};
             var race=run.Race;
-            while(!race.Finished && race.Time<360)
+            while(!race.Finished && race.Time<500)
             {
                 var u=race.Guide(race.Me,true);
                 if(coast) {u.Throttle=false;u.Boost=false;}
@@ -103,13 +103,13 @@ namespace Tidebreak.Tests
             run.Advance(0,default); Assert.AreEqual(at,run.Race.Ticks);
         }
 
-        [Test]
-        public void CupRotatesFromSelectedVenueAndPostsOnlyOnce()
+        [TestCase(2)] [TestCase(5)]
+        public void CupRotatesFromSelectedVenueAndPostsOnlyOnce(int start)
         {
-            var cup=new Tour();cup.Start(2);
+            var cup=new Tour();cup.Start(start);
             for(int i=0;i<3;i++)
             {
-                Assert.AreEqual((2+i)%3,cup.Venue);
+                Assert.AreEqual(start-2+(2+i)%3,cup.Venue);
                 var leg=Sail(Mode.Cup,cup.Venue,i==1);
                 leg.Post(cup,false);leg.Post(cup,false);
                 int sum=0;
@@ -140,6 +140,7 @@ namespace Tidebreak.Tests
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(2)]
+        [TestCase(3)] [TestCase(4)] [TestCase(5)]
         public void TrialGhostStaysOnTrackAndSurvivesQuantisation(int stage)
         {
             var race=Sail(Mode.TimeTrial,stage).Race;

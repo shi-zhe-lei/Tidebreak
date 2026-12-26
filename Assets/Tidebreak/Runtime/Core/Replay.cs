@@ -41,7 +41,7 @@ namespace Tidebreak
         /// <summary>Ignore a damaged optional ghost without invalidating unrelated settings and times.</summary>
         public static Replay Unpack(string text,int courseMetres)
         {
-            if(string.IsNullOrEmpty(text) || text.Length>80_000) return null;
+            if(string.IsNullOrEmpty(text) || text.Length>160_000) return null;
             byte[] data;
             try { data=Convert.FromBase64String(text); }
             catch(FormatException) { return null; }

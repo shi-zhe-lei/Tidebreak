@@ -31,6 +31,15 @@ namespace Tidebreak
                 Ridge(world,R(127,314),R(97,328));
                 if(j%6==5) Flush("Outer islands");
             }
+            if(id<3) ClassicCoast();
+            else LongCoast();
+            Landmarks();
+            Flush("Crossings");
+            CourseFurniture();
+        }
+
+        void ClassicCoast()
+        {
             for(int i=0;i<course.Length;i+=136)
             {
                 for(int k=-1;k<=1;k+=2)
@@ -71,6 +80,10 @@ namespace Tidebreak
                 Bridge(course.Width,j);
             }
             Flush("Bridges");
+        }
+
+        void CourseFurniture()
+        {
             g.Passage=true;
             for(int i=0;i<course.Lines.Length;i++)
             {
@@ -251,6 +264,22 @@ namespace Tidebreak
                 for(int j=0;j<12;j++)
                     g.Beam(V(x,h+16,-3.91f),V(x-k*3.67f*j,h+.92f,-3.91f),.121f,.121f,cream);
                 g.Box(V(x,h*.47f,-4.7f),V(.75f,h*.71f,.156f),gold);
+                for(int n=1;n<=5;n++)
+                    g.Beam(V(x,h+17,-3.8f),V(x+k*10*n,h+1,-3.8f),.142f,.146f,cream);
+                // Terminate the approaches on pylons where the shoreline bends away from the bridge.
+                for(int n=0;n<2;n++)
+                {
+                    float u=k*(56+n*30);
+                    if(!Clear(g.Matrix.MultiplyPoint3x4(Right*u),7)) continue;
+                    g.Tube(V(u,-2,0),V(u,h-1,0),4.7f,2.51f,slate,10);
+                    g.Box(V(u,h-1.43f,0),V(9,2,9),cream);
+                    g.Tube(V(u,.24f,0),V(u,1.54f,0),5,5,scarlet,10,false);
+                    if(n==0) continue;
+                    g.Box(V(u,h+3,0),V(5.33f,5.73f,9),slate);
+                    g.Box(V(u,h+4,0),V(5.56f,1.42f,9.16f),glass);
+                    g.Box(V(u,h+6,0),V(6.1f,.66f,9.53f),cream);
+                    g.Box(V(u,h+6.8f,0),V(.54f,.88f,.52f),barrel);
+                }
             }
             g.Box(Up*h,V(180,1.42f,8),slate);
             g.Box(Up*(h+.91f),V(180,.58f,8.34f),cream);

@@ -199,6 +199,7 @@ namespace Tidebreak
             {
                 ui.Shade(edge+92,by-19,149,145,A(Ink,161));
                 RouteMap(race.Track,race,edge+92,by-19,157,A(Milk,212));
+                if(race.Track.Id>=3) Sector(race.Track,p.S,edge+92,by+60);
             }
             float kmh=p.V*3.6f;
             ui.Shade(ex-103,by-13,282,175,C(0x04142e,174));

@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>破潮　/　TIDEBREAK　·　飞船展厅</title>
+<style>
+*{box-sizing:border-box}
+:root{--lime:#e1ff33;--ink:#081826;--muted:#a6c5d7;--edge:#b9e4fa38;--pad:clamp(18px,4vw,80px)}
+body{margin:0;background:#07131f;color:#f5fbff;font:600 14px "Segoe UI","Microsoft YaHei",sans-serif;overflow:hidden;user-select:none}
+#stage{position:fixed;inset:0;isolation:isolate;background:radial-gradient(ellipse at 51% 45%,#25435b,#102536 54%,#06101a 100%)}
+#stage::before{content:"";position:absolute;inset:0;background:linear-gradient(#a4e9ff0a 1px,transparent 1px),linear-gradient(90deg,#a4e9ff0a 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse,#0003 25%,#000 80%);pointer-events:none}
+header,footer,.row,nav,.tools{display:flex;align-items:center;gap:12px}
+header,footer{position:absolute;left:var(--pad);right:var(--pad);justify-content:space-between}
+header{top:0;height:clamp(58px,9vh,90px);border-bottom:1px solid var(--edge)}
+.brand{font:italic 1000 19px Arial,sans-serif;letter-spacing:-.07em;gap:8px}
+.brand svg{width:34px;fill:var(--lime)}
+.brand span{color:var(--lime)}
+#identity,#hint,#stats,.brand{text-shadow:0 1px 3px #051524,0 1px 16px #041321}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(#06111d87,transparent 15%,transparent 74%,#06111da8),radial-gradient(ellipse 32% 30% at 0 9%,#0414239c,transparent)}
+#stage>header,#stage>footer,#identity,#stats,nav,#status{z-index:2}
+.brand small{font:700 12px "Segoe UI",sans-serif;letter-spacing:.24em;color:#b7d2e3;border-left:1px solid var(--edge);padding-left:18px;margin-left:9px}
+button{font:inherit;color:inherit;background:#102739b8;cursor:pointer;border:1px solid var(--edge);border-radius:6px;padding:10px 15px;white-space:nowrap;transition:background .15s,border-color .15s}
+button:hover,button:focus-visible{background:#23455e;border-color:#eafaff;outline:0}
+button[aria-pressed=true]{background:var(--lime);border-color:var(--lime);color:#0b1c27}
+button:active{filter:brightness(.87)}
+.tools{gap:7px}
+.tools button{padding:9px 13px;font-size:13px}
+#identity{position:absolute;left:var(--pad);top:13vh;pointer-events:none}
+#spec{font:600 12px Consolas,monospace;color:var(--muted);letter-spacing:.12em}
+h1{display:flex;align-items:center;gap:clamp(21px,2vw,34px);line-height:.98;margin:10px 0 7px}
+#number{font:italic 1000 clamp(56px,6vw,115px)/.88 Arial,sans-serif;letter-spacing:-.09em;color:#fff;transform:skew(-3deg)}
+#name{font-weight:900;font-size:clamp(22px,2.6vw,45px);letter-spacing:.04em}
+#english{display:block;color:var(--lime);font:italic 900 15px Arial;letter-spacing:.11em;margin-top:6px}
+#stats{position:absolute;right:var(--pad);top:13vh;color:var(--muted);text-align:right;font:500 12px/1.9 Consolas,monospace;pointer-events:none}
+#stats strong{color:#f4fbff;font-size:14px}
+#model{position:absolute;width:100%;height:100%;inset:0;touch-action:none;cursor:grab;outline:none}
+#model:active{cursor:grabbing}
+#shade{position:absolute;left:50%;top:71%;width:62%;height:17%;transform:translate(-50%,-50%);background:radial-gradient(closest-side,#01050cce,#01091675 49%,transparent);transition:opacity .2s;pointer-events:none}
+#status{position:absolute;top:47%;width:100%;text-align:center;pointer-events:none;background:#091727ca;padding:15px;color:#edff96}
+nav{position:absolute;bottom:14.5vh;left:50%;transform:translateX(-50%);gap:3px;padding:4px;background:#06121ccc;border:1px solid var(--edge);border-radius:10px}
+nav button{padding:10px 23px;border-color:transparent;background:transparent}
+footer{bottom:0;height:11vh;border-top:1px solid var(--edge)}
+#paints{gap:9px}
+#paints button{padding:4px;width:clamp(42px,4.4vw,75px);height:34px;transform:skew(-12deg);border-radius:3px;background:transparent}
+#paints button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 1px #fff}
+#paints button div{width:100%;height:100%;border-radius:1px}
+#hint{color:var(--muted);font-size:12px;letter-spacing:.05em}
+#zoom{gap:4px}
+#zoom button{width:36px;height:34px;font-size:18px;padding:0}
+#zoom #reset{width:61px;font:600 12px Consolas,monospace}
+@media(max-width:980px){#hint{display:none}nav button{padding:9px 14px}.brand small{display:none}}
+@media(max-width:690px){
+ :root{--pad:16px}header{height:59px;gap:4px}.brand{font-size:14px;gap:4px}.brand svg{width:22px}
+ .tools{gap:3px}.tools button{font-size:11px;padding:8px 7px}#stats{display:none}
+ #identity{top:11vh}#spec{font-size:10px}#shade{top:60%;height:10%}h1{gap:17px}#number{font-size:50px}#english{font-size:12px}
+ #paints{gap:6px}#paints button{width:clamp(26px,6.7vw,43px);height:29px;padding:3px}
+ footer{height:10vh;gap:6px}
+ nav{bottom:13vh;max-width:96vw;gap:1px;padding:3px}nav button{padding:10px 9px;font-size:12px}
+ #zoom button{width:28px;height:29px}#zoom #reset{width:42px}
+}
+@media(max-height:540px){
+ header{height:46px}#identity{top:16vh}#spec,#stats,#hint{display:none}
+ #number{font-size:42px}#name{font-size:17px}#english{font-size:10px}
+ nav{bottom:15vh}nav button{padding:5px 9px;font-size:11px}
+ footer{height:13vh}#paints button{height:24px}
+}
+@media(max-width:395px){.brand b{display:none}.tools{gap:4px}nav button{padding:8px 6px;font-size:11px}#zoom{gap:2px}#paints{gap:4px}}
+</style>
+<main id="stage">
+  <div id="shade"></div>
+  <canvas id="model" tabindex="0" aria-label="3D"></canvas>
+  <header>
+    <div class="row brand">
+      <svg viewBox="0 0 55 37" aria-hidden="true"><path d="M1 28 32 0 21 28ZM25 28 34 4 46 24 35 28ZM5 31 35 31 53 24 43 36Z"/></svg>
+      <b>TIDE<span>BREAK</span></b><small>HANGAR</small>
+    </div>
+    <div class="tools">
+      <button id="motion" aria-pressed="true" data-t="联动|Rig"></button>
+      <button id="canopy" aria-pressed="true" data-t="舱盖|Glass"></button>
+      <button id="wire" aria-pressed="false" data-t="线框|Wire"></button>
+      <button id="orbit" aria-pressed="false" data-t="环绕|Orbit"></button>
+      <button id="lang">EN</button>
+    </div>
+  </header>
+  <section id="identity" aria-live="polite">
+    <div id="spec" data-t="竞速水翼艇　 /　01 — 06|RACING HYDROFOIL　 /　01 — 06"></div>
+    <h1><span id="number"></span><span><span id="name"></span><span id="english"></span></span></h1>
+  </section>
+  <div id="stats"><strong id="triangles"></strong> TRI<br><span id="parts"></span> MESHES</div>
+  <nav id="views"></nav>
+  <footer>
+    <div class="row" id="paints"></div>
+    <div id="hint" data-t="拖动旋转　·　滚轮缩放　·　双击复位|Drag to rotate　·　Scroll to zoom　·　Double-click to reset"></div>
+    <div class="row" id="zoom">
+      <button id="minus" aria-label="Zoom out">−</button>
+      <button id="reset" title="Reset">100%</button>
+      <button id="plus" aria-label="Zoom in">+</button>
+    </div>
+  </footer>
+  <div id="status" role="status">正在打开机库…</div>
+</main>
+<script>
+"use strict";
+const fleet = /*FLEET*/[];
+const $ = id => document.getElementById(id);
+const canvas = $("model"), gl = canvas.getContext("webgl2", {alpha:true, antialias:true, powerPreference:"low-power"});
+const error = e => {
+  console.error(e);
+  $("status").hidden = false;
+  $("status").textContent = "请使用支持 WebGL 2 和解压流的浏览器打开　/　WebGL 2 and DecompressionStream required";
+};
+const pressed = id => $(id).getAttribute("aria-pressed") === "true";
+const select = (el, on) => el.setAttribute("aria-pressed", String(on));
+
+const vertex = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 pos;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec3 color;
+uniform vec4 rotation;
+uniform vec3 scale, translation, eye, right, up, back;
+uniform vec2 lens;
+out vec3 N, V, C, local;
+vec3 rotate(vec3 p) {
+    return p+2.*cross(rotation.xyz,cross(rotation.xyz,p)+rotation.w*p);
+}
+void main(){
+    vec3 world=rotate(pos*scale)+translation;
+    local=pos;
+    V=eye-world;
+    N=rotate(normal/scale);
+    C=color;
+    float d=dot(back,V);
+    gl_Position=vec4(vec2(dot(-V,right),dot(-V,up))*lens,d*1.001-.08,d);
+}`;
+const fragment = `#version 300 es
+precision highp float;
+in vec3 N,V,C,local;
+uniform vec3 light;
+uniform vec4 finish;
+uniform bool wires;
+out vec4 pixel;
+float boxLight(vec3 r,vec3 axis,float w,float h){
+    vec3 side=normalize(cross(vec3(0,1,0),axis));
+    vec3 top=cross(axis,side);
+    vec2 d=abs(vec2(dot(r,side),dot(r,top)))/vec2(w,h);
+    return smoothstep(.34,.72,dot(axis,r))*(1.-smoothstep(.74,1.08,max(d.x,d.y)));
+}
+void main(){
+    if(wires){pixel=vec4(.23,.9,1.,.56);return;}
+    vec3 n=normalize(N),v=normalize(V);
+    n=dot(n,v)<0.?-n:n;
+    vec3 r=reflect(-v,n);
+    float m=finish.x,rough=finish.y;
+    float edge=pow(1.-clamp(dot(n,v),0.,1.),3.8);
+    vec3 key=normalize(vec3(-.44,.82,-.46)),fill=normalize(vec3(.75,.2,.6));
+    float panel=boxLight(r,normalize(vec3(-.5,.8,.42)),.63,.061+rough*.08);
+    panel+=boxLight(r,normalize(vec3(.1,.89,-.45)),.72,.102+rough*.09);
+    float bounce=boxLight(r,normalize(vec3(.98,.13,.22)),.035+rough*.2,.59);
+    float strip=1.-smoothstep(.025,.07+rough*.13,abs(r.y-.1+.12*r.x));
+    vec3 sky=mix(vec3(.008,.023,.043),vec3(.51,.74,.93),smoothstep(-.12,1.,r.y));
+    vec3 env=sky+panel*vec3(1.,1.05,1.1)+bounce*vec3(.5,.82,1.1)+strip*vec3(.24,.4,.57);
+    if(finish.z<1.){
+        vec3 tint=vec3(.026,.105,.18)+env*.22+pow(edge,.5)*.4;
+        float alpha=clamp(.25+.56*edge+panel*.23+strip*.12,.19,.82);
+        pixel=vec4(pow(tint,vec3(.4545)),alpha);return;
+    }
+    vec3 base=C;
+    if(finish.w>.5) {
+        vec2 thread=vec2(local.x+local.y+local.z,local.x-local.y-local.z)*36.;
+        vec2 bands=sin(thread*6.283185);
+        base*=1.+.23*bands.x*bands.y*(1.-smoothstep(.15,.64,length(fwidth(thread))));
+    }
+    vec3 lit=mix(vec3(.21,.3,.44),vec3(.83,.92,1.01),n.y*.5+.5);
+    lit+=vec3(.81,.73,.65)*max(0.,dot(n,key))+.23*max(0.,dot(n,fill));
+    vec3 result=base*lit*(1.-.32*m);
+    float gloss=pow(max(0.,dot(r,key)),128.);
+    result+=env*(.018+.064*m+.14*edge)*(1.12-rough);
+    result+=env*(base*.72+.13)*m*m+.33*edge*vec3(.33,.59,.82)+gloss*vec3(.76,.69,.61);
+    result+=light*.79;
+    result=result*(1.+result*.22)/(1.+result*.48);
+    pixel=vec4(pow(max(result,0.),vec3(.4545)),1.);
+}`;
+
+/** Single programmable studio light rig. Staging a new livery frees the previous GPU buffers. */
+function studio(){
+  const program = gl.createProgram();
+  for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
+    const stage=gl.createShader(type);
+    gl.shaderSource(stage,source); gl.compileShader(stage);
+    if(!gl.getShaderParameter(stage,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(stage));
+    gl.attachShader(program,stage); gl.deleteShader(stage);
+  }
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  gl.enable(gl.DEPTH_TEST);
+  gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  const u = {};
+  for(let i=0;i<gl.getProgramParameter(program,gl.ACTIVE_UNIFORMS);i++){
+    const name=gl.getActiveUniform(program,i).name;
+    u[name]=gl.getUniformLocation(program,name);
+  }
+  return u;
+}
+let uniforms, current;
+const vec = (key,v) => gl.uniform3fv(uniforms[key],v);
+const mix = (a,b,t) => a+(b-a)*t;
+const clamp = (x,a,b) => Math.max(a,Math.min(x,b));
+
+/** Only data generated by models.py is embedded. All attributes are tightly packed. */
+function upload(buffer){
+  const metaSize = new DataView(buffer).getUint32(12,true);
+  const scene=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,metaSize)));
+  const data=index=>{
+    const a=scene.accessors[index], view=scene.bufferViews[a.bufferView];
+    const type={5126:Float32Array,5125:Uint32Array,5123:Uint16Array}[a.componentType];
+    return new type(buffer,28+metaSize+view.byteOffset,view.byteLength/type.BYTES_PER_ELEMENT);
+  };
+  const buffers=[], draws=[];
+  function bind(values,type=gl.ARRAY_BUFFER){
+    const ref=gl.createBuffer();
+    buffers.push(ref); gl.bindBuffer(type,ref); gl.bufferData(type,values,gl.STATIC_DRAW);
+  }
+  let faces=0;
+  for(const node of scene.nodes){
+    for(const part of scene.meshes[node.mesh].primitives){
+      const mat=scene.materials[part.material], pbr=mat.pbrMetallicRoughness;
+      const glass=mat.alphaMode==="BLEND";
+      const vao=gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      for(const [slot,name] of ["POSITION","NORMAL","COLOR_0"].entries()){
+        if(!(name in part.attributes)) continue;
+        bind(data(part.attributes[name]));
+        gl.enableVertexAttribArray(slot);
+        gl.vertexAttribPointer(slot,3,gl.FLOAT,false,0,0);
+      }
+      const indices=data(part.indices), edges=new indices.constructor(indices.length*2);
+      for(let f=0,j=0;f<indices.length;f+=3){
+        const a=indices[f],b=indices[f+1],c=indices[f+2];
+        edges[j++]=a;edges[j++]=b;edges[j++]=b;edges[j++]=c;edges[j++]=c;edges[j++]=a;
+      }
+      const joined=new indices.constructor(indices.length+edges.length);
+      joined.set(indices);joined.set(edges,indices.length);
+      bind(joined,gl.ELEMENT_ARRAY_BUFFER);
+      faces+=indices.length/3;
+      draws.push({node,vao,glass,light:mat.emissiveFactor||[0,0,0],length:indices.length,
+                  format:scene.accessors[part.indices].componentType, offset:indices.byteLength,
+                  finish:[pbr.metallicFactor,pbr.roughnessFactor,glass ? .44 : 1,mat.name==="Carbon"?1:0]});
+    }
+  }
+  draws.sort((a,b)=>Number(a.glass)-Number(b.glass));
+  gl.bindVertexArray(null);
+  const clip=scene.animations[0];
+  const motion=clip.channels.map(({target,sampler})=>{
+    const track=clip.samplers[sampler], times=data(track.input);
+    const values=data(track.output), dest=scene.nodes[target.node][target.path];
+    return t=>{
+      const x=(t%times[times.length-1])/times[times.length-1]*(times.length-1);
+      const a=Math.min(times.length-2,Math.floor(x)),k=a*dest.length;
+      for(let j=0;j<dest.length;j++) dest[j]=mix(values[k+j],values[k+j+dest.length],x-a);
+      if(dest.length===4){
+        const n=Math.hypot(...dest);
+        for(let i=0;i<4;i++) dest[i]/=n;
+      }
+    };
+  });
+  return {draws,faces,parts:scene.meshes.length,motion,
+          free(){for(const d of draws) gl.deleteVertexArray(d.vao);for(const ref of buffers) gl.deleteBuffer(ref);}};
+}
+
+const presets = [
+  ["全艇|Hull", [0,.48,-.08],-1.99,.32,12.9,19.8],
+  ["座舱|Cockpit",[0,1.06,.05],-2.21,.36,5.22,7.2],
+  ["翼面|Wing",[-.77,.54,1.43],-1.06,.52,10.14,13],
+  ["推进器|Jets",[0,.77,3.42],-.19,.14,7.67,10.8],
+  ["艇底|Keel",[0,.54,.04],-1.45,-1.06,15.63,20.4]
+];
+const query=new URLSearchParams(location.search);
+const option=(name,limit)=>clamp(parseInt(query.get(name),10)||0,0,limit);
+let english=query.get("lang")==="en", skin=option("paint",fleet.length-1), view=0;
+let yaw=0,pitch=0,zoom=1,target=[0,0,0],distance=0,timer=0,dirty=true,transition=null;
+const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const mark=()=>{dirty=true;};
+function label(){
+  document.documentElement.lang=english?"en":"zh-CN";
+  for(const el of document.querySelectorAll("[data-t]")) el.textContent=el.dataset.t.split("|")[Number(english)];
+  $("lang").textContent=english?"中":"EN";
+  const boat=fleet[skin];
+  $("number").textContent=boat.code;
+  $("name").textContent=english?"TB–"+boat.code:boat.name;
+  $("english").textContent=boat.english;
+  [...$("paints").children].forEach((el,i)=>{
+    el.title=fleet[i].code+" · "+(english?fleet[i].english:fleet[i].name);
+    el.setAttribute("aria-label",el.title);
+    select(el,skin===i);
+  });
+  $("reset").title=english?"Reset view":"视角复位";
+}
+let request=0;
+async function choose(index){
+  const seq=++request;
+  skin=(index+fleet.length)%fleet.length;
+  label();
+  const bytes=Uint8Array.from(atob(fleet[skin].payload),c=>c.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const buffer=await new Response(stream).arrayBuffer();
+  if(seq!==request) return;
+  const next=upload(buffer);
+  if(current) current.free();
+  current=next;
+  $("triangles").textContent=current.faces.toLocaleString("en-US");
+  $("parts").textContent=current.parts;
+  $("status").hidden=true;
+  mark();
+}
+function dimensions(){
+  const ratio=Math.min(window.devicePixelRatio||1,2,2400/innerWidth,2200/innerHeight);
+  canvas.width=Math.max(1,Math.round(innerWidth*ratio));
+  canvas.height=Math.max(1,Math.round(innerHeight*ratio));
+  gl.viewport(0,0,canvas.width,canvas.height);
+  mark();
+}
+function fit(i){
+  const [,t,y,p,d,w]=presets[i];
+  return {t,y,p,d:Math.max(d,w*canvas.height/canvas.width)};
+}
+function stopOrbit(){select($("orbit"),false);}
+function changeView(index,instant=false){
+  view=(index+presets.length)%presets.length;
+  const goal=fit(view);
+  if(instant||reduced){target=goal.t;yaw=goal.y;pitch=goal.p;distance=goal.d;transition=null;}
+  else{
+    const delta=goal.y-yaw;
+    transition={from:[yaw,pitch,distance/zoom,...target],start:performance.now(),
+                to:[yaw+Math.atan2(Math.sin(delta),Math.cos(delta)),goal.p,goal.d,...goal.t]};
+  }
+  [...$("views").children].forEach((el,i)=>select(el,view===i));
+  stopOrbit(); zoom=1; $("reset").textContent="100%"; mark();
+}
+function magnify(factor){
+  transition=null;
+  zoom=clamp(zoom*factor,.58,view===0||view===4?3:2.05);
+  $("reset").textContent=Math.round(zoom*100)+"%";
+  mark();
+}
+function draw(){
+  const sy=Math.sin(yaw), cy=Math.cos(yaw), sp=Math.sin(pitch), cp=Math.cos(pitch);
+  const back=[sy*cp,sp,cy*cp], eye=target.map((v,i)=>v+back[i]*distance/zoom);
+  vec("eye",eye); vec("back",back); vec("right",[cy,0,-sy]); vec("up",[-sy*sp,cp,-cy*sp]);
+  gl.uniform2f(uniforms.lens,3.17*canvas.height/canvas.width,3.17);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  for(const f of current.motion) f(timer);
+  $("shade").style.opacity=view===0?clamp(pitch*4,0,1)*clamp(1.7-zoom*.85,0,1):0;
+  const wire=pressed("wire");
+  for(const lines of wire?[false,true]:[false]){
+    gl.uniform1i(uniforms.wires,lines?1:0);
+    if(wire&&!lines){
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1,1);
+    } else gl.disable(gl.POLYGON_OFFSET_FILL);
+    for(const draw of current.draws){
+      if(draw.glass&&!pressed("canopy")) continue;
+      const {node,vao,format,length,offset,glass}=draw;
+      if(glass||lines) gl.enable(gl.BLEND);else gl.disable(gl.BLEND);
+      if(glass) gl.enable(gl.CULL_FACE);else gl.disable(gl.CULL_FACE);
+      gl.depthMask(!glass&&!lines);
+      gl.bindVertexArray(vao);
+      vec("translation",node.translation); vec("scale",node.scale); vec("light",draw.light);
+      gl.uniform4fv(uniforms.rotation,node.rotation); gl.uniform4fv(uniforms.finish,draw.finish);
+      if(lines) gl.drawElements(gl.LINES,length*2,format,offset);
+      else gl.drawElements(gl.TRIANGLES,length,format,0);
+    }
+  }
+  gl.depthMask(true); gl.bindVertexArray(null);
+}
+let last=0;
+function frame(now){
+  const dt=clamp((now-last)*.001,0,.05);
+  last=now;
+  if(transition){
+    const {start,from,to}=transition;
+    let f=clamp((now-start)/480,0,1);
+    f=f*f*(3-2*f);
+    [yaw,pitch,distance,...target]=to.map((v,i)=>mix(from[i],v,f));
+    if(f>=1) transition=null;
+    mark();
+  }
+  if(pressed("motion")){timer+=dt;mark();}
+  if(pressed("orbit")&&!transition){yaw+=.28*dt;mark();}
+  if(current&&dirty){draw();dirty=false;}
+  requestAnimationFrame(frame);
+}
+
+/** Point on the facing surface follows the pointer. A second touch controls magnification. */
+function controls(){
+  const points=new Map();
+  const span=()=>{
+    const [a,b]=points.values();
+    return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
+  };
+  canvas.onpointerdown=e=>{
+    if(e.button!==0) return;
+    canvas.setPointerCapture(e.pointerId);
+    points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    transition=null;
+    stopOrbit();
+  };
+  canvas.onpointermove=e=>{
+    const prev=points.get(e.pointerId);
+    if(!prev) return;
+    const a=points.size===2?span():0;
+    points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(a){magnify(span()/a);return;}
+    const k=4/Math.min(innerWidth,innerHeight);
+    yaw-=(e.clientX-prev.x)*k;
+    pitch=clamp(pitch+(e.clientY-prev.y)*k,-1.53,1.53);
+    mark();
+  };
+  canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>points.delete(e.pointerId);
+  canvas.ondblclick=()=>changeView(view);
+  canvas.addEventListener("wheel",e=>{
+    e.preventDefault(); magnify(Math.exp(-.0015*clamp(e.deltaY*(e.deltaMode===1?24:1),-250,250)));
+  },{passive:false});
+  $("lang").onclick=()=>{english=!english;label();};
+  $("plus").onclick=()=>magnify(1.2);
+  $("minus").onclick=()=>magnify(1/1.2);
+  $("reset").onclick=()=>changeView(view);
+  for(const id of ["motion","canopy","wire","orbit"]){
+    $(id).onclick=()=>{select($(id),!pressed(id));mark();};
+  }
+  for(const [i,p] of presets.entries()){
+    const btn=document.createElement("button");
+    btn.dataset.t=p[0]; btn.onclick=()=>changeView(i); $("views").append(btn);
+  }
+  for(const [i,boat] of fleet.entries()){
+    const btn=document.createElement("button"), sample=document.createElement("div");
+    const [body,trim,stripe]=boat.colors;
+    sample.style.background="linear-gradient(90deg,#"+body+" 61%,#"+trim+" 61% 84%,#"+stripe+" 84%)";
+    btn.append(sample);btn.onclick=()=>choose(i).catch(error); $("paints").append(btn);
+  }
+  onkeydown=e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey) return;
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight") choose(skin+(e.key==="ArrowLeft"?-1:1)).catch(error);
+    else if(e.key==="ArrowUp"||e.key==="ArrowDown") changeView(view+(e.key==="ArrowUp"?-1:1));
+    else if(e.key==="Escape"||e.key==="0") changeView(0);
+    else if(e.key==="+"||e.key==="=") magnify(1.2);
+    else if(e.key==="-") magnify(1/1.2);
+    else if(/^[1-6]$/.test(e.key)) choose(Number(e.key)-1).catch(error);
+    else return;
+    e.preventDefault();
+  };
+  onresize=()=>{dimensions();changeView(view,true);};
+  canvas.addEventListener("webglcontextlost",e=>e.preventDefault());
+  canvas.addEventListener("webglcontextrestored",()=>{
+    current=null; uniforms=studio(); dimensions(); choose(skin).catch(error);
+  });
+}
+try{
+  if(!gl||!fleet.length) throw Error("Open the packed gallery in a WebGL 2 browser");
+  uniforms=studio(); dimensions(); controls();
+  changeView(option("view",4),true);
+  if(reduced||query.get("motion")==="0") select($("motion"),false);
+  if(query.get("canopy")==="0") select($("canopy"),false);
+  if(option("wire",1)) select($("wire"),true);
+  choose(skin).then(()=>{draw();requestAnimationFrame(frame);}).catch(error);
+}catch(e){error(e);}
+</script>
+</html>

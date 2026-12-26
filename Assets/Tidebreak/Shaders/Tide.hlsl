@@ -4,7 +4,7 @@
 
 // Gamma-space paint swatches, authored to match the desktop and WebGL players.
 float4 _SunVector, _Horizon, _Zenith, _SunTint, _Shade, _SeaLight, _SeaDeep;
-float4 _Motion;       // x seconds, y sea state, z moored, w day/sunset/polar
+float4 _Motion;       // x seconds, y sea state, z moored, w venue index
 float4 _SurfaceTravel; // xy world-space drift, independent of current hull angle
 float4 _Hull;         // xz boat centre, zw boat forward
 float4 _Stern;        // x height, y speed, z engine glow, w current quality
