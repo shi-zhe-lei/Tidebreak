@@ -98,6 +98,14 @@ The [course spline](Runtime/Core/Course.cs) drives the chart, timing lines, boat
 
 [Story](Runtime/Core/Story.cs) defines a yellow-sail passage on each classic course. Release throttle and boost close to the water for about a second. [Radio](Runtime/Radio.cs) lowers the ambience to reveal a sound. A transcript at the pier also lets the story continue when you miss the cue. The ending saves relative tap times in milliseconds. It never accesses a microphone.
 
+## Multi-camera spectating
+
+The [spectator lifecycle](Runtime/Spectating.cs) handles desktop broadcasts, independent viewers and post-finish viewing. External viewers have no racing seat. Camera choices stay separate from driving preferences and results.
+
+- The [publisher](Runtime/Net/WatchServer.cs) reuses the LAN web assets with a separate port and code for read-only `/watch` requests. All viewers share one encoded sample, up to 20 times per second in motion and once per second without demand. Phase changes publish immediately.
+- The [snapshot](Runtime/Net/WatchSnapshot.cs) identifies the heat, track layout and grid. The [receiver](Runtime/Net/WatchFeed.cs) validates each reply before applying it, keeps one request in flight, rebuilds on heat changes and stops extrapolation when stalled.
+- [Cameras](Runtime/Art/SpectatorCamera.cs) run locally. The [panel](Runtime/Interface/WatchPanel.cs) covers waiting, landscape and portrait controls and standings. Early finishers reuse their race connection.
+
 ## Mobile solo
 
 - [MobileShare](Runtime/MobileShare.cs) starts listening only after an explicit start. Exit restores audio, rendering, pacing and background behavior. The idle page holds the last frame and polls input at 12 Hz in focus or 2 Hz in the background. Scene assets stay in memory.

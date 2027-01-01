@@ -1,0 +1,54 @@
+using UnityEngine;
+using static Tidebreak.Canvas2D;
+
+namespace Tidebreak
+{
+    internal sealed partial class Deck
+    {
+        string WatchLabel(bool live,bool compact=false)=>live?T("分享中","ON AIR"):
+            compact?T("邀人观战","SHARE"):T("邀请观战","INVITE VIEWERS");
+
+        /// <summary>A spectator link is separate from a race invitation. Never reserve a seat here.</summary>
+        void WatchEntry(string typed,string problem,bool pending,bool browser)
+        {
+            Modal("LIVE    /    LAN",T("观看比赛","SPECTATE"),878,579);
+            float x=px+45,w=panelW-90;
+            ui.Text(T("从电脑的准备区或暂停菜单获取观战网址。","Ask a pilot for the spectator link from the lobby or pause menu."),
+                x,py+202,23,Ice,false,0,.3f,w);
+            ui.Text(T("不占席位，可切换赛艇和机位。","Switch boats and cameras without taking a seat."),
+                x,py+242,21,Milk,false,0,.34f,w);
+            ui.Rect(x,py+285,w,68,C(0x12344d));
+            ui.Rect(x,py+351,w,2,Sky);
+            string hint=T("粘贴观战网址","Paste spectator link")+(Application.platform==RuntimePlatform.OSXPlayer?"   Cmd + V":"   Ctrl + V");
+            ui.Text(typed==""?hint:typed+(!browser && !pending && Mathf.Repeat(Time.unscaledTime,1)<.55f?"|":""),
+                x+17,py+318,23,typed==""?Soft:Milk,false,0,.18f,w-34);
+            string tip=pending?T("正在连接比赛……","CONNECTING..."):problem switch {
+                "code" or "address"=>T("请使用有效的观战网址，参赛邀请不能用于观战。","Please paste a valid spectator link."),
+                "timeout" or "expired"=>T("观战已断开。请确认对方还在分享。","Connection lost. Check that the pilot is still sharing."),
+                "busy"=>T("观战连接已满，请稍后再试。","Spectator service busy. Try again shortly."),
+                "" or null=>T("手机可直接扫描电脑上的观战二维码。","On a phone, scan the spectator code on the computer."),
+                _=>T("无法读取比赛，请确认双方游戏版本相同。","Cannot read the race. Check that both versions match.")
+            };
+            ui.Text(tip,x,py+402,21,string.IsNullOrEmpty(problem)?Sky:Lime,false,0,.26f,w);
+            LabelButton(x+6,py+498,pending?T("取消","CANCEL"):T("返回","BACK"),Mark.Back,Op.Back,143);
+            if(!pending) Button(x+w*.34f,py+462,w*.66f-14,72,
+                browser?T("重新连接","RECONNECT"):T("进入观战","WATCH"),Mark.Next,Op.WatchConnect,true);
+        }
+
+        /// <summary>Make active sharing visible even after the invitation has been dismissed.</summary>
+        internal void OnAir(bool racing)
+        {
+            // Team scores already occupy the centre above the progress line.
+            float x=racing?W-Pad-156:M-78,y=racing?126:5;
+            ui.Rect(x,y,156,34,C(0x001729,210),4);
+            ui.Dot(x+18,y+17,5,Ember);
+            ui.Text(T("观战已开放","ON AIR")+"   F8",x+91,y+17,17,Milk,En,.5f,.48f,118);
+            if(ui.Click(x,y,156,34)) Choose(Op.WatchOpen);
+        }
+
+        internal void FinishedEarly()
+        {
+            Button(M-179,H*.62f,344,67,T("观战其他艇","WATCH RACE"),Mark.Replay,Op.WatchCrew,true);
+        }
+    }
+}

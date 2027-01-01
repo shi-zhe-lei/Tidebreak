@@ -7,7 +7,7 @@ using Object=UnityEngine.Object;
 namespace Tidebreak
 {
     /// <summary>Composes the water, coastal landmarks, racer poses and camera from a read-only race snapshot.</summary>
-    internal sealed class Flotilla : IDisposable
+    internal sealed partial class Flotilla : IDisposable
     {
         readonly Transform owner;
         readonly Camera lens;
@@ -82,6 +82,7 @@ namespace Tidebreak
         /// <summary>Replace only the venue. Resetting a run keeps the same coast and six cached craft.</summary>
         public void Open(Course course,bool showroom,bool listening=false,bool challenges=false)
         {
+            spectator.Reset();
             initial=true; boost=landing=impact=roll=orbit=manualHold=0;
             spray.Reset(course);
             ghost.enabled=false;
@@ -228,7 +229,7 @@ namespace Tidebreak
         }
 
         /// <summary>Interpolate authority updates while extrapolating at most a fraction of a second.</summary>
-        void Pose(Pilot p,float time,float dt,float lead)
+        void Pose(Pilot p,float time,float dt,float lead,float watchAdvance=-1)
         {
             Select(p.Id,p.Skin);
             var craft=ships[p.Id].transform;
@@ -236,16 +237,19 @@ namespace Tidebreak
             float distance=p.S+p.Coast+lead*p.V, lateral=p.X+lead*p.Side;
             // Use the same ballistic arc as the fixed clock between snapshots.
             float altitude=Max(0,p.H+(p.Vy-13*lead)*lead);
-            if(initial || lead<.013f || Abs(visualS[k]-distance)>20)
+            if(initial || watchAdvance<0 && lead<.013f || Abs(visualS[k]-distance)>20)
             {
                 visualS[k]=distance; visualX[k]=lateral;visualH[k]=altitude;
             }
             else
             {
-                visualS[k]=Lerp(visualS[k]+dt*p.V,distance,1-Exp(-22*dt));
-                visualX[k]=Lerp(visualX[k]+dt*p.Side,lateral,1-Exp(-26*dt));
-                visualH[k]=Max(0,Lerp(visualH[k]+dt*p.Vy,altitude,1-Exp(-38*dt)));
+                // Spectators can render the same packet repeatedly. Stop predicting once its lead is capped.
+                float advance=watchAdvance<0?dt:watchAdvance;
+                visualS[k]=Lerp(visualS[k]+advance*p.V,distance,1-Exp(-22*dt));
+                visualX[k]=Lerp(visualX[k]+advance*p.Side,lateral,1-Exp(-26*dt));
+                visualH[k]=Max(0,Lerp(visualH[k]+advance*p.Vy,altitude,1-Exp(-38*dt)));
             }
+            if(watchAdvance>=0) visualX[k]=Clamp(visualX[k],1.22f-track.Width,track.Width-1.22f);
             var frame=track.Frame(visualS[k],visualX[k]);
             float wave=track.Wave(frame.Pos,time);
             float nose=track.Wave(frame.Pos+frame.Forward*2.8f,time);

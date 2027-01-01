@@ -29,6 +29,7 @@ namespace Tidebreak
         {
             bool browser=Application.platform==RuntimePlatform.WebGLPlayer;
             if(role==LanRole.Choose) { RoleMenu(browser);return; }
+            if(role==LanRole.Watch) { WatchEntry(typed,problem,pending,browser);return; }
             if(browser)
             {
                 Modal("LAN    /    WEB",T("加入房间","JOIN A ROOM"),904,537);
@@ -106,22 +107,40 @@ namespace Tidebreak
             float footer=py+(stack?628:536);
             if(!browser)
             {
-                // Keep multiplayer together. The third choice sends a game to a phone without a room.
-                float v=footer-36;
-                bool hot=ui.Hot(x,v,w,96),focus=hot || LanFocus==2;
-                var accent=focus?Lime:Sky;
-                ui.Rect(x,v,w,96,hot?Over:focus?C(0x143651):C(0x0d2a45));
-                ui.Fade(x,v,w,96,A(accent,26),A(accent,0));
-                ui.Rect(x,v,4,96,accent);
-                ui.Rect(x+32,v+20,33,56,accent,5);
-                ui.Rect(x+35,v+24,27,45,Panel,4);
-                ui.Rect(x+45,v+71,8,2,Ink);
-                ui.Line(P(x+38,v+51),P(x+59,v+42),2.5f,accent);
-                ui.Text(T("手机单机","MOBILE SOLO"),x+94,v+31,En?32:28,Milk,En,0,.86f,w-164);
-                ui.Text(T("扫码在手机上玩，无需开房","Scan to play on your phone without a room"),
-                    x+94,v+68,20,Ice,false,0,.32f,w-164);
-                marks.Draw(Mark.Arrows,x+w-40,v+48,33,accent);
-                if(ui.Click(x,v,w,96)) Choose(Op.Mobile);
+                float v=footer-36,span=(w-20)*.5f;
+                for(int i=0;i<2;i++)
+                {
+                    float left=x+(span+20)*i;
+                    bool hot=ui.Hot(left,v,span,96),focus=hot || LanFocus==2+i;
+                    var accent=focus?Lime:Sky;
+                    ui.Rect(left,v,span,96,hot?Over:focus?C(0x143651):C(0x0d2a45));
+                    ui.Fade(left,v,span,96,A(accent,26),A(accent,0));
+                    ui.Rect(left,v,4,96,accent);
+                    float inset=stack?20:77;
+                    if(!stack)
+                    {
+                        if(i==0)
+                        {
+                            ui.Rect(left+24,v+20,33,56,accent,5);
+                            ui.Rect(left+27,v+24,27,45,Panel,4);
+                            ui.Rect(left+37,v+71,8,2,Ink);
+                            ui.Line(P(left+30,v+51),P(left+51,v+42),2.5f,accent);
+                        }
+                        else
+                        {
+                            ui.Arc(left+40,v+48,22,2,0,360,accent);
+                            ui.Dot(left+40,v+48,7,accent);
+                            ui.Line(P(left+40,v+20),P(left+40,v+33),3,accent);
+                            ui.Line(P(left+40,v+63),P(left+40,v+76),3,accent);
+                        }
+                    }
+                    ui.Text(i==0?T("手机单机","MOBILE SOLO"):T("观看比赛","SPECTATE"),
+                        left+inset,v+31,En?31:27,Milk,En,0,.8f,span-inset-60);
+                    ui.Text(i==0?T("扫码在手机上玩","Scan to play solo"):T("粘贴观战网址，自选机位","Paste a link and choose a view"),
+                        left+inset,v+68,19,Ice,false,0,.27f,span-inset-18);
+                    marks.Draw(Mark.Arrows,left+span-34,v+32,27,accent);
+                    if(ui.Click(left,v,span,96)) Choose(i==0?Op.Mobile:Op.Spectate);
+                }
                 footer+=118;
             }
             LabelButton(x+8,footer,T("返回","BACK"),Mark.Back,Op.Back,118);

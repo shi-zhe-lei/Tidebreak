@@ -78,7 +78,7 @@ namespace Tidebreak.Net
     }
 
     /// <summary>
-    /// Private LAN transport. Solo shares five fixed Web files and an optional paired phone channel.
+    /// Private LAN transport. A listener owns exactly one of a room, a solo link or a read-only feed.
     /// Only a room can enqueue inputs for the Unity thread.
     /// </summary>
     public sealed class Harbour : IDisposable
@@ -109,9 +109,10 @@ namespace Tidebreak.Net
         int transfers,completed;
         public readonly Room Match;
         internal readonly MobileChannel Channel;
+        readonly WatchServer watch;
         public readonly int Port;
         public bool WebReady=>files.ContainsKey("/");
-        public string Url=>"http://"+host+"/"+(Match==null?"?m":"?join="+Match.Code);
+        public string Url=>"http://"+host+"/"+(watch!=null?"?watch="+watch.Code:Match==null?"?m":"?join="+Match.Code);
         public Exception Fault=>fault;
         /// <summary>File GETs in progress. A browser normally requests several files in parallel.</summary>
         public int Transfers=>Volatile.Read(ref transfers);
@@ -124,29 +125,41 @@ namespace Tidebreak.Net
         public static Harbour ServeSolo(LanAdapter adapter,string webFolder)=>
             new Harbour(adapter,webFolder,null);
 
+        /// <summary>A separate port and six-digit invitation serve spectators without reserving a racing seat.</summary>
+        public static Harbour ServeWatch(LanAdapter adapter,string webFolder,string code)=>
+            new Harbour(adapter,webFolder,null,new WatchServer(code));
+
+        /// <summary>Publish on the Unity thread. Workers may only read serialized bytes.</summary>
+        public void Publish(RegattaRun run,Course course,int heat,bool paused,double now)=>
+            watch?.Publish(run,course,heat,paused,now);
+
         /// <summary>A native room can operate without the optional browser build.</summary>
         public Harbour(Room match,LanAdapter adapter,string webFolder)
             :this(adapter,webFolder,match??throw new ArgumentNullException(nameof(match))) { }
 
-        Harbour(LanAdapter adapter,string webFolder,Room match)
+        Harbour(LanAdapter adapter,string webFolder,Room match,WatchServer watch=null)
         {
-            Match=match;network=adapter;
+            Match=match;network=adapter;this.watch=watch;
             if(match!=null) inbox=new ConcurrentQueue<Message>();
-            else if(!Directory.Exists(webFolder)) throw new DirectoryNotFoundException("Missing Web folder.");
-            else Channel=new MobileChannel();
+            else if(watch==null)
+            {
+                if(!Directory.Exists(webFolder)) throw new DirectoryNotFoundException("Missing Web folder.");
+                Channel=new MobileChannel();
+            }
             if(!string.IsNullOrEmpty(webFolder))
             {
                 void Add(string url,string local,string mime)
                 {
                     string path=Path.Combine(webFolder,local);
                     if(File.Exists(path)) files[url]=new FileSource(path,mime);
-                    else if(match==null) throw new FileNotFoundException("Missing Web file.",path);
+                    else if(Channel!=null) throw new FileNotFoundException("Missing Web file.",path);
                 }
                 Add("/Build/Tidebreak.loader.js","Build/Tidebreak.loader.js","application/javascript");
                 Add("/Build/Tidebreak.framework.js","Build/Tidebreak.framework.js","application/javascript");
                 Add("/Build/Tidebreak.wasm","Build/Tidebreak.wasm","application/wasm");
                 Add("/Build/Tidebreak.data","Build/Tidebreak.data","application/octet-stream");
                 if(files.Count==4) Add("/","index.html","text/html; charset=utf-8");
+                if(watch!=null && !WebReady) files.Clear();
             }
             for(int n=0;n<10;n++)
             {
@@ -160,7 +173,8 @@ namespace Tidebreak.Net
                 }
             }
             host=network.Address+":"+Port;
-            accept=new Thread(AcceptLoop){IsBackground=true,Name=match==null?"Tidebreak mobile":"Tidebreak lobby"};
+            accept=new Thread(AcceptLoop){IsBackground=true,
+                Name=watch!=null?"Tidebreak watch":match==null?"Tidebreak mobile":"Tidebreak lobby"};
             try { accept.Start(); }
             catch { listener.Stop();throw; }
         }
@@ -175,7 +189,8 @@ namespace Tidebreak.Net
                 catch(ObjectDisposedException) when(closing) {return;}
                 lock(gate)
                 {
-                    if(closing || active.Count>=24 || !network.Accept(((IPEndPoint)peer.Client.RemoteEndPoint).Address))
+                    if(closing || active.Count>=(watch==null?24:12) ||
+                       !network.Accept(((IPEndPoint)peer.Client.RemoteEndPoint).Address))
                     {
                         peer.Close();continue;
                     }
@@ -229,7 +244,15 @@ namespace Tidebreak.Net
                     if(field=="content-length" && (size!=-1 || !int.TryParse(value,out size) || size<0 || size>limit)) return;
                 }
                 if(!hasHost) return;
-                if(frame)
+                if(watch!=null && route=="/watch" && start[0]=="POST")
+                {
+                    if(size<=0 || size>32 || end+size>data.Length || !ReadThrough(stream,data,length,end+size)) return;
+                    if(peer.Client?.RemoteEndPoint is not IPEndPoint remote) return;
+                    var response=watch.Read(remote.Address,Encoding.ASCII.GetString(data,end,size));
+                    Header(stream,200,"application/json",response.Length);
+                    stream.Write(response,0,response.Length);
+                }
+                else if(frame)
                 {
                     bool accepted=size>=36 && ReceiveFrame(stream,data,end,length-end,size);
                     Header(stream,accepted?200:404,"text/plain",0);

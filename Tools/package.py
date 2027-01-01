@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from web import export
 
 REPO = Path(__file__).resolve().parents[1]
-VERSION = "1.11.0"
+VERSION = "1.12.0"
 MAC_NAME = "Tidebreak-macOS-Universal"
 WINDOWS_NAME = "Tidebreak-Windows-x64"
 

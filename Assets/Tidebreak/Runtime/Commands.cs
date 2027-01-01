@@ -20,11 +20,12 @@ namespace Tidebreak
         internal static Op LanCommand(LanRole role,bool browser,int direction,bool confirm,ref int focus)
         {
             if(role==LanRole.Join) return confirm?Op.Join:Op.None;
+            if(role==LanRole.Watch) return confirm?Op.WatchConnect:Op.None;
             if(role==LanRole.Mobile || browser && role==LanRole.Host) return Op.None;
             if(browser) focus=1;
-            else if(direction!=0) focus=Cycle(focus,direction,role==LanRole.Choose?3:2);
+            else if(direction!=0) focus=Cycle(focus,direction,role==LanRole.Choose?4:2);
             if(!confirm) return Op.None;
-            if(role==LanRole.Choose) return focus==0?Op.LanHost:focus==1?Op.LanJoin:Op.Mobile;
+            if(role==LanRole.Choose) return focus==0?Op.LanHost:focus==1?Op.LanJoin:focus==2?Op.Mobile:Op.Spectate;
             return focus==0?Op.HostDuel:Op.HostRelay;
         }
 
@@ -32,6 +33,16 @@ namespace Tidebreak
         void Commands()
         {
             if(helm.Stats) { prefs.Stats=(prefs.Stats+1)%3; Save(); }
+            if(watchOpen)
+            {
+                if(helm.Back || helm.Broadcast) deck.Choose(Op.Back);
+                else if(helm.Accept) deck.Choose(SharingRace?Op.Copy:Op.WatchStart);
+                else if(helm.Left || helm.Right) deck.Choose(helm.Left?Op.LanPrev:Op.LanNext);
+                else if(helm.Tab) deck.Choose(Op.RefreshRooms);
+                return;
+            }
+            if(helm.Broadcast && !Browser && (page==Page.Lobby || page==Page.Pause || page==Page.Race || page==Page.Finish))
+                deck.Choose(Op.WatchOpen);
             if(helm.Sound && page!=Page.Lan) deck.Choose(Op.Mute);
             if(helm.Expand && !Browser) deck.Choose(Op.Expand);
             if(helm.Back || helm.Pause && (page==Page.Race || page==Page.Pause)) deck.Choose(Op.Back);
@@ -53,7 +64,13 @@ namespace Tidebreak
                     if(ok) deck.Choose(Op.Start);
                     if(side!=0) deck.Choose(side>0?Op.NextCourse:Op.PreviousCourse);
                     break;
+                case Page.Spectate:
+                    if(side!=0) deck.Choose(Op.WatchPilot,side);
+                    else if(vertical!=0 || helm.Camera) deck.Choose(Op.WatchView,vertical==0?1:vertical);
+                    else if(helm.Tab) deck.Choose(Op.WatchLead);
+                    break;
                 case Page.Race:
+                    if(ok && CanWatchCrew) deck.Choose(Op.WatchCrew);
                     if(helm.Camera) deck.Choose(Op.Camera);
                     if(helm.Auto && !Online) deck.Choose(Op.Assist);
                     break;
@@ -139,6 +156,14 @@ namespace Tidebreak
 #if !UNITY_WEBGL || UNITY_EDITOR
                     if(NetworkRole==LanRole.Mobile) {BackFromMobile();break;}
 #endif
+                    if(NetworkRole==LanRole.Watch)
+                    {
+                        CloseFeed();
+                        if(Browser) { GoHome();break; }
+                        OpenLan();
+                        deck.LanFocus=3;
+                        break;
+                    }
                     if(peer!=null) Disconnect(true);
                     OpenLan();
                     break;
@@ -235,7 +260,11 @@ namespace Tidebreak
         {
 #if !UNITY_WEBGL || UNITY_EDITOR
             if(LanMenu(LanRole.Mobile) && MobileAction(action)) return;
+            if(watchOpen) { ShareCommand(action);return; }
+            if(action==Op.WatchOpen) {ShowShare();return;}
 #endif
+            if(page==Page.Spectate && action!=Op.Mute && action!=Op.Expand && action!=Op.Home)
+            { ViewAction(action,value);return; }
             switch(action)
             {
                 case Op.Back: Back();break;
@@ -346,7 +375,12 @@ namespace Tidebreak
                         phone.Resolve(action==Op.PhoneApply);
                     }
                     break;
-                case Op.Local: if(page==Page.Home) OpenLan();break;
+                case Op.Local:
+                    if(page==Page.Home) OpenLan(Browser && watchAddress!=""?LanRole.Watch:LanRole.Choose);
+                    break;
+                case Op.Spectate: if(!Browser && LanMenu(LanRole.Choose)) OpenLan(LanRole.Watch);break;
+                case Op.WatchConnect: TuneIn(watchAddress);break;
+                case Op.WatchCrew: FollowCrew();break;
                 case Op.Mobile: if(!Browser && LanMenu(LanRole.Choose)) OpenLan(LanRole.Mobile);break;
                 case Op.LanHost: if(!Browser && LanMenu(LanRole.Choose)) OpenLan(LanRole.Host);break;
                 case Op.LanJoin: if(LanMenu(LanRole.Choose)) OpenLan(LanRole.Join);break;

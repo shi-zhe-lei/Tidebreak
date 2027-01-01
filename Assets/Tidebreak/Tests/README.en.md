@@ -13,6 +13,15 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## 1.12.0 verification results
+
+All 523 EditMode and 44 PlayMode checks passed in Unity 6000.6.3f1 on Windows. Coverage includes viewing codes, isolated listeners, rematches, solo pause, early finishers, spectator layouts and all six cameras.
+
+- The [two-player harness](../../../Tools/watch_test.py) exercised the final Windows build in landscape on course 0 and portrait on course 2. A viewer watched a full six-seat team room through the lobby and start, switched boats and cameras, followed the leader and exited. A separate three-process run on course 4 added viewers before and after the start. The host kept all five bots and its seat.
+- All 1,369 modules including the quiet zone matched an independent QR implementation in the 1440 × 900 capture. Headless Chrome on Windows loaded the WebGL player against a local fixture replaying recorded course 2 samples. The player transitioned from waiting to six boats and sent all 85 POSTs to the read-only spectator endpoint.
+- Regression checks covered discovery and a two-player finish, simulated mobile solo pairing and preview. Windows, macOS Universal and WebGL built successfully. Both archives passed content and CRC checks. Mac architecture and web resources were inspected.
+- Network checks used local loopback. Portrait captures used Windows. Separate Wi-Fi devices, physical phones, actual QR scanning and Mac execution remain unverified.
+
 ## 1.11.0 verification results
 
 Windows, Unity 6000.6.3f1. All 496 EditMode and 41 PlayMode tests passed.

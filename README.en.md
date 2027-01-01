@@ -1,6 +1,6 @@
 # TIDEBREAK · 破潮
 
-[中文](README.md) · [Pilot guide](Play.en.md) · [Graphics guide](Graphics.en.md) · [Test results](Assets/Tidebreak/Tests/README.en.md#1110-verification-results) · [Unity project](Assets/Tidebreak/README.en.md) · [Build and package](Tools/README.en.md)
+[中文](README.md) · [Pilot guide](Play.en.md) · [Graphics guide](Graphics.en.md) · [Test results](Assets/Tidebreak/Tests/README.en.md#1120-verification-results) · [Unity project](Assets/Tidebreak/README.en.md) · [Build and package](Tools/README.en.md)
 
 ![A hydrofoil on the Azure Keys title screen](Media/Dock.png)
 
@@ -9,6 +9,12 @@ Six seconds are missing from the first island race tape. The timekeeper sends a 
 > Don't fix it. Go listen at the cape.
 
 Tidebreak is an independent hydrofoil racer. Catch a gate just above the waves, charge your jets in a rival's wake, or ease off at the yellow sails to hear an island conversation.
+
+## Multi-camera spectating in 1.12.0
+
+Use **F8** to start sharing a desktop race, or invite viewers from the lobby. Solo drivers, hosts and other desktop entrants can share. On the same LAN, scan the viewing code on a phone or paste the full link into the spectator page under LAN on another computer.
+
+Join mid-race even with all seats filled. Pick a boat and one of six cameras, or combine automatic cuts with leader tracking. Early finishers can stay in the room and watch the other crews finish. See the [spectator guide](Play.en.md#share-or-watch-a-race).
 
 ## Mobile solo in 1.11.0
 
@@ -159,7 +165,7 @@ Starting with 1.6.2, desktop players can open **LAN PLAY** and choose **HOST A R
 - **HOST A ROOM** — Pick a course on the home screen first. Choose an adapter and visibility, then select **VERSUS** or **TEAM PAIRS** to create the room. A **VISIBLE ON LAN** room starts broadcasting only after creation. Choose **INVITE ONLY** to keep it off the list.
 - **JOIN A ROOM** — Automatic discovery starts on this page. Choose your adapter, then select a room under **NEARBY ROOMS** or paste the host's full invitation URL.
 
-Windows and Mac players can host or join. In multiplayer, browser players can only join. Opening the host's full invitation URL in a browser connects automatically. Versions 1.11.0, 1.10.0 and 1.9.0 share LAN protocol v5. Earlier clients cannot join. Update hosts and players together and reopen the invitation from the updated host on mobile.
+Windows and Mac players can host or join. Browsers can race with a join link or watch with a spectator link. Versions 1.9.0 through 1.12.0 share LAN racing protocol v5. Earlier clients cannot join. Update hosts and players together and reopen the invitation from the updated host on mobile.
 
 ![Team pairs lobby with a column for each of crews A, B and C](Media/Crews.png)
 

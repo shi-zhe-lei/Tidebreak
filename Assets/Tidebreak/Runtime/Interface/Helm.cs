@@ -13,7 +13,7 @@ namespace Tidebreak
         public int GroupStep;
         public bool Info,Click,Touch,PadCursor,Held;
         public Controls Control;
-        public bool Accept,Back,Left,Right,Up,Down,Tab,Pause,Jump,Camera,Auto,Sound,Stats,Expand,Replay,Ghost;
+        public bool Accept,Back,Left,Right,Up,Down,Tab,Pause,Jump,Camera,Auto,Sound,Stats,Expand,Replay,Ghost,Broadcast;
 
         // Alt/Option + Return belongs to the native full-screen shortcut, even on a confirmation screen.
         internal static bool ConfirmKey(bool enter,bool numpad,bool alt)=>(enter || numpad) && !alt;
@@ -86,6 +86,7 @@ namespace Tidebreak
             Camera=k!=null && k.cKey.wasPressedThisFrame || pad!=null && pad.buttonNorth.wasPressedThisFrame;
             Auto=k!=null && k.pKey.wasPressedThisFrame || pad!=null && pad.leftShoulder.wasPressedThisFrame;
             Ghost=k!=null && k.gKey.wasPressedThisFrame && !k.ctrlKey.isPressed && !k.leftMetaKey.isPressed;
+            Broadcast=k!=null && k.f8Key.wasPressedThisFrame;
             Stats=k!=null && k.f3Key.wasPressedThisFrame;
             Replay=k!=null && k.rKey.wasPressedThisFrame || pad!=null && pad.buttonWest.wasPressedThisFrame;
             Sound=k!=null && k.vKey.wasPressedThisFrame && !k.ctrlKey.isPressed && !k.leftMetaKey.isPressed;

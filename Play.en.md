@@ -103,6 +103,29 @@ Each of the four sites awards one stamp per lap, up to eight over two laps. Stam
 
 In LAN play, the host's setting at room creation applies to every heat, including rematches. You can hide the prompts and course markers locally. The lobby will show **HIDDEN HERE**.
 
+## Share or watch a race
+
+**Sharing from a computer**　Use 1.12.0 on a trusted LAN shared with the audience.
+
+1. Open the share option in the pause menu during a solo race or in the LAN lobby. A desktop host or a desktop guest can share. Press **F8** during a race to open sharing directly. Opening it pauses solo racing. Network racing continues.
+2. Select the adapter on the audience's network and press **START SHARING**. Share the QR code or the full URL with its port and six digits after `/?watch=`. Racing, mobile solo and spectating have separate links. If you see **THIS DEVICE**, switch adapters.
+3. Close the panel and resume driving. Reopen it and press **STOP SHARING** to end the feed. Leaving the room or returning home also stops it. The service uses plain HTTP. Anyone on the same subnet with the link can watch. Use a trusted LAN and keep the port off the public internet.
+
+**Watching**　On a phone, scan the code or open the full URL in the browser. A second computer can open the URL directly or choose **LAN PLAY → SPECTATE**, paste the link and press **WATCH**. If sharing is desktop-only, restore the matching `Web` folder on the sharing computer and restart sharing. Watch before the start, during a race or even with all seats taken. A viewer has no driving or race controls.
+
+| Action | Screen | Keyboard |
+| --- | --- | --- |
+| Switch boats | Arrows by the boat number | ← → |
+| Switch cameras | Arrows by the camera name | ↑ ↓ or C |
+| Follow the leader | FOLLOW FIRST | Tab |
+| Leave the view | Top right × | Esc |
+
+Choose chase, cockpit, waterline, aerial, look back or director. Director cuts between cameras. Follow first selects the leading boat still racing. Enable both to follow the action automatically. Switching boats manually disables leader tracking. Single-boat races offer camera switching only.
+
+**After crossing the line**　If other LAN pilots are still racing, select **WATCH RACE** or press Enter. Exit the view to return to your boat with your seat and time intact.
+
+The viewing device draws the scene from race data. Each viewer controls their own camera. Browser viewing needs WebGL 2 and depends on local graphics performance. Mobile solo retains its separate low-bandwidth preview of the phone's game screen.
+
 ## Mobile solo and live preview
 
 1. Connect the computer and phone to the same trusted LAN. On the computer, choose **LAN PLAY → MOBILE SOLO**, select the network adapter facing the phone and press **START SHARING**. Allow access on your trusted private network if prompted.
@@ -115,7 +138,7 @@ Unpaired play uses the fewest desktop resources. Pairing exchanges settings and 
 
 ## Invite a friend
 
-Versions 1.11.0, 1.10.0 and 1.9.0 share LAN protocol v5. Earlier clients cannot join. Update all clients and reopen mobile invitations from the new host. The host checks the protocol and course support. If a version warning appears, use the same game version on all devices. Connect all devices to the same trusted LAN and allow local network access if prompted.
+Versions 1.9.0 through 1.12.0 share LAN protocol v5 for racing. Earlier clients cannot join. Update all clients and reopen mobile invitations from the new host. The host checks the protocol and course support. If a version warning appears, use the same game version on all devices. Connect all devices to the same trusted LAN and allow local network access if prompted.
 
 On Windows or Mac (1.6.2 or later), open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back from either page to choose again.
 
@@ -157,7 +180,7 @@ HDR on Windows and Mac requires a compatible display, system settings and graphi
 
 ### Advanced graphics
 
-In 1.11.0, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
+In 1.12.0, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
 
 Click a setting name or press **I** or **Y** on a controller to see what it does. Inside the guide, use **← →** to change the value and **↑ ↓** or **Previous / Next** to browse. Use Back to return.
 

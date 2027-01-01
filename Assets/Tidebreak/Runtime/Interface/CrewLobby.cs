@@ -136,7 +136,7 @@ namespace Tidebreak
 
         /// <summary>Stable three-column grid. Avoid a stale action if a guest joins or leaves under the cursor.</summary>
         public void Lobby(Course track,bool host,bool pair,SeatGrid grid,int seat,int skill,string url,string problem,
-            bool hasWeb,int ping,bool privateRoom=false,bool failed=false,bool challenges=false)
+            bool hasWeb,int ping,bool privateRoom=false,bool failed=false,bool challenges=false,bool share=false,bool streaming=false)
         {
             bool stable=CurrentGrid(grid);
             if(!stable || !host) CancelMove();
@@ -192,7 +192,7 @@ namespace Tidebreak
             if(note=="" && host && url.Contains("127.0.0.1")) note=T("仅本机可见，其他设备需要局域网地址。","Local only. Select a LAN adapter to invite another device.");
             if(note=="" && host && grid.Count==6 && grid.BotCount>0) note=T("移除电脑可给朋友留位。","Remove an AI to make room for a friend.");
             ui.Text(note,x,py+715,18,Lime,false,0,.31f,w);
-            float half=(w-44)*.54f;
+            float half=share?w*.42f:(w-44)*.54f;
             ReadyToLaunch=stable && host && ready && !MovingSeat;
             if(host && ready && !MovingSeat)
             {
@@ -208,7 +208,13 @@ namespace Tidebreak
                 ui.Rect(x,py+748,half,64,C(0x10293f),8);
                 ui.Text(why,x+half*.5f,py+780,21,Soft,false,.5f,.65f,half-28);
             }
-            Button(x+half+25,py+748,w-half-38,64,T("离开房间","LEAVE"),Mark.Back,Op.Leave);
+            if(share)
+            {
+                float mid=w*.30f;
+                Button(x+half+21,py+748,mid,64,WatchLabel(streaming,true),Mark.Pin,Op.WatchOpen);
+                Button(x+half+mid+42,py+748,w-half-mid-54,64,T("离开","LEAVE"),Mark.Back,Op.Leave);
+            }
+            else Button(x+half+25,py+748,w-half-38,64,T("离开房间","LEAVE"),Mark.Back,Op.Leave);
         }
     }
 }

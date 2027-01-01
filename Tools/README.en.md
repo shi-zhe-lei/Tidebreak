@@ -45,7 +45,7 @@ Use Python 3.10 or later. Point `--out` at a new or empty directory. Either desk
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Tidebreak 1.11.0, 1.10.0 and 1.9.0 use v5 for discovery and racing to exclude incompatible layouts. Build matching Windows, Mac and Web players. Only desktop players can host. Browsers connect automatically through the host's full invitation URL.
+The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Tidebreak versions 1.9.0 through 1.12.0 use v5 for discovery and racing to exclude incompatible layouts. Build matching Windows, Mac and Web players. Only desktop players can host. Browsers connect automatically through the host's full invitation URL.
 
 This [loopback example](../Assets/Tidebreak/Tests/README.en.md) starts two desktop processes to check two heats with three crews.
 
@@ -101,6 +101,14 @@ python Tools/preview.py Builds/Film Builds/Gameplay.mp4
 ```
 
 Use a fresh directory and filename per recording. Choose `-tideextras 1` for a 14-second hangar and finish reel, `-tideextras 2` for 30 seconds of Voyage Cup racing or `-tideextras 3` for 14 seconds of model details and cockpit driving. The mixer reads the captured cue track.
+
+Run two graphics-enabled desktop batch players over loopback. Supply an executable or Mac app and a new log folder. Keep the matching sibling `Web` folder. Use `--course 0` through `5` to select a course. Omit `--portrait` for landscape.
+
+```sh
+python Tools/watch_test.py "Build/Tidebreak.exe" --logs Logs/watch-ice --course 2 --portrait
+```
+
+The host fills all five spare team slots with bots. A viewer on a separate port checks the six cameras, boat selection, leader tracking and exit. Keep captures and logs local because the sharing screen includes the test link.
 
 For a desktop build, append `-tideshare 8` to a screenshot command. Keep `-batchmode`, a graphics device and the matching sibling `Web` folder. The server listens on loopback for eight seconds for download checks, then a simulated phone exercises pairing, settings, preview and race resumption. Look for `TIDEBREAK_SHARE Complete`. From the repository root, run `node Tools/mobile_preview_test.cjs` with Node.js 18 or newer for canvas, cancellation and background tests. Check real phone scanning and browser compatibility separately.
 

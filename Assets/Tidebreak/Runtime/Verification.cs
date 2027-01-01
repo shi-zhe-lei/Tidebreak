@@ -72,6 +72,7 @@ namespace Tidebreak
             if(Option("-tideadapters")!=null)
                 Debug.Log("TIDEBREAK_LAN adapters="+(LanAdapter.Available().Count-1));
             else if(Option("-tideshare")!=null) yield return ShareCheck();
+            else if(Option("-tidewatch")!=null) yield return WatchCheck(Option("-tidewatch"));
             else if(film!=null) yield return RecordPreview(film);
             else if(host!=null || client!=null) yield return NetworkCheck(host,client);
             else if(level!=null) yield return Benchmark(prefs.Quality);
@@ -589,6 +590,81 @@ namespace Tidebreak
             if(changed<Math.Min(12,Math.Max(1,n/8))) throw new InvalidOperationException("No changing image from GPU readback.");
             Debug.Log($"TIDEBREAK_BENCH {Screen.width}x{Screen.height} scale={world.Ocean.RenderScale:F3} mirror={world.Ocean.MirrorWidth} quality={prefs.Quality} msaa={surface.antiAliasing} changed={changed} frames={n} elapsed={clock.Elapsed.TotalSeconds:F2} fps={n/clock.Elapsed.TotalSeconds:F1} {series.Summary(clock.Elapsed.TotalSeconds)} run={run.Race.Time:F1}");
             Capture("bench"+preset);
+        }
+
+        /// <summary>Use two batch players on loopback. All six seats stay occupied throughout the broadcast.</summary>
+        IEnumerator WatchCheck(string role)
+        {
+            if(!Application.isBatchMode || captureRoot==null) throw new InvalidOperationException("Batch capture required.");
+            static void Check(bool ok,string text)
+            {
+                if(!ok) throw new InvalidOperationException("Spectator check: "+text);
+            }
+            Application.targetFrameRate=60;
+            QualitySettings.vSyncCount=0;
+            if(role=="host")
+            {
+                testPilot=true;multiplier=1;
+                Act(Op.Local);
+                yield return Shot("roles");
+                Act(Op.LanHost);Act(Op.HostRelay);
+                yield return null;yield return null;
+                Act(Op.FillBots);yield return null;yield return null;
+                Act(Op.FillBots);yield return null;yield return null;
+                Check(Hosting && room.Seats==6,"full room");
+                yield return Shot("lobby");
+                Act(Op.WatchOpen);
+                yield return Shot("setup");
+                Act(Op.WatchStart);
+                Check(SharingRace && broadcaster.Match==null && broadcaster.Port!=server.Port &&
+                    PublicWatchUrl.StartsWith("http://127.0.0.1:",StringComparison.Ordinal),"dedicated service");
+                yield return Shot("sharing");
+                Debug.Log("TIDEBREAK_BROADCAST "+PublicWatchUrl);
+                double begin=Now+10;
+                while(Now<begin) yield return null;
+                Act(Op.Back);yield return null;yield return null;
+                Act(Op.BeginRoom);
+                Check(SharingRace && page==Page.Race,"start");
+                double until=Now+23;
+                while(Now<until) yield return null;
+                Check(Hosting && room.Seats==6 && room.Grid.BotCount==5 && run.Race.Ticks>240,"unchanged grid");
+                yield return Shot("driving");
+                Act(Op.Pause);yield return Shot("paused");
+                Act(Op.WatchOpen);Act(Op.WatchStop);Act(Op.Back);
+                Check(!SharingRace && Hosting && room.Seats==6,"stopped");
+                Act(Op.Leave);
+                Debug.Log("TIDEBREAK_BROADCAST Complete");
+                yield break;
+            }
+            Check(role.StartsWith("http://127.0.0.1:",StringComparison.Ordinal) && WatchFeed.Address(role,out _,out _),"loopback link");
+            int view=prefs.View;
+            Act(Op.Local);Act(Op.Spectate);watchAddress=role;
+            yield return Shot("entry");
+            Act(Op.WatchConnect);
+            double timeout=Now+27;
+            while(audience!=null && !audience.Connected && Now<timeout) yield return null;
+            Check(audience!=null && audience.Connected,"connection "+problem);
+            if(cameraRace==null) yield return Shot("waiting");
+            while(audience!=null && (cameraRace==null || cameraRace.Time<2) && Now<timeout) yield return null;
+            Check(audience!=null && cameraRace?.Pilots.Length==6 && cameraRace.TeamCount==3 && !Online && run==null,"field "+problem);
+            int before=cameraRace.Ticks;
+            for(int i=0;i<6;i++)
+            {
+                if(i>0) Act(Op.WatchView,1);
+                double settle=Now+.91;
+                while(Now<settle) yield return null;
+                Check(page==Page.Spectate && WatchingView==i && audience!=null && !audience.Stalled(Now),"camera "+i);
+                yield return Shot("view-"+i);
+            }
+            Act(Op.WatchPilot,1);
+            yield return Shot("partner");
+            Check(WatchingBoat==1 && prefs.View==view,"pilot switch");
+            Act(Op.WatchLead);
+            yield return Shot("leader");
+            Check(WatchingBoat==FrontBoat(cameraRace) && cameraRace.Ticks>before && run==null,"follow");
+            Act(Op.Back);yield return null;
+            Check(!InGrandstand && page==Page.Lan && !Online,"exit");
+            Debug.Log("TIDEBREAK_VIEW Complete");
         }
 
         /// <summary>Exercise the desktop and a simulated phone over loopback only, with a quiet interval for profiling.</summary>

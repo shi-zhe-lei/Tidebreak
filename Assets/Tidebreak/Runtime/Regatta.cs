@@ -91,6 +91,8 @@ namespace Tidebreak
         void JoinRace(RegattaRun next)
         {
             run=next;
+            watchOpen=false;
+            cameraRace=null;
             deck.ResetTraffic();
             Track=run.Race.Track;
             page=Page.Race;flyby=0;
@@ -180,6 +182,16 @@ namespace Tidebreak
 
         void Draw(float dt)
         {
+            if(page==Page.Spectate)
+            {
+                DrawView(dt);
+                if(helm.PadCursor) deck.CursorMark();
+                deck.End();
+                bool active=cameraRace!=null && !cameraRace.Finished && !(audience?.Last.paused??false) &&
+                    !(audience?.Stalled(Now)??peer?.Stalled(Now)??false);
+                radio.Mix(dt,null,active,false,cameraRace?.Pilots[watchPilot]);
+                return;
+            }
             var clip=page==Page.Replay?run.Race.Recap:null;
             world.Ocean.MotionContext((int)page,page==Page.Race || clip!=null && !clip.Paused);
             if(clip!=null) world.ReplayFrame(clip);
@@ -194,6 +206,10 @@ namespace Tidebreak
                 world.RaceFrame(run.Race,t,advance,run.Countdown,ghost,lead);
             }
             else world.Attract(dt,page==Page.Hangar,helm.Drag,helm.Held,deck.Detail);
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if(watchOpen) DrawShare();
+            else
+#endif
             switch(page)
             {
                 case Page.Atlas: deck.Atlas(tracks);break;
@@ -201,10 +217,11 @@ namespace Tidebreak
                 case Page.Phone: deck.PhonePanel(phone);break;
                 case Page.Race:
                     deck.RaceHud(run,world,cup,helm.Touch,false);
-                    if(helm.Touch) deck.TouchPad(run.Race.Me.Energy,run.Race.Me.Boost);
+                    if(CanWatchCrew) deck.FinishedEarly();
+                    else if(helm.Touch) deck.TouchPad(run.Race.Me.Energy,run.Race.Me.Boost);
                     if(peer!=null && peer.Stalled(Now)) deck.Reconnecting();
                     break;
-                case Page.Pause: deck.Paused(Online,run);break;
+                case Page.Pause: deck.Paused(Online,run,!Browser,SharingRace);break;
                 case Page.Replay: deck.ShowReplay(clip,run.Race);break;
                 case Page.Finish:
                     if(run.Story!=null) deck.Briefing(run.Story.Chapter,run);
@@ -224,7 +241,8 @@ namespace Tidebreak
                 case Page.Exit: deck.ExitPrompt();break;
                 case Page.Lan: case Page.Lobby: DrawNetwork();break;
             }
-            if(page!=Page.Replay && page!=Page.Atlas && (page==Page.Race || page==Page.Home || page==Page.Hangar || !deck.IsCompact))
+            if(!watchOpen && SharingRace && (page==Page.Race || page==Page.Finish)) deck.OnAir(page==Page.Race);
+            if(!watchOpen && page!=Page.Replay && page!=Page.Atlas && (page==Page.Race || page==Page.Home || page==Page.Hangar || !deck.IsCompact))
                 deck.Stats(stats,world.Ocean,peer?.Ping??(Hosting?0:-1),page==Page.Race);
             if(phone!=null && page!=Page.Phone && page!=Page.Home && phone.Active)
                 deck.PhoneStatus(phone);
@@ -253,12 +271,16 @@ namespace Tidebreak
                Mathf.Abs(helm.Control.Steer)>.02f || helm.Sound) radio.Activate();
             deck.Begin(helm.Point,helm.Click);
             var input=helm.Control;
-            if(helm.Touch && page==Page.Race) deck.ReadTouch(ref input);
+            if(helm.Touch && page==Page.Race && !CanWatchCrew) deck.ReadTouch(ref input);
             else deck.Drive.Reset();
             if(diagnostic) TestInput(ref input,ref dt);
             phone?.Tick(Now,prefs);
             HandleAddress();
-            Simulate(dt,input);
+            if(audience!=null) ReadView();
+            else Simulate(dt,input);
+#if !UNITY_WEBGL || UNITY_EDITOR
+            PublishWatch();
+#endif
             Draw(dt);
             Commands();
             if(deck.Command!=Op.None)

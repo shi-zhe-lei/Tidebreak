@@ -64,7 +64,7 @@ loader.onload=async()=>{
     const game=await createUnityInstance(canvas,{
       arguments:[],dataUrl:urls[3],frameworkUrl:urls[1],codeUrl:urls[2],
       streamingAssetsUrl:'StreamingAssets',companyName:'Tideline Team',
-      productName:'TIDEBREAK',productVersion:'1.11.0',
+      productName:'TIDEBREAK',productVersion:'1.12.0',
       matchWebGLToCanvasSize:true,devicePixelRatio:density(),
       showBanner:(message,kind)=>{if(kind==='error')fail(message);else console.warn(message)}
     },p=>{

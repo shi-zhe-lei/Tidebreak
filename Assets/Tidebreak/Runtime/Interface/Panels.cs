@@ -21,16 +21,18 @@ namespace Tidebreak
             ui.Rect(px+44,py+150,panelW-88,1.42f,A(Soft,74));
         }
 
-        public void Paused(bool connected,RegattaRun game=null)
+        public void Paused(bool connected,RegattaRun game=null,bool share=false,bool streaming=false)
         {
             bool ghost=!connected && game!=null && GhostRecords.Allowed(game.Race.Mode);
-            Modal("PIT  /  07",connected?T("比赛继续中","RACE IS LIVE"):T("已暂停","PAUSED"),580,connected?452:ghost?610:530);
+            Modal("PIT  /  07",connected?T("比赛继续中","RACE IS LIVE"):T("已暂停","PAUSED"),580,(connected?452:ghost?610:530)+(share?78:0));
             float x=px+45,w=panelW-104;
             Button(x,py+179,w,66,T("继续驾驶","RESUME"),Mark.Resume,Op.Resume,true);
             if(!connected) Button(x,py+262,w,62,T("重新开始","RESTART"),Mark.Replay,Op.Retry);
             Button(x,py+(connected?261:340),w,62,T("设置","SETTINGS"),Mark.Settings,Op.Settings);
             if(ghost) GhostSwitch(x,py+416,w,game.Race.Mode,game);
-            Button(x,py+(connected?339:ghost?494:418),w,62,connected?T("离开房间","LEAVE ROOM"):T("返回主菜单","MAIN MENU"),Mark.Home,connected?Op.Leave:Op.Home);
+            float last=py+(connected?339:ghost?494:418);
+            if(share) Button(x,last,w,62,WatchLabel(streaming),Mark.Pin,Op.WatchOpen);
+            Button(x,last+(share?78:0),w,62,connected?T("离开房间","LEAVE ROOM"):T("返回主菜单","MAIN MENU"),Mark.Home,connected?Op.Leave:Op.Home);
         }
 
         public void ExitPrompt()

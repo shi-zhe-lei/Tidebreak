@@ -37,7 +37,14 @@ namespace Tidebreak
         /// <summary>Browser clients may join only a URL served by the selected room itself.</summary>
         void InitializeNetwork()
         {
-            if(!Browser || !Wire.Address(Application.absoluteURL,out _,out _)) return;
+            if(!Browser) return;
+            if(WatchFeed.Address(Application.absoluteURL,out _,out _))
+            {
+                OpenLan(LanRole.Watch);
+                TuneIn(Application.absoluteURL);
+                return;
+            }
+            if(!Wire.Address(Application.absoluteURL,out _,out _)) return;
             invite=Application.absoluteURL;
             OpenLan(LanRole.Join);Connect(invite);
         }
@@ -55,7 +62,7 @@ namespace Tidebreak
             canCycle=discoveryFailed=false;
 #if !UNITY_WEBGL || UNITY_EDITOR
             adapters=null;
-            if(role==LanRole.Choose) return;
+            if(role==LanRole.Choose || role==LanRole.Watch) return;
             if(role==LanRole.Mobile) BeginMobile();
             try { adapters=testing?new List<LanAdapter>{LanAdapter.Loopback}:LanAdapter.Available(); }
             catch(Exception error) when(LanAdapter.Unavailable(error))
@@ -142,13 +149,18 @@ namespace Tidebreak
 
         void AddressKey(char key)
         {
-            if(!CanBrowse) return;
+            if(!CanType) return;
+            if(WatchForm)
+            {
+                if(watchAddress.Length<96 && "0123456789.:/?=htpwac".IndexOf(key)>=0) watchAddress+=key;
+                return;
+            }
             if(address.Length<96 && ("0123456789.:/?=htpjoin".IndexOf(key)>=0)) address+=key;
         }
 
         void HandleAddress()
         {
-            if(!CanBrowse) {if(bound!=null) UnbindKeyboard();return;}
+            if(!CanType) {if(bound!=null) UnbindKeyboard();return;}
             if(bound!=Keyboard.current)
             {
                 UnbindKeyboard();bound=Keyboard.current;
@@ -156,6 +168,19 @@ namespace Tidebreak
             }
             if(bound==null) return;
             bool ctrl=bound.ctrlKey.isPressed || bound.leftMetaKey.isPressed;
+            if(WatchForm)
+            {
+                if(bound.backspaceKey.wasPressedThisFrame && watchAddress.Length>0)
+                    watchAddress=ctrl?"":watchAddress.Substring(0,watchAddress.Length-1);
+                if(bound.deleteKey.wasPressedThisFrame || ctrl && bound.aKey.wasPressedThisFrame) watchAddress="";
+                if(ctrl && bound.vKey.wasPressedThisFrame)
+                {
+                    string url=GUIUtility.systemCopyBuffer?.Trim();
+                    if(WatchFeed.Address(url,out _,out _)) {watchAddress=url;problem="";}
+                    else problem="address";
+                }
+                return;
+            }
             if(bound.backspaceKey.wasPressedThisFrame && address.Length>0) address=ctrl?"":address.Substring(0,address.Length-1);
             if(bound.deleteKey.wasPressedThisFrame || ctrl && bound.aKey.wasPressedThisFrame) address="";
             if(ctrl && bound.vKey.wasPressedThisFrame)
@@ -256,8 +281,11 @@ namespace Tidebreak
             UnbindKeyboard();
             StopDiscovery();
             NetworkRole=LanRole.Choose;
+            watchOpen=false;
+            CloseFeed();
             discoveryFailed=false;
 #if !UNITY_WEBGL || UNITY_EDITOR
+            StopBroadcast();
             EndMobile();
             server?.Dispose();server=null;copied=0;
 #endif
@@ -319,7 +347,7 @@ namespace Tidebreak
 #if !UNITY_WEBGL || UNITY_EDITOR
                 if(CanBrowse) UpdateDiscovery();
 #endif
-                deck.Local(Track,adapter,canCycle,address,problem,peer!=null,invite,
+                deck.Local(Track,adapter,canCycle,NetworkRole==LanRole.Watch?watchAddress:address,problem,peer!=null || audience!=null,invite,
                     nearby,inviteOnly,discoveryFailed,CanBrowse && Now-searchStart<1.8,NetworkRole);
                 return;
             }
@@ -327,14 +355,14 @@ namespace Tidebreak
             {
 #if !UNITY_WEBGL || UNITY_EDITOR
                 deck.Lobby(Track,true,room.Event==Mode.Relay,room.Grid,0,room.Difficulty,server.Url,Now<copied?"copied":room.Alert,
-                    server.WebReady,0,inviteOnly,discoveryFailed,challenges:room.Challenges);
+                    server.WebReady,0,inviteOnly,discoveryFailed,challenges:room.Challenges,share:true,streaming:SharingRace);
 #endif
             }
             else
             {
                 var msg=peer.Last;
                 deck.Lobby(Track,false,msg.mode==(int)Mode.Relay,msg.Grid,msg.seat,msg.difficulty,peer.Url,problem,true,peer.Ping,
-                    challenges:msg.challenges);
+                    challenges:msg.challenges,share:!Browser,streaming:SharingRace);
             }
         }
     }

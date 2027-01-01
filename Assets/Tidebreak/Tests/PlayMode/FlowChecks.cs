@@ -104,6 +104,138 @@ namespace Tidebreak.Tests
             finally {app.Act(Op.Home);}
         }
 
+        [UnityTest]
+        public IEnumerator SpectatorFollowsPausedAndNewHeatsWithoutOwningARace()
+        {
+            if(!Application.isBatchMode) Assert.Ignore("Uses an isolated loopback listener.");
+            using var host=Net.Harbour.ServeWatch(Net.LanAdapter.Loopback,null,"142957");
+            int view=app.Options.View,course=app.Options.Course;
+            var track=new Course(1);
+            var race=new Race(track,Mode.Sprint);
+            var heat=new RegattaRun(race,false){Countdown=0};
+            double TimeNow()=>Time.realtimeSinceStartupAsDouble;
+            host.Publish(null,track,1,false,TimeNow());
+            try
+            {
+                app.Act(Op.Local);
+                app.Act(Op.Spectate);
+                ExpectLan(LanRole.Watch);
+                app.TuneIn(host.Url);
+                double end=TimeNow()+6;
+                while(app.ScreenPage!=Page.Spectate && TimeNow()<end) yield return null;
+                Assert.AreEqual(Page.Spectate,app.ScreenPage);
+                Assert.IsNull(app.Current);
+                Assert.AreEqual(1,app.Track.Id);
+                host.Publish(heat,track,2,true,TimeNow());
+                end=TimeNow()+5;
+                while(app.WatchingBoat==0 && TimeNow()<end)
+                {
+                    app.Act(Op.WatchPilot,1);
+                    yield return null;
+                }
+                Assert.AreEqual(1,app.WatchingBoat);
+                app.Act(Op.WatchView,-1);
+                app.Act(Op.Start);
+                yield return null;
+                Assert.AreEqual(5,app.WatchingView);
+                Assert.AreEqual(Page.Spectate,app.ScreenPage);
+                Assert.IsNull(app.Current);
+                Assert.AreEqual(0,race.Ticks);
+                var trial=new RegattaRun(new Race(new Course(2),Mode.TimeTrial),false);
+                host.Publish(trial,trial.Race.Track,3,false,TimeNow());
+                end=TimeNow()+6;
+                while(app.Track.Id!=2 && TimeNow()<end) yield return null;
+                Assert.AreEqual(2,app.Track.Id);
+                app.Act(Op.WatchPilot,-1);
+                Assert.AreEqual(0,app.WatchingBoat);
+                app.Act(Op.Back);
+                ExpectLan(LanRole.Watch);
+                Assert.IsFalse(app.InGrandstand);
+                Assert.AreEqual(view,app.Options.View);
+                Assert.AreEqual(course,app.Track.Id);
+            }
+            finally {app.Act(Op.Home);}
+        }
+
+        [UnityTest]
+        public IEnumerator SoloShareResumesAndStopsWhenReturningHome()
+        {
+            if(!Application.isBatchMode) Assert.Ignore("Uses an isolated loopback listener.");
+            app.Act(Op.Start);
+            try
+            {
+                app.Act(Op.Pause);
+                app.Act(Op.WatchOpen);
+                Assert.IsFalse(app.SharingRace);
+                app.Act(Op.WatchStart);
+                Assert.IsTrue(app.SharingRace);
+                string link=app.PublicWatchUrl;
+                using var viewer=new Net.WatchFeed(link,Time.realtimeSinceStartupAsDouble);
+                double end=Time.realtimeSinceStartupAsDouble+5;
+                while(!viewer.Connected && Time.realtimeSinceStartupAsDouble<end)
+                {
+                    viewer.Poll(Time.realtimeSinceStartupAsDouble);
+                    yield return null;
+                }
+                Assert.IsNull(viewer.Error);
+                Assert.IsTrue(viewer.Connected);
+                Assert.IsTrue(viewer.Last.paused);
+                app.Act(Op.Back);
+                app.Act(Op.Resume);
+                app.Act(Op.Retry);
+                int initial=viewer.Last.heat;
+                end=Time.realtimeSinceStartupAsDouble+5;
+                while(viewer.Last.heat==initial && Time.realtimeSinceStartupAsDouble<end)
+                {
+                    viewer.Poll(Time.realtimeSinceStartupAsDouble);
+                    yield return null;
+                }
+                Assert.Greater(viewer.Last.heat,initial);
+                Assert.IsFalse(viewer.Last.paused);
+                Assert.AreEqual(link,app.PublicWatchUrl);
+                app.Act(Op.Home);
+                Assert.IsFalse(app.SharingRace);
+            }
+            finally {app.Act(Op.Back);app.Act(Op.Home);}
+        }
+
+        [UnityTest]
+        public IEnumerator FinishedPilotCanWatchWithoutLosingTheirSeat()
+        {
+            if(!Application.isBatchMode) Assert.Ignore("Uses an isolated loopback listener.");
+            try
+            {
+                app.Act(Op.Local);app.Act(Op.LanHost);app.Act(Op.HostDuel);
+                yield return null;
+                yield return null;
+                app.Act(Op.ToggleBot,1);
+                yield return null;
+                yield return null;
+                app.Act(Op.BeginRoom);
+                var heat=app.Current;
+                Assert.IsNotNull(heat);
+                app.Act(Op.WatchCrew);
+                Assert.AreEqual(Page.Race,app.ScreenPage);
+                heat.Countdown=0;
+                var p=heat.Race.Me;
+                p.S=heat.Race.Total-.1f;p.V=65;p.Lap=Race.Laps;
+                p.Next=heat.Race.Track.Lines.Length*Race.Laps;
+                yield return null;
+                yield return null;
+                Assert.Greater(p.Finish,0);
+                app.Act(Op.WatchCrew);
+                yield return null;
+                Assert.AreEqual(Page.Spectate,app.ScreenPage);
+                Assert.AreEqual(1,app.WatchingBoat);
+                app.Act(Op.WatchView,1);
+                app.Act(Op.Back);
+                Assert.AreEqual(Page.Race,app.ScreenPage);
+                Assert.AreSame(heat,app.Current);
+                Assert.AreSame(p,app.Current.Race.Me);
+            }
+            finally {app.Act(Op.Home);}
+        }
+
         /// <summary>Use the real pointer, UDP listener and HTTP join, with no machine address or paste input.</summary>
         [UnityTest]
         public IEnumerator AClickOnTheFirstListingJoinsItsCourse()

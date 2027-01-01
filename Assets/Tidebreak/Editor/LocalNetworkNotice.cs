@@ -21,7 +21,7 @@ namespace Tidebreak.Tools
             int at=xml.LastIndexOf("</dict>",StringComparison.Ordinal);
             if(at<0) throw new InvalidDataException("Expected an XML Info.plist.");
             const string note="<key>NSLocalNetworkUsageDescription</key>\n"+
-                "<string>仅在浏览、创建或加入房间时使用局域网。 Find nearby rooms, host or join races on your local network.</string>\n";
+                "<string>局域网用于搜索房间、对战、手机单机分享和观战。 Find rooms, race, share the game with phones and spectate on your local network.</string>\n";
             File.WriteAllText(plist,xml.Insert(at,note),new UTF8Encoding(false));
 #if UNITY_STANDALONE_OSX
             UnityEditor.OSXStandalone.MacOSCodeSigning.CodeSignAppBundle(output);

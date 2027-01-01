@@ -43,7 +43,7 @@ Mac 版同时包含 Intel 和 Apple 芯片代码。构建后写入局域网用�
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。1.11.0、1.10.0 与 1.9.0 的房间发现和比赛使用协议 v5，无法兼容旧路线。请同步构建 Windows、Mac 和网页版本。桌面版可建房，网页版只能加入，用浏览器打开完整邀请网址即可自动连接。
+输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。1.9.0 至 1.12.0 的房间发现和比赛使用协议 v5，无法兼容旧路线。请同步构建 Windows、Mac 和网页版本。桌面版可建房和分享比赛。网页版用完整邀请网址参赛或观战。
 
 以下[回环联机示例](../Assets/Tidebreak/Tests/README.md)会启动两个桌面进程，检查两场三队比赛。
 
@@ -101,6 +101,14 @@ python Tools/preview.py Builds/Film Builds/Gameplay.mp4
 ```
 
 为每次录制另选空目录和文件名。`-tideextras 1` 录制 14 秒的机库与冲线回放，`-tideextras 2` 录制 30 秒的远航杯，`-tideextras 3` 录制 14 秒的飞船特写与座舱。混音脚本按录制的提示轨选择对应配乐。
+
+用两个开启图形的桌面批处理进程测试观战，传入可执行文件或 Mac 应用和一个尚不存在的日志目录。保留同级 `Web` 文件夹。命令只在本机回环测试。用 `--course 0` 至 `5` 选择赛道，省略 `--portrait` 可测横屏。
+
+```sh
+python Tools/watch_test.py "Build/Tidebreak.exe" --logs Logs/watch-ice --course 2 --portrait
+```
+
+房主先用五艘电脑艇补满双艇组队房间，观众从独立的观战端口进入。脚本验证六种机位、切艇、跟随头名和退出，并保留日志和截图。分享页截图包含本次测试链接，请留在本机。
 
 在桌面构建的截图命令后加 `-tideshare 8`，保留 `-batchmode` 和图形设备，确保同级有配套的 `Web` 目录。服务仅绑定回环地址，保留 8 秒供下载校验，再用模拟手机检查配对、设置、预览与返回比赛。日志中查找 `TIDEBREAK_SHARE Complete`。在仓库根目录运行 `node Tools/mobile_preview_test.cjs`，使用 Node.js 18 或更新版本检查画布取帧、取消和后台暂停。真机扫码与浏览器兼容性需另测。
 

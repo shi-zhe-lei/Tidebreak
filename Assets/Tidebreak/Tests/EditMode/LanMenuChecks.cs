@@ -19,7 +19,10 @@ namespace Tidebreak.Tests
             Assert.AreEqual(Op.LanJoin,Select(LanRole.Choose));
             Assert.AreEqual(Op.Join,Select(LanRole.Join));
             Assert.AreEqual(Op.LanHost,Select(LanRole.Choose,-1));
+            Assert.AreEqual(Op.Spectate,Select(LanRole.Choose,-1));
+            Assert.AreEqual(Op.WatchConnect,Select(LanRole.Watch));
             Assert.AreEqual(Op.Mobile,Select(LanRole.Choose,-1));
+            Assert.AreEqual(Op.Spectate,Select(LanRole.Choose,1));
             Assert.AreEqual(Op.LanHost,Select(LanRole.Choose,1));
             Assert.AreEqual(Op.LanJoin,Select(LanRole.Choose,web:true));
             Assert.AreEqual(Op.LanJoin,Select(LanRole.Choose,-1,web:true));
@@ -66,7 +69,8 @@ namespace Tidebreak.Tests
                 Assert.AreEqual(Op.None,Draw(menu,save:""));
                 Assert.AreEqual(Op.LanHost,Draw(menu,w*.25f,260));
                 Assert.AreEqual(Op.LanJoin,Draw(menu,w*.75f,stack?440:260));
-                Assert.AreEqual(Op.Mobile,Draw(menu,w*.5f,stack?645:548));
+                Assert.AreEqual(Op.Mobile,Draw(menu,w*.25f,stack?645:548));
+                Assert.AreEqual(Op.Spectate,Draw(menu,w*.75f,stack?645:548));
                 Assert.AreEqual(Op.Back,Draw(menu,55,stack?746:654));
                 Assert.AreEqual(Op.None,Draw(host,save:"host"));
                 Assert.AreEqual(Op.Visibility,Draw(host,w-35,412));

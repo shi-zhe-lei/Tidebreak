@@ -5,8 +5,8 @@ using static Tidebreak.Canvas2D;
 
 namespace Tidebreak
 {
-    internal enum Page { Home, Race, Pause, Finish, Setting, Manual, Event, Hangar, Story, Listening, Finale, Lan, Lobby, Exit, Replay, Atlas, Phone }
-    internal enum LanRole { Choose, Host, Join, Mobile }
+    internal enum Page { Home, Race, Pause, Finish, Setting, Manual, Event, Hangar, Story, Listening, Finale, Lan, Lobby, Exit, Replay, Atlas, Phone, Spectate }
+    internal enum LanRole { Choose, Host, Join, Mobile, Watch }
     internal enum Op
     {
         None, Back, Home, Resume, Retry, Next, Start, PreviousCourse, NextCourse,
@@ -17,7 +17,8 @@ namespace Tidebreak
         Pause, Camera, Assist, Confirm, Watch, Freeze, Seek, Cut, Atlas, SelectCourse, Inspect, Ghost,
         ToggleBot, MoveSeat, FillBots, ClearBots, BotSkill, EditCrews, Guide, Browse, CopyMetal, Mobile, ShareMobile,
         AllowMobile, DropMobile, PreviewMobile, MobileSlot, SaveMobile, LoadMobile,
-        MobileQuality, MobileView, MobileMute, PhoneLink, PhonePair, PhoneEnd, PhoneApply, PhoneDecline
+        MobileQuality, MobileView, MobileMute, PhoneLink, PhonePair, PhoneEnd, PhoneApply, PhoneDecline,
+        Spectate, WatchOpen, WatchStart, WatchStop, WatchConnect, WatchView, WatchPilot, WatchLead, WatchCrew
     }
 
     /// <summary>The deck draws from snapshots and posts one intent. Scene changes are owned by Regatta.</summary>
