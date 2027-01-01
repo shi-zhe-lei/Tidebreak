@@ -12,6 +12,12 @@ Open [Regatta.unity](Regatta.unity). The scene stores one `Regatta` root and a c
 4. [Art](Runtime/Art) maps course positions into the 3D world. Reflections, spray, boats and coastlines manage their own rendering resources. [Resources](Resources) contains shaders, a bilingual glyph atlas and audio clips.
 5. [Interface](Runtime/Interface) draws the menus and instruments and handles hit testing. Settings persist locally. F3 measures rendered frames independently of the simulation clock. Opening a menu pauses solo races. Online heats keep running.
 
+## Bearings
+
+[Bearings](Runtime/Interface/Bearings.cs) takes the local boat as the origin and projects the camera's forward direction onto the horizontal plane to orient the arrows. Range is the straight-line distance between the boats in 3D. Smart mode groups markers by screen edge and prioritises the nearest boat, with a count of the others. It keeps the current marker when distances nearly match to prevent flicker. Co-op calls use cumulative progress along the course, so the two distances can differ sharply around bends.
+
+[Sightline](Runtime/Art/Sightline.cs) groups large static triangles near the waterline as the coast is built. It rejects bounding boxes outside the sightline before testing the segment from the camera to the target against individual triangles. [Flotilla](Runtime/Art/Flotilla.cs) samples the canopy and the near side of the hull. Both points must be hidden by scenery or other hulls to count as blocked. Sampling can miss fine details and spray.
+
 ## Finish replay
 
 [FinishReplay](Runtime/Core/FinishReplay.cs) keeps recent poses for the whole field in a fixed-size circular buffer. Solo races and hosts sample at 60 Hz. Guests record snapshots with the host's tick numbers. The buffer seals at the local crossing. Playback interpolates independent boats. Seeking and changing the camera never change the official results or send additional messages.

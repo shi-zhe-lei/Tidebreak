@@ -107,7 +107,7 @@ namespace Tidebreak
                 if(Abs(delta)>103 && mate.Finish<=0 && race.Links<race.LinkTarget)
                 {
                     string call=delta>0?T("稍等队友","EASE OFF"):T("追上队友","CLOSE THE GAP");
-                    Banner(call+"   /   "+RoundToInt(Abs(delta))+" M",H-81,Ice,19);
+                    Banner(call+T("   /   航程差 ","   /   COURSE GAP ")+RoundToInt(Abs(delta))+" M",H-81,Ice,19);
                     return;
                 }
             }
@@ -180,20 +180,7 @@ namespace Tidebreak
             }
             else ui.Text(game.Story!=null?T("空白六秒","SIX SECONDS"):"LAP  "+p.Lap+"/"+race.LapCount,edge,top+72,21,Milk);
 
-            foreach(var rival in race.Pilots)
-            {
-                if(rival==p || Abs(rival.S-p.S)>151) continue;
-                var projected=world.Project(world.Boat(rival.Id)+Vector3.up*2.9f);
-                if(projected.z<3 || projected.y<.29f || projected.y>.79f || projected.x<.07f || projected.x>.93f) continue;
-                float sx=projected.x*W,sy=H*(1-projected.y)-12;
-                var accent=pair?Sky:Milk;
-                ui.Tri(P(sx-6,sy-2),P(sx+6,sy-2),P(sx,sy+5),accent);
-                if(projected.z<64)
-                {
-                    ui.Rect(sx-42,sy-34,79,25,C(0x04182e,177),4);
-                    ui.Text(PilotLabel(race,rival),sx,sy-22,17,accent,true,.5f,1.7f);
-                }
-            }
+            Traffic(game,world,touch);
             float by=H-(touch?(Tall?388:265):106), ex=end-10;
             if(!Tall)
             {

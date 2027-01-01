@@ -32,6 +32,7 @@ namespace Tidebreak
         }
         public int MirrorWidth=>target ? target.width : 0;
         public float RenderScale=>pipeline.renderScale;
+        public float CullDepth {get; private set;}
         public bool HdrInternal=>camera.allowHDR && pipeline.supportsHDR &&
             (SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf) ||
              SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGB111110Float));
@@ -156,7 +157,7 @@ namespace Tidebreak
             quality=level;
             // Ocean, sky and instruments cover the full frustum. Cull distant coastal batches behind the fog.
             var limits=new float[32];
-            limits[0]=level switch {0=>540,1=>690,2=>840,_=>1_060};
+            limits[0]=CullDepth=level switch {0=>540,1=>690,2=>840,_=>1_060};
             // URP uses the planar layer limits. The spherical switch only applies to the built-in pipeline.
             camera.layerCullDistances=limits;
             limits[0]*=.77f;

@@ -56,6 +56,12 @@ Drag with a finger or mouse. The near side of the hull follows your movement. Us
 | LAN versus | Race 2–6 human pilots, ranked by crossing time |
 | Team up | Go through the same gate within four seconds of each other to earn a link. Finish both laps and reach the crew target |
 
+Version 1.3.0 adds [bearings](Play.en.md#bearings). Edge markers show the direction and straight-line distance to rivals or teammates who are off screen, too far away to see clearly or hidden behind shoreline structures or other boats. Choose **SMART**, **ALL** or **OFF** under **SETTINGS → PILOT → BEARINGS**.
+
+![Example markers for a group, a close rival and a teammate](Media/Bearings.png)
+
+These samples show different situations. On the left, KAITO is 38 m ahead with four more boats in that direction. The orange arrow shows P5 just 8.4 m away to starboard and slightly ahead.
+
 Press **R** at the results to relive your final six seconds from the air, waterline and finish line. Freeze with Space, step a quarter of a second with the arrow keys and switch to chase view with C.
 
 <p>

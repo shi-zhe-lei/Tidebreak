@@ -156,7 +156,13 @@ namespace Tidebreak
                 ToggleRow(2,T("减少镜头晃动","REDUCED MOTION"),Toggle(options.LessMotion));
                 ToggleRow(3,T("入门提示","PILOT TIPS"),Toggle(options.Hint));
                 ToggleRow(4,T("电脑对手","RIVAL SKILL"),Skill());
-                line=T("对手难度从下一场单人比赛生效。","Rival skill takes effect in the next solo race.");
+                ToggleRow(5,T("方位提示","BEARINGS"),options.Bearings switch
+                {
+                    BearingMode.All=>T("全部","ALL"), BearingMode.Off=>Toggle(false), _=>T("智能","SMART")
+                });
+                line=Row==5?T("箭头指向艇的方位，距离为直线距离。智能模式合并同向提示。",
+                    "Arrows show bearing and direct distance. Smart groups nearby directions."):
+                    T("对手难度从下一场单人比赛生效。","Rival skill takes effect in the next solo race.");
             }
             ui.Text(line,px+50,py+616,19,Soft,false,0,.2f,panelW-100);
             Button(px+43,py+648,panelW-100,56,T("完成","DONE"),Mark.Next,Op.Back,true);

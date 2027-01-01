@@ -30,6 +30,20 @@ Use the mouse for menus, or move a gamepad pointer with the left stick and selec
 - In **Hangar**, use Left / Right for the six equally matched liveries. Up / Down or Tab selects the hull, canopy, wings or jets. The near side follows your drag. Holding pauses automatic rotation. Close-ups stay in place when you let go.
 - Press **C** in a race for chase, bow, wide and cockpit views. The digital speedometer reads km/h. The yoke, arms and gauges respond to your inputs.
 
+## Bearings
+
+In quick races, cups and LAN races, edge markers appear when another boat is off screen, too far away to see clearly or hidden behind shoreline structures or other boats. Each marker shows an arrow and distance. Rival markers turn from white to orange within 15 m. Computer rivals show a name, LAN rivals a seat number such as P2, and your teammate a cyan **ALLY** label.
+
+Imagine your boat at the centre, with the camera facing up the screen. The arrow points towards the other boat across the water. The number shows the straight-line distance between the boats in metres or kilometres. Two boats across a bend can be close together yet far apart along the course. Follow the channel through turns. In co-op, **COURSE GAP** compares your progress along the course.
+
+During a race, open **SETTINGS → PILOT → BEARINGS** to switch modes.
+
+- **SMART** (default) prioritises the nearest boat on each of the four screen edges. `+2` means two more boats in that direction.
+- **ALL** gives each boat that needs a marker its own arrow.
+- **OFF** hides edge markers. Regular on-screen labels and co-op calls remain.
+
+Visibility checks sample static scenery, so thin structures and spray may go undetected. Bearings stay hidden during countdowns, story mode, time trials and replays. They skip ghosts and boats that have finished. All edge markers disappear when you cross the finish line.
+
 ## Choose a course
 
 Press **Tab** or the right shoulder button at the title screen, or click the chart at the lower right. Select a postcard or use the arrows and Enter. Esc goes back. A cup starts at the chosen course and cycles through all three in its group, two laps apiece.

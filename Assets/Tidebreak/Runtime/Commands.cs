@@ -51,7 +51,7 @@ namespace Tidebreak
                     if(ok) deck.Choose(Op.Back);
                     break;
                 case Page.Setting:
-                    int count=deck.Tab==0?(Horizon.HdrActive?8:6):deck.Tab==1?3:5;
+                    int count=deck.Tab==0?(Horizon.HdrActive?8:6):deck.Tab==1?3:6;
                     if(helm.Tab) deck.Choose(Op.Display,(deck.Tab+1)%3);
                     if(vertical!=0) deck.Row=Cycle(deck.Row,vertical,count);
                     if(side!=0) deck.Choose(Op.Tune,side*(deck.Row+1));
@@ -132,6 +132,7 @@ namespace Tidebreak
                         case 2: prefs.LessMotion=!prefs.LessMotion;break;
                         case 3: prefs.Hint=!prefs.Hint;break;
                         case 4: prefs.Class=Cycle(prefs.Class,step,3);break;
+                        case 5: prefs.Bearings=(BearingMode)Cycle((int)prefs.Bearings,step,3);break;
                     }
                     break;
             }

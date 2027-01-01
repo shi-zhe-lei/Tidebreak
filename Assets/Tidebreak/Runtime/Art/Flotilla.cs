@@ -33,6 +33,32 @@ namespace Tidebreak
         public float Power=>boost;
         public Vector3 Boat(int id)=>ships[id].transform.position;
         public Vector3 Project(Vector3 point)=>lens.WorldToViewportPoint(point);
+        internal Camera RaceCamera=>lens;
+
+        /// <summary>Check the canopy and the near chine. A gap past a pier or another hull still counts as visible.</summary>
+        internal bool HiddenByScenery(int id)
+        {
+            var eye=lens.transform.position;
+            var hull=ships[id].transform;
+            float side=Vector3.Dot(eye-hull.position,hull.right)<0?-1.48f:1.48f;
+            return Covered(eye,hull.TransformPoint(V(0,1.04f,-.3f)),id) &&
+                   Covered(eye,hull.TransformPoint(V(side,.22f,-1)),id);
+        }
+
+        static readonly Bounds HullCore=new Bounds(V(0,.24f,-.26f),V(2.76f,1.25f,5.26f));
+
+        bool Covered(Vector3 eye,Vector3 point,int target)
+        {
+            for(int i=0;i<ships.Length;i++)
+            {
+                if(i==target || !ships[i].enabled || i==local && settings.View==3) continue;
+                var t=ships[i].transform;
+                Vector3 from=t.InverseTransformPoint(eye),path=t.InverseTransformPoint(point)-from;
+                if(HullCore.IntersectRay(new Ray(from,path),out float at) && at>.1f && at*at<path.sqrMagnitude)
+                    return true;
+            }
+            return coast.Blocked(eye,point);
+        }
 
         public Flotilla(Transform root,Camera camera,Preferences config)
         {

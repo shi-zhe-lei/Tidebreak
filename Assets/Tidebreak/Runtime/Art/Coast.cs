@@ -22,6 +22,7 @@ namespace Tidebreak
         readonly List<Transform> boats=new();
         readonly List<Vector3> docks=new();
         readonly Geo g=new();
+        readonly Sightline sightline;
         readonly Color32 slate=Ink(0x203343),cream=Ink(0xfffbeb),scarlet=Ink(0xfe4522);
         readonly Color32 glass=Ink(0x193956,Glass),gold=Ink(0xffd341,Glow),aqua=Ink(0x5affff,Glow);
         readonly Color32 cliff,rock,grass,sand;
@@ -41,14 +42,19 @@ namespace Tidebreak
             if(id==4) rock=new Color32(rock.r,rock.g,rock.b,Limestone);
             grass=Ink(id switch {0=>0x85b82b,1=>0xe48b37,2=>0xdcffff,3=>0x94a949,4=>0x7cb735,_=>0x366f81});
             sand=Ink(id switch {0=>0xffdeb2,1=>0xeba765,2=>0x95deef,3=>0xf2c980,4=>0xd6d098,_=>0x8475ae});
+            if(!showroom && !story) sightline=new Sightline();
             if(showroom) Showcase(); else Raceway();
             Flush("Foreshore");
         }
+
+        /// <summary>Check the coastline between the race camera and a rival. Showrooms and story scenes have no index.</summary>
+        public bool Blocked(Vector3 eye,Vector3 target)=>sightline!=null && sightline.Blocked(eye,target);
 
         void Flush(string label)
         {
             if(g.Points.Count>0)
             {
+                sightline?.Add(g);
                 var mesh=g.Finish(label);
                 Attach(root,mesh,paint);
                 // These chunks are immutable. The renderer can release its CPU copy on long circuits.

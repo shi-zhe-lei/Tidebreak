@@ -29,6 +29,7 @@ namespace Tidebreak
         // Only an explicit opt-out in a capable build should override the native display mode.
         public bool VSync,HdrDisabled,Muted,LessMotion,Hint=true,StoryDone;
         public int Peak,White;
+        public BearingMode Bearings; // The zero value keeps older preference files on Smart.
         public string Reply="";
 
         /// <summary>Recover each bounded setting without trusting a previous build's enum lengths.</summary>
@@ -45,6 +46,7 @@ namespace Tidebreak
             p.Skin=Clamp(p.Skin,0,5); p.Stats=Clamp(p.Stats,0,2); p.View=Clamp(p.View,0,3);
             p.Language=Clamp(p.Language,0,1); p.Music=Clamp(p.Music,0,10);p.Fx=Clamp(p.Fx,0,10);
             p.Chapter=Clamp(p.Chapter,0,2);
+            if((uint)p.Bearings>2) p.Bearings=BearingMode.Smart;
             p.Peak=Clamp(p.Peak,0,Peaks.Length-1); p.White=Clamp(p.White,0,Whites.Length-1);
             return p;
         }

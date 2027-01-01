@@ -84,6 +84,7 @@ namespace Tidebreak
         void JoinRace(RegattaRun next)
         {
             run=next;
+            deck.ResetTraffic();
             Track=run.Race.Track;
             page=Page.Race;flyby=0;
             world.Open(Track,false,run.Story!=null);
