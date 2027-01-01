@@ -32,7 +32,7 @@ Use Python 3.10 or later. Point `--out` at a new or empty directory. Either desk
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Versions 1.6.0 through 1.6.2 can play together over LAN protocol v4. Build matching Windows, Mac and Web players. Only desktop players can host. Browsers connect automatically through the host's full invitation URL.
+The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Versions 1.6.0 through 1.6.3 can play together over LAN protocol v4. Build matching Windows, Mac and Web players. Only desktop players can host. Browsers connect automatically through the host's full invitation URL.
 
 This [loopback example](../Assets/Tidebreak/Tests/README.en.md) starts two desktop processes to check two heats with three crews.
 
@@ -98,3 +98,5 @@ Wait for the editor to exit and check for six `TIDEBREAK_MODEL` entries before r
 | [letters.py](letters.py) | Pillow for `Letters.png` and `Metrics.bytes` generated from runtime text |
 
 Pass three TTF paths to `python Tools/letters.py` in this order. Use [Barlow Bold](https://github.com/google/fonts/tree/main/ofl/barlow), [Barlow Condensed ExtraBold Italic](https://github.com/google/fonts/tree/main/ofl/barlowcondensed), [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) (variable font). See [ThirdParty](../ThirdParty) for font licences.
+
+In 1.6.3, the 2048 × 2048 `Letters.png` atlas keeps regular glyphs in the alpha channel and stores the hangar digits 0–9 in the red channel. Both sets of italic digits use Barlow Condensed ExtraBold Italic at 120 pixels per em for standard text and 800 pixels per em for the large hangar number. Regenerate `Metrics.bytes` alongside the atlas to include the hangar digits as `face 3`.

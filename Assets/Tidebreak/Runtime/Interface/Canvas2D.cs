@@ -194,7 +194,7 @@ namespace Tidebreak
 
         /// <summary>Centre text vertically by its cap height. Fit long bilingual labels to their actual bounds.</summary>
         public float Text(string text,float x,float y,float size,Color32 c,bool title=false,
-            float align=0,float spacing=0,float fit=0,float slant=0)
+            float align=0,float spacing=0,float fit=0,float slant=0,bool hullDigits=false)
         {
             if(string.IsNullOrEmpty(text) || c.a==0) return 0;
             float width=Measure(text,size,title,spacing);
@@ -203,19 +203,26 @@ namespace Tidebreak
             const float texel=1f/2_048;
             foreach(char letter in text)
             {
-                var f=Get(letter,title);
-                float scale=size/f.Em;
+                // Keep the original advance even when a higher resolution mask supplies the ink.
+                var metric=Get(letter,title);
+                bool large=hullDigits && letter>='0' && letter<='9';
+                var f=large?glyphs[3*65_536+letter]:metric;
+                float advanceScale=size/metric.Em;
+                float scale=large?size/f.Em:advanceScale;
                 if(f.Height!=0)
                 {
-                    float left=x+(f.Left-1)*scale, right=left+(f.Width+2)*scale;
-                    float top=y+size*(letter>127?.38f:.35f)+(f.Top-1)*scale, bottom=top+(f.Height+2)*scale;
-                    float u=(f.U-1)*texel, v=1-(f.V-1)*texel, u1=(f.U+f.Width+1)*texel, v1=1-(f.V+f.Height+1)*texel;
+                    float pad=large?16:1;
+                    float left=x+(f.Left-pad)*scale, right=left+(f.Width+2*pad)*scale;
+                    float top=y+size*(letter>127?.38f:.35f)+(f.Top-pad)*scale, bottom=top+(f.Height+2*pad)*scale;
+                    // Negative U selects the red channel of the same atlas in Overlay.
+                    float du=large?-texel:texel;
+                    float u=(f.U-pad)*du, v=1-(f.V-pad)*texel, u1=(f.U+f.Width+pad)*du, v1=1-(f.V+f.Height+pad)*texel;
                     float a=(y-top)*slant,b=(y-bottom)*slant;
                     int idx=brush.Points.Count;
                     Pt(left+a,top,c,u,v);Pt(right+a,top,c,u1,v);
                     Pt(right+b,bottom,c,u1,v1);Pt(left+b,bottom,c,u,v1);brush.QuadIndex(idx);
                 }
-                x+=f.Advance*scale+spacing;
+                x+=metric.Advance*advanceScale+spacing;
             }
             return width;
         }

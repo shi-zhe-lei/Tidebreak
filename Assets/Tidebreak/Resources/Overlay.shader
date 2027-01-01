@@ -27,7 +27,9 @@ Shader "Tidebreak/Overlay"
             float4 frag(Vary v):SV_Target
             {
                 if(v.uv.x>1.5) return float4(tex2D(_Coasts,v.uv-float2(2,0)).rgb,1);
-                float mask=tex2D(_MainTex,v.uv).a;
+                // Only the large hangar digits use negative U. Keep one lookup for both masks.
+                float4 glyph=tex2D(_MainTex,abs(v.uv));
+                float mask=v.uv.x<0 ? glyph.r : glyph.a;
                 return float4(v.c.rgb,v.c.a*mask);
             }
             ENDHLSL

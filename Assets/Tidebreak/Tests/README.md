@@ -13,6 +13,10 @@ Unity Test Runner 分两组运行。命令行示例在[构建说明](../../../To
 
 [艇身检查](EditMode/AirframeChecks.cs) 遍历六套涂装、两档网格、舱盖、活动部件和数字面片，检查法线、三角形面积、边界、进水口对称性和顶点数。运行测试还遍历六条赛道的静态景物，检查可驾驶水道内有无景物顶点侵入。日志中的 `COAST` 行报告几何数量与侵入计数。高速行驶时的遮挡仍需复核实机画面。
 
+## 1.6.3 机库艇号
+
+[艇号检查](EditMode/GarageNumberChecks.cs)覆盖六款涂装、深浅两种背景和小屏、2560 × 1600、4K 三类显示尺寸。要对比新旧字形，请将 `TIDEBREAK_SAMPLE_DIGITS` 设为 PNG 输出路径，启用图形设备运行 EditMode 测试，完成后清除该变量。样张按 2560 × 1600 的显示比例局部渲染，请以 100% 查看。
+
 ## 1.6.2 局域网入口
 
 [入口检查](EditMode/LanMenuChecks.cs) 覆盖建房和加入两个入口。[流程检查](PlayMode/FlowChecks.cs) 核对返回路径和重新进入时的角色选择。要导出[角色选择示意](../../../Media/Lan.png)，请在启用图形设备的 EditMode 检查前将 `TIDEBREAK_SAMPLE_LAN` 设为目标 PNG 路径，结束后清除该变量。

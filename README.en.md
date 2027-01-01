@@ -51,6 +51,8 @@ Four sites per lap offer up to eight stamps in a race. Press **Tab** to check yo
 
 ## Inside the hangar
 
+In 1.6.3, the large boat number in the upper left of the hangar has sharper curves and diagonals on high-resolution displays. No changes to your graphics settings are needed.
+
 Drag with a finger or mouse. The near side of the hull follows your movement. Use **Up / Down** or **Tab** to inspect the hull, cockpit, wings and jets. Six liveries share three tail profiles and identical handling. Press **C** during a race to take the pilot's seat and watch the yoke, speed readout and energy gauges respond.
 
 <p>
@@ -110,14 +112,14 @@ The detailed **F3** overlay shows output dimensions under `SCREEN` and the inter
 
 ## Host or join a room
 
-In the 1.6.2 desktop edition, open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back to change your choice.
+Starting with 1.6.2, desktop players can open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back to change your choice.
 
 ![LAN menu offering Host a Room and Join a Room](Media/Lan.png)
 
 - **HOST A ROOM** — Pick a course on the home screen first. Choose an adapter and visibility, then select **VERSUS** or **TEAM PAIRS** to create the room. A **VISIBLE ON LAN** room starts broadcasting only after creation. Choose **INVITE ONLY** to keep it off the list.
 - **JOIN A ROOM** — Automatic discovery starts on this page. Choose your adapter, then select a room under **NEARBY ROOMS** or paste the host's full invitation URL.
 
-Windows and Mac players can host or join. Browser players can only join. Opening the host's full invitation URL in a browser connects automatically. Versions 1.6.0 through 1.6.2 can play together over LAN protocol v4.
+Windows and Mac players can host or join. Browser players can only join. Opening the host's full invitation URL in a browser connects automatically. Versions 1.6.0 through 1.6.3 can play together over LAN protocol v4.
 
 ![Team pairs lobby with a column for each of crews A, B and C](Media/Crews.png)
 

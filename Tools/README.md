@@ -32,7 +32,7 @@ Mac 版同时包含 Intel 和 Apple 芯片代码。构建后写入局域网用�
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。1.6.0 至 1.6.2 共用协议 v4，可跨版本联机。请同步构建 Windows、Mac 和网页版本。桌面版可建房，网页版只能加入，用浏览器打开完整邀请网址即可自动连接。
+输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。1.6.0 至 1.6.3 共用协议 v4，可跨版本联机。请同步构建 Windows、Mac 和网页版本。桌面版可建房，网页版只能加入，用浏览器打开完整邀请网址即可自动连接。
 
 以下[回环联机示例](../Assets/Tidebreak/Tests/README.md)会启动两个桌面进程，检查两场三队比赛。
 
@@ -98,3 +98,5 @@ python Tools/check_models.py Builds/Models Builds/Tidebreak-Showroom.html
 | [letters.py](letters.py) | Pillow，扫描运行时代码生成 `Letters.png` 与 `Metrics.bytes` |
 
 将 [Barlow Bold](https://github.com/google/fonts/tree/main/ofl/barlow)、[Barlow Condensed ExtraBold Italic](https://github.com/google/fonts/tree/main/ofl/barlowcondensed)、[Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) 的 TTF 路径依次传入 `python Tools/letters.py`。最后一项使用可变字体。字形许可保存在 [ThirdParty](../ThirdParty)。
+
+1.6.3 的 `Letters.png` 保持 2048 × 2048，Alpha 通道存放普通字形，R 通道存放机库专用的数字 0–9。两套斜体数字都用 Barlow Condensed ExtraBold Italic，普通数字每 em 120 像素，机库数字每 em 800 像素。请同步更新 `Metrics.bytes`，其中 `face 3` 对应机库数字。

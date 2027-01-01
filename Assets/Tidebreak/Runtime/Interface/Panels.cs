@@ -222,7 +222,7 @@ namespace Tidebreak
             float x=Pad;
             var l=Livery.All[options.Skin];
             ui.Text(T("机库    /    涂装","HANGAR    /    LIVERY"),x,86,24,Lime,false,0,2);
-            ui.Text(Index(l.Number),x-6,234,230,Milk,true,0,-7);
+            ui.Text(Index(l.Number),x-6,234,230,Milk,true,0,-7,hullDigits:true);
             ui.Text(T(l.Chinese,l.English),x,383,58,Milk,En,0,2,440,.1f);
             if(!En) ui.Text(l.English,x+2,441,23,Ice,true,0,3);
             float y=H-202;
