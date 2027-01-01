@@ -43,7 +43,7 @@ Mac 版同时包含 Intel 和 Apple 芯片代码。构建后写入局域网用�
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。1.6.0 至 1.7.0 共用协议 v4，可跨版本联机。请同步构建 Windows、Mac 和网页版本。桌面版可建房，网页版只能加入，用浏览器打开完整邀请网址即可自动连接。
+输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。1.8.1 沿用联机协议 v4。请同步构建 Windows、Mac 和网页版本。桌面版可建房，网页版只能加入，用浏览器打开完整邀请网址即可自动连接。
 
 以下[回环联机示例](../Assets/Tidebreak/Tests/README.md)会启动两个桌面进程，检查两场三队比赛。
 
@@ -63,7 +63,9 @@ python Tools/web.py Builds/Web Builds/Windows/Web --offline Builds/Tidebreak-Off
 
 1.8.1 可用 `-batchmode -tidegraphics 1` 检查 61 项菜单和恢复预设。离屏测试会绕过 MetalFX 的实际显示路径。在兼容 Mac 上启动桌面版并附加 `-tideprofile 2 -tidecap 60 -tidefx Upscale=6,FrameGeneration=1`，保持窗口在前台。分别改用 `-tidefx Upscale=6,Antialias=7,FrameGeneration=1` 检查空间超分配 SSAA 和插帧，改用 `-tidefx Upscale=7,FrameGeneration=1` 检查时域超分是否接管抗锯齿并暂停插帧，再用 `-tidefx Upscale=0,FrameGeneration=1` 检查单独插帧。命令行指定的是期望档位，请按[实机测试步骤](../Assets/Tidebreak/Tests/README.md)核对能力日志和 F3，分别记录基础与提交帧率。
 
-1.8.0 的档位 0–4 对应流畅、均衡、高、极致和电影。先跑电影原档，再用 `-tidefx` 覆盖单项。逗号连接的名称取自 [Effect 枚举](../Assets/Tidebreak/Runtime/Interface/GraphicsOptions.cs)。下例将动态湿润调高、表面损伤调低。基准测试默认关闭动态分辨率，显式加入 `Adaptive=1` 可开启。`-tideseconds` 在离屏基准中接受 12 到 120 秒。手动设置有条件依赖，检查 F3 和设置页提示，记录显卡型号、图形 API、内部渲染比例、目标帧率及实际生效模式。设备差异见[图形说明](../Graphics.md)。
+Mac 桌面验证请勿附加 `-batchmode`。`-tidecap` 只设置该次运行的目标帧率，插帧条件仍以游戏的有效上限为准。检查 `TIDEBREAK_METALFX` 中的设备能力，再用 `TIDEBREAK_PRESENT` 的 `mode`、`fg`、`baseSample` 和 `submitted` 核对实际模式、是否插帧、基础帧率采样和提交帧率。如出现 `TIDEBREAK_PROFILE_UNAVAILABLE`，表示未取得有效桌面图像，请勿将该次记录作为显示帧率。
+
+档位 0–4 对应流畅、均衡、高、极致和电影。先跑电影原档，再用 `-tidefx` 覆盖单项。逗号连接的名称取自 [Effect 枚举](../Assets/Tidebreak/Runtime/Interface/GraphicsOptions.cs)。下例将动态湿润调高、表面损伤调低。基准测试默认关闭动态分辨率，显式加入 `Adaptive=1` 可开启。`-tideseconds` 在离屏基准中接受 12 到 120 秒。手动设置有条件依赖，检查 F3 和设置页提示，记录显卡型号、图形 API、内部渲染比例、目标帧率及实际生效模式。设备差异见[图形说明](../Graphics.md)。
 
 ```sh
 Builds/Windows/Tidebreak.exe -batchmode -tidebench 4 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile Builds/Cinema.log
@@ -72,13 +74,13 @@ Builds/Windows/Tidebreak.exe -batchmode -tidebench 4 -tidefx "Wet=3,Wear=1" -scr
 
 桌面版执行 `Builds/Windows/Tidebreak.exe -batchmode -tidephoto 1 -logFile Builds/Photo.log` 可验证机库静帧。此命令用长边 384 像素、每像素 2 样本拍摄并写出文件。检查日志中的 `TIDEBREAK_PHOTO verified`，用 `-tidephoto full` 检查完整尺寸，另用 F9 检查取消。
 
-1.7.0 可[离屏导出多条赛道与高级设置样张](../Assets/Tidebreak/Tests/README.md)。将 `TIDEBREAK_SAMPLE_GRAPHICS` 设为完整的 PNG 输出路径，启用图形设备运行 EditMode，完成后清除变量。对比固定比例时请先选择 **恢复全部预设**，再关闭动态分辨率，并记录 F3 中的 `SCREEN` 和 `RENDER`。
+可[离屏导出多条赛道与高级设置样张](../Assets/Tidebreak/Tests/README.md)。将 `TIDEBREAK_SAMPLE_GRAPHICS` 设为完整的 PNG 输出路径，启用图形设备运行 EditMode，完成后清除变量。对比固定比例时请先选择 **恢复全部预设**，再关闭动态分辨率，并记录 F3 中的 `SCREEN` 和 `RENDER`。
 
 从 1.6.5 起，可在编辑器中[导出触屏驾驶样张](../Assets/Tidebreak/Tests/README.md)。请在多点触控设备上另行检查竖向滑杆的手感，以及同时转向、跳跃时的响应。
 
 1.6.4 可在编辑器中[导出尾迹样张](../Assets/Tidebreak/Tests/README.md)，对比相邻两帧的浪花，检查转弯和夜间双艇的尾迹。
 
-用有图形设备的桌面版运行下列示例。`-tidecapture` 逐页渲染 PNG。`-tidebench` 在 1.8.0 接受 0 到 4，先预热再测量约 12 秒，每四帧读取一次图像。它衡量离屏渲染，屏幕刷新、桌面合成和显示端延迟需单独实测。
+用有图形设备的桌面版运行下列示例。`-tidecapture` 逐页渲染 PNG。`-tidebench` 接受 0 到 4，先预热再测量约 12 秒，每四帧读取一次图像。它衡量离屏渲染，屏幕刷新、桌面合成和显示端延迟需单独实测。
 
 ```sh
 Builds/Windows/Tidebreak.exe -batchmode -tidecapture Builds/Views -screen-fullscreen 0 -screen-width 1440 -screen-height 900 -logFile Builds/Views.log
@@ -123,6 +125,7 @@ python Tools/check_models.py Builds/Models Builds/Tidebreak-Showroom.html
 | [score.py](score.py) | NumPy，生成七首配乐和环境声、引擎、提示音等 WAV |
 | [field.py](field.py) | NumPy 和 Pillow，生成无缝水面纹理 |
 | [emblem.py](emblem.py) | Pillow，生成应用图标 |
+| [laminate.py](laminate.py) | Python 标准库，生成 `Laminate.png`, `LaminateDetail.png`, `LaminateMask.png`, `SprayFilm.png` |
 | [letters.py](letters.py) | Pillow，扫描运行时代码生成 `Letters.png` 与 `Metrics.bytes` |
 
 将 [Barlow Bold](https://github.com/google/fonts/tree/main/ofl/barlow)、[Barlow Condensed ExtraBold Italic](https://github.com/google/fonts/tree/main/ofl/barlowcondensed)、[Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) 的 TTF 路径依次传入 `python Tools/letters.py`。最后一项使用可变字体。字形许可保存在 [ThirdParty](../ThirdParty)。

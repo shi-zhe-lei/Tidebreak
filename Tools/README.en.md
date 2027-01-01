@@ -43,7 +43,7 @@ Use Python 3.10 or later. Point `--out` at a new or empty directory. Either desk
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Versions 1.6.0 through 1.7.0 can play together over LAN protocol v4. Build matching Windows, Mac and Web players. Only desktop players can host. Browsers connect automatically through the host's full invitation URL.
+The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Tidebreak 1.8.1 uses LAN protocol v4. Build matching Windows, Mac and Web players. Only desktop players can host. Browsers connect automatically through the host's full invitation URL.
 
 This [loopback example](../Assets/Tidebreak/Tests/README.en.md) starts two desktop processes to check two heats with three crews.
 
@@ -63,6 +63,8 @@ python Tools/web.py Builds/Web Builds/Windows/Web --offline Builds/Tidebreak-Off
 
 In 1.8.1, `-batchmode -tidegraphics 1` checks the 61 controls and reset behavior. Offscreen tests bypass the MetalFX presentation path. On a compatible Mac, launch the desktop player with `-tideprofile 2 -tidecap 60 -tidefx Upscale=6,FrameGeneration=1` and keep its window focused. Try `-tidefx Upscale=6,Antialias=7,FrameGeneration=1` for spatial scaling with SSAA and interpolation. With `-tidefx Upscale=7,FrameGeneration=1`, temporal upscaling should take over anti-aliasing and pause interpolation. Use `-tidefx Upscale=0,FrameGeneration=1` to check frame generation alone. These arguments request settings. Follow the [hardware checklist](../Assets/Tidebreak/Tests/README.en.md) to check capability logs and F3 and record base and submitted rates separately.
 
+Omit `-batchmode` for desktop Mac checks. `-tidecap` sets a target for this run only. Interpolation still checks the game's effective cap. Read device support from `TIDEBREAK_METALFX`. In `TIDEBREAK_PRESENT`, check `mode`, `fg`, `baseSample` and `submitted` for the active mode, interpolation, sampled base FPS and submitted FPS. `TIDEBREAK_PROFILE_UNAVAILABLE` means the run lacked a valid desktop capture. Exclude it from display measurements.
+
 Presets 0–4 map to LOW, MEDIUM, HIGH, ULTRA and CINEMA. Run CINEMA first, then override individual settings with `-tidefx`. Separate [Effect names](../Assets/Tidebreak/Runtime/Interface/GraphicsOptions.cs) with commas. The second run below sets wet surfaces to high and wear to low. Benchmarks default to a fixed scale. Add `Adaptive=1` to test dynamic scaling. The offscreen `-tideseconds` range is 12 to 120 seconds. Check the settings hints and the F3 overlay. Record GPU model, graphics API, internal scale, target FPS and effective modes. See [graphics support](../Graphics.en.md) for platform differences.
 
 ```sh
@@ -72,13 +74,13 @@ Builds/Windows/Tidebreak.exe -batchmode -tidebench 4 -tidefx "Wet=3,Wear=1" -scr
 
 Use `Builds/Windows/Tidebreak.exe -batchmode -tidephoto 1 -logFile Builds/Photo.log` for a desktop photo check. This writes an image with a 384-pixel long edge and two samples per pixel. Look for `TIDEBREAK_PHOTO verified`. Check full-size capture with `-tidephoto full` and cancellation separately with F9.
 
-Version 1.7.0 can [render offscreen previews of several courses and advanced settings](../Assets/Tidebreak/Tests/README.en.md). Set `TIDEBREAK_SAMPLE_GRAPHICS` to a full PNG output path, run EditMode with graphics enabled and unset it afterwards. To compare fixed scales, select **RESET ALL**, turn off dynamic resolution and record `SCREEN` and `RENDER` in the detailed F3 overlay.
+You can [render offscreen previews of several courses and advanced settings](../Assets/Tidebreak/Tests/README.en.md). Set `TIDEBREAK_SAMPLE_GRAPHICS` to a full PNG output path, run EditMode with graphics enabled and unset it afterwards. To compare fixed scales, select **RESET ALL**, turn off dynamic resolution and record `SCREEN` and `RENDER` in the detailed F3 overlay.
 
 Starting with 1.6.5, you can [export a touch control preview](../Assets/Tidebreak/Tests/README.en.md) in the editor. On a multitouch device, check how the vertical slider responds while steering and jumping.
 
 In 1.6.4, [export wake samples](../Assets/Tidebreak/Tests/README.en.md) in the editor to compare spray in consecutive frames and inspect a turn and two boats at night.
 
-These examples require a graphics device. `-tidecapture` renders each screen to a PNG. In 1.8.0, `-tidebench` takes a preset from 0 to 4, warms up the renderer and times about 12 seconds with a GPU readback every fourth frame. This measures offscreen rendering. Screen refresh, compositing and presentation latency need separate measurements.
+These examples require a graphics device. `-tidecapture` renders each screen to a PNG. `-tidebench` takes a preset from 0 to 4, warms up the renderer and times about 12 seconds with a GPU readback every fourth frame. This measures offscreen rendering. Screen refresh, compositing and presentation latency need separate measurements.
 
 ```sh
 Builds/Windows/Tidebreak.exe -batchmode -tidecapture Builds/Views -screen-fullscreen 0 -screen-width 1440 -screen-height 900 -logFile Builds/Views.log
@@ -123,6 +125,7 @@ Wait for the editor to exit and check for six `TIDEBREAK_MODEL` entries before r
 | [score.py](score.py) | NumPy for seven music tracks, ambience, motor and cue WAVs |
 | [field.py](field.py) | NumPy and Pillow for the tileable water texture |
 | [emblem.py](emblem.py) | Pillow for the application icon |
+| [laminate.py](laminate.py) | Python standard library to generate `Laminate.png`, `LaminateDetail.png`, `LaminateMask.png`, `SprayFilm.png` |
 | [letters.py](letters.py) | Pillow for `Letters.png` and `Metrics.bytes` generated from runtime text |
 
 Pass three TTF paths to `python Tools/letters.py` in this order. Use [Barlow Bold](https://github.com/google/fonts/tree/main/ofl/barlow), [Barlow Condensed ExtraBold Italic](https://github.com/google/fonts/tree/main/ofl/barlowcondensed), [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) (variable font). See [ThirdParty](../ThirdParty) for font licences.

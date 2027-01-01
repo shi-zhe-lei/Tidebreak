@@ -1,6 +1,6 @@
 # TIDEBREAK · 破潮
 
-[中文](Play.md)
+[中文](Play.md) · [LAN](#invite-a-friend) · [Advanced graphics](#advanced-graphics) · [MetalFX on Mac](#metalfx-and-frame-generation-on-mac) · [F3](#read-the-performance-overlay)
 
 ## First race
 
@@ -98,7 +98,7 @@ In LAN play, the host's setting at room creation applies to every heat, includin
 
 ## Invite a friend
 
-Versions 1.6.0 through 1.7.0 can play together over LAN protocol v4. Connect all devices to the same trusted LAN and allow local network access if prompted.
+Tidebreak 1.8.1 uses LAN protocol v4. The host checks the protocol and course support. If a version warning appears, use the same game version on all devices. Connect all devices to the same trusted LAN and allow local network access if prompted.
 
 On Windows or Mac (1.6.2 or later), open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back from either page to choose again.
 
@@ -158,19 +158,28 @@ Yellow dots mark your choices. They carry over between presets. **RESET ALL** cl
 
 **For a wet race**, select RAIN, HEAVY, THUNDER or STORM in **SKY → WEATHER** and adjust nearby drops under **SKY → RAINFALL**. SUN, CLOUD, FOG, AURORA and OFF are also available. AUTO eases between fronts for each course. Wind moves rain and surface ripples without changing handling. Lightning has its own toggle. Reduced motion suppresses flashes. The hangar keeps nearby rain and lightning off.
 
-**For steadier frame times**, update the mirror every other frame, then try reducing volume clouds or screen reflections. Dynamic scale defaults to on for Mac and Web and is optional on Windows. The target can follow the refresh rate or use 30, 45, 60, 90 or 120 FPS. AUTO aims for 60 FPS, limited by the current frame cap. The window keeps its size.
+**For steadier frame times**, update the mirror every other frame, then try reducing volume clouds or screen reflections. Dynamic scale defaults to on for Mac and Web and is optional on Windows. Set a target of 30, 45, 60, 90 or 120 FPS, or follow the active cap. AUTO aims for 60 FPS. With a 120 Hz screen and a 90 FPS limit, following the cap targets 90 FPS. All targets respect the cap. The window keeps its size.
 
 **For crisp gauges**, keep native HUD enabled and check the scale with **F3**. FSR 1 enlarges the current frame. STP also uses information from earlier frames. Temporal upscaling handles anti-aliasing. If the device or plug-in lacks support, check the panel for a fallback to standard scaling or a lighter anti-aliasing mode. Browsers use **HIGHLIGHTS** in place of bloom and approximate shallow water and refraction. See [graphics support](Graphics.en.md) for details.
 
 ### MetalFX and frame generation on Mac
 
-Open **SETTINGS → ADVANCED → DISPLAY**. Both upscalers require macOS 13 or later. Each takes an input image with two thirds of the output width and height. All three features require a compatible Mac and game plug-in. Testing on Mac hardware is pending.
+Open **SETTINGS → ADVANCED → DISPLAY**. **UPSCALING** and **FRAME GEN** are separate controls. Both upscalers require macOS 13 or later. Frame generation requires macOS 26 or later. The game checks the hardware and plug-in for each feature, so the OS version alone does not guarantee support.
 
-- **UPSCALING → MFX S** selects MetalFX Spatial Upscaling. It enlarges just the current frame. Choose it to keep control of anti-aliasing or use frame generation. Choose MSAA, FXAA, SMAA, TAA or SSAA. SSAA first renders at 1.5 times the scaler’s input dimensions, close to full size, then downsamples to two thirds before spatial scaling. Try SMAA for a lighter load.
-- **UPSCALING → MFX T** selects MetalFX Temporal Upscaling. It combines motion with earlier frames to steady distant rails. It takes over anti-aliasing and pauses frame generation. Try spatial scaling with SMAA if spray leaves trails in tight turns.
-- **FRAME GEN** defaults to off and requires macOS 26 or later. Set upscaling to **OFF** or **MFX S**. Check that the cap under **F3 → HZ / CAP** is at least 60 FPS. Race or play a replay with the window in focus. Pausing or switching away stops interpolation.
+| Combination | Upscaling | Frame gen | Anti-aliasing |
+| --- | --- | --- | --- |
+| Spatial upscaling alone | MFX S | Off | Your choice |
+| Temporal upscaling | MFX T | Paused | Handled by the temporal scaler |
+| Frame generation alone | Off | On | Your choice |
+| Spatial upscaling with frame generation | MFX S | On | Your choice |
 
-Frame generation can add one frame of input delay. It keeps your anti-aliasing choice, including TAA and SSAA. These features suspend dynamic resolution and draw the HUD separately at output resolution. Check **F3 → AA / UPSCALE** for the active combination. For example, `MFX S + 4x MSAA` means spatial scaling with four-sample MSAA and `MFX T` means temporal scaling.
+**Spatial upscaling** enlarges the current image. Keep MSAA, FXAA, SMAA, TAA or SSAA, or turn anti-aliasing off. Try SMAA to keep GPU costs down. SSAA draws extra pixels first. See [how render scale works](Graphics.en.md#metalfx-and-render-scale).
+
+**Temporal upscaling** uses motion and earlier frames to steady distant rails. Switching back to spatial upscaling restores your saved anti-aliasing and frame generation preferences. Try spatial scaling with SMAA if spray leaves trails through tight turns.
+
+**Frame generation** defaults to off and can add one frame of input delay. On desktop, check the cap on the right of **F3 → HZ / CAP**. It must be at least 60 FPS. Keep the window in focus and start a race or play a replay. Menus, pausing and switching away suspend interpolation. Replays hide the F3 overlay, so check the status during a race first.
+
+While MetalFX is in use, the game suspends dynamic resolution and draws the HUD separately at the output resolution. Image quality and performance on Mac hardware still need verification.
 
 ### Hangar stills
 
@@ -178,10 +187,17 @@ In the desktop hangar, frame the boat and press **F9** to take a still. You can 
 
 ### Read the performance overlay
 
-Press **F3** to reach the detailed overlay. `SCREEN` shows the output dimensions in pixels. `RENDER` shows the current internal render scale. For a scene at output resolution, set render scale to 100%, disable dynamic scale and upscaling and choose an AA mode other than SSAA. Toggling fullscreen keeps your preset.
+During a race, press **F3** until the detailed overlay appears. Settings show your saved choices. The overlay shows what the game is running.
 
-The overlay shows refresh and target frame rate under `HZ / CAP` and internal rendering and final display output under `URP / DISPLAY`. Windows adds the OS color mode and bits per channel. Further metrics include FPS, average and P99 frame times and API. Unavailable hardware timings appear as `--`.
+| Readout | Meaning |
+| --- | --- |
+| `AA / UPSCALE` | `MFX S + 4x MSAA` means spatial scaling with four-sample MSAA. `MFX T` means temporal scaling. If only an AA mode appears, check the note under Upscaling. |
+| **BASE / SUBMIT** | When frame generation is active, BASE counts rendered scenes per second. SUBMIT includes intermediate frames. The system and display determine how many reach the screen. |
+| **FG WAITING / FG UNAVAILABLE** | For WAITING, check that you are racing with the window in focus. For UNAVAILABLE, select FRAME GEN to check device, upscaler and frame cap requirements. |
+| `SCREEN` / `RENDER` | Output dimensions and the scene’s render scale and preset. For native rendering, select 100%, disable dynamic scaling and upscaling, and avoid SSAA. |
+| `HZ / CAP` | Desktop refresh rate and effective frame cap. Switching fullscreen modes keeps your preset. |
+| `URP / DISPLAY` | Internal rendering and actual game output. `HDR / SDR` means an HDR scene with SDR output. Windows also reports OS colour mode and bit depth. |
+| `FRAME / P99` | Average frame time and the time within which about 99% of frames finish. Lower is better. Times are in milliseconds. Unavailable hardware timings appear as `--`. |
 
-- With generation active, **BASE** counts rendered frames per second. **SUBMIT** includes interpolated frames. The system and panel determine the actual display rate. For **FG WAITING**, check window focus and race or replay status. For **FG UNAVAILABLE**, select **FRAME GEN** in the Display group to see why.
 - On the detailed panel, look for the renderer beside FPS or, with frame generation selected, next to the graphics API name. If Windows reports HDR but the game outputs SDR on a dual-GPU PC, try the high-performance GPU and check the renderer and output again with F3.
 - The graph covers about 1.3 seconds from left to right. Each bar shows the slowest frame completed in a 25 ms interval. On desktop, the lime line marks the time budget for the selected cap. An orange bar took more than 1.5 times that budget.

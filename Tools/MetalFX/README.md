@@ -15,11 +15,13 @@
 在仓库根目录运行，使用 Python 3.10 或更高版本。Windows 需要 Unity 6000.6.3f1 的 WebGL 构建支持和随编辑器提供的 Burst LLVM 21。脚本使用 Clang 生成中间代码，由 Darwin LLD 交叉链接，无需 Apple SDK。macOS 需要 Unity 和提供 `xcrun` 的 Xcode 命令行工具。
 
 ```sh
-python Tools/MetalFX/build.py -o Builds/Native/TideMetal.dylib
-python Tools/MetalFX/build.py --verify Builds/Native/TideMetal.dylib
+python Tools/MetalFX/build.py -o Assets/Plugins/macOS/TideMetal.dylib
+python Tools/MetalFX/build.py --verify Assets/Plugins/macOS/TideMetal.dylib
 ```
 
-`-o` 也接受绝对路径。若 Unity 安装在自定义目录，可用 `--unity` 或 `UNITY_EDITOR_PATH` 指定编辑器路径。将通过检查的库复制到用于 Mac 构建的工程副本的 `Assets/Plugins/macOS/`，再[配置插件](https://docs.unity3d.com/6000.6/Documentation/Manual/plug-in-inspector.html)仅供 macOS 独立版使用，覆盖 Intel x64 与 Apple 芯片。库名保持 `TideMetal.dylib`，与游戏端的 `TideMetal` 对应。二进制仅保留在本地。
+若 Unity 安装在自定义目录，用 `--unity` 或 `UNITY_EDITOR_PATH` 指向编辑器。命令应在用于 Mac 构建的工程根目录执行。若在另一份工程中编译，请把已检查的库复制到构建工程的 `Assets/Plugins/macOS/`，文件名保持 `TideMetal.dylib`。
+
+[BuildMac](../../Assets/Tidebreak/Editor/Pipeline.cs) 会自动配置插件，仅对 macOS 独立版启用，设为 `AnyCPU`，禁用编辑器加载，并在图形设备初始化时预加载。缺少该库时仍可构建，运行时保留其他缩放方式。库文件和导入设置只保存在本地。
 
 ## 检查范围
 

@@ -13,6 +13,19 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## 1.8.1 verification results
+
+These results cover game revision `0f29636` on Windows with Unity 6000.6.3f1 and a GeForce RTX 3070 Laptop GPU.
+
+| Check | Verified scope |
+| --- | --- |
+| Unity tests | All 436 Edit Mode and 30 Play Mode tests passed. [Interface tests](EditMode/MetalChecks.cs) cover parameter layout, capability checks and fallback. [Presentation tests](PlayMode/PresentationChecks.cs) use a colour marker to verify intermediate frame order and read back motion for a stationary surface and a moving hull. |
+| Windows player | Completed the game flow, visited all 61 settings across seven groups, switched five presets and reset overrides. Both MetalFX requests with frame generation on the neon city course fell back to standard scaling with 4× MSAA. |
+| Universal Mac player | Cross-built on Windows. Checked arm64 and x86_64, plug-in preloading, eight exports, ad-hoc signature pages and app resources. Developer signing and notarization are pending. |
+| Web and packages | WebGL built successfully. Checked fonts on all three platforms, offline and LAN web payloads and both desktop archives. The template simulation covered six initial pixel densities and 84 resize or fullscreen events. |
+
+**Hardware checks pending**　The colour marker verifies the game's submission order. No Mac was available to run Apple’s scaling or interpolation algorithms or assess image quality, HDR, frame rate and input latency. Hidden Windows runs produced no valid desktop screenshot. Offscreen results cannot establish displayed FPS. The web template simulation did not load the game. Mobile browsers and cross-device LAN were outside this run.
+
 ## Graphics and platform checks for 1.8.1
 
 Use this checklist for the five presets and 61 settings. The following section retains the original 1.7.0 scope of four presets and 13 switches.
@@ -90,7 +103,7 @@ To regenerate the demo recordings, follow these steps.
 2. Run EditMode as shown in the [build instructions](../../../Tools/README.en.md), including `ReferenceGhostChecks`. The export pass reads back the temporary file directly. Check the results and all six `REFERENCE_GHOST` log entries.
 3. When the tests pass, copy the file into `Assets/Tidebreak/Resources/ReferenceGhost.bytes` in the repository, preserving the existing `.meta`. Unset the variable and run EditMode again in a fresh batch editor process to verify loading from the game resource.
 
-Verification for this release excludes launching the new player or entering Play Mode. In-race fading, controller input and on-device storage still need hardware checks. Cycle through Quick Race, Tour Cup and Time Trial to check the two independent settings and confirm that using autopilot leaves the previous recording intact.
+The 1.5.0 check did not launch the new player or run Play Mode tests. In-race fading, controller input and on-device storage still need hardware checks. Cycle through Quick Race, Tour Cup and Time Trial to check the two independent settings and confirm that using autopilot leaves the previous recording intact.
 
 ## Course events in 1.4.0
 

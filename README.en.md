@@ -1,6 +1,6 @@
 # TIDEBREAK · 破潮
 
-[中文](README.md) · [Pilot guide](Play.en.md) · [Unity project](Assets/Tidebreak/README.en.md) · [Build and package](Tools/README.en.md)
+[中文](README.md) · [Pilot guide](Play.en.md) · [Graphics guide](Graphics.en.md) · [Test results](Assets/Tidebreak/Tests/README.en.md#181-verification-results) · [Unity project](Assets/Tidebreak/README.en.md) · [Build and package](Tools/README.en.md)
 
 ![A hydrofoil on the Azure Keys title screen](Media/Dock.png)
 
@@ -33,9 +33,17 @@ Press **Tab** or click the [chart](Media/Chart.png) at the lower right of the ti
 
 ## Fine-tune the graphics
 
-**1.8.1** adds [MetalFX spatial and temporal upscaling and frame generation on Mac](Play.en.md#metalfx-and-frame-generation-on-mac) under **SETTINGS → ADVANCED → DISPLAY**. Upscaling requires macOS 13 or later. Frame generation requires macOS 26 or later and defaults to off. All three require a compatible Mac and plug-in. Spatial scaling allows independent anti-aliasing and frame generation. Temporal scaling takes over anti-aliasing and pauses frame generation. **F3** shows base and submitted frame rates when interpolation is active. Testing on Mac hardware is pending.
+**1.8.1 · Graphics on Mac**　Open **SETTINGS → ADVANCED → DISPLAY**. Select a setting name for an explanation. Run a familiar course and try one change at a time.
 
-1.8.0 added CINEMA alongside LOW, MEDIUM, HIGH and ULTRA. The current version offers [61 choices in seven groups](Play.en.md#advanced-graphics). Try heavy rain at Jade Falls, keep shore foam and cloud shadows, then lower rainfall near the camera for a clearer view of the next gate.
+| Goal | Try this first |
+| --- | --- |
+| Improve performance on a high-resolution display | Choose **MFX S** with **SMAA**. You can also keep your preferred anti-aliasing mode or turn it off. |
+| Reduce shimmer on distant rails and lights | Choose **MFX T**. Temporal scaling handles anti-aliasing and pauses frame generation. Switching back to spatial scaling restores your choices. |
+| Smooth motion through tight turns | Turn on **FRAME GEN** with upscaling set to **OFF** or **MFX S**. Controls may feel one frame slower. |
+
+Both upscalers require macOS 13 or later. Frame generation requires macOS 26 or later and defaults to off. The game checks device support for each feature separately. Press **F3** during a race to see the active combination. [Frame generation and telemetry](Play.en.md#metalfx-and-frame-generation-on-mac) · [Test coverage](Assets/Tidebreak/Tests/README.en.md#181-verification-results)
+
+**All platforms** offer LOW, MEDIUM, HIGH, ULTRA and CINEMA presets with [61 choices in seven groups](Play.en.md#advanced-graphics). Try heavy rain at Jade Falls, keep shore foam and cloud shadows, then lower rainfall near the camera for a clearer view of the next gate.
 
 Use `[` or `]` to change groups, **↑ ↓** to select a setting and **← →** to adjust it. Yellow dots mark manual choices that survive preset changes. **RESET ALL** clears them across every group. The game still reads the 13 switches from 1.7.0.
 
@@ -141,7 +149,7 @@ Starting with 1.6.2, desktop players can open **LAN PLAY** and choose **HOST A R
 - **HOST A ROOM** — Pick a course on the home screen first. Choose an adapter and visibility, then select **VERSUS** or **TEAM PAIRS** to create the room. A **VISIBLE ON LAN** room starts broadcasting only after creation. Choose **INVITE ONLY** to keep it off the list.
 - **JOIN A ROOM** — Automatic discovery starts on this page. Choose your adapter, then select a room under **NEARBY ROOMS** or paste the host's full invitation URL.
 
-Windows and Mac players can host or join. Browser players can only join. Opening the host's full invitation URL in a browser connects automatically. Versions 1.6.0 through 1.7.0 can play together over LAN protocol v4.
+Windows and Mac players can host or join. Browser players can only join. Opening the host's full invitation URL in a browser connects automatically. Tidebreak 1.8.1 uses LAN protocol v4, introduced in 1.6.0. We recommend the same game version for all players.
 
 ![Team pairs lobby with a column for each of crews A, B and C](Media/Crews.png)
 

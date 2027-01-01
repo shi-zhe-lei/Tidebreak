@@ -56,7 +56,7 @@ The [small capture check](Tools/README.en.md) uses `-tidephoto 1` with a 384-pix
 
 ## HDR and camera effects
 
-F3 **URP / DISPLAY** distinguishes internal dynamic range from active display output. The operating system, adapter, current window and display all matter. Offscreen captures are SDR. Peak and paper white apply during HDR output, which still requires a display transform even with artistic tonemapping off. The native HUD draws after scene scaling and optics and uses the display gamut and paper white in HDR. Turning it off includes UI in scene processing.
+F3 **URP / DISPLAY** distinguishes internal dynamic range from active display output. The operating system, adapter, current window and display all matter. Offscreen captures are SDR. Peak and paper white apply during HDR output, which still requires a display transform even with artistic tonemapping off. The native HUD draws after scene scaling and optics and uses the display gamut and paper white in HDR. Turning it off includes the UI in scene processing unless MetalFX is active. MetalFX always draws the HUD separately.
 
 Optics include bloom, a generated colour lookup strip, Neutral or ACES mapping, motion blur, far depth of field, chromatic aberration, film grain, vignette, distortion and sharpening. Exposure meters 48, 96 or 192 samples and blends the previous frame's estimate. Solar flare checks projected sun visibility and depth. Reduced motion suppresses flare, motion blur and lightning. Jet heat samples the opaque scene. Inactive optional full-screen effects skip the corresponding passes.
 
@@ -73,9 +73,22 @@ Optics include bloom, a generated colour lookup strip, Neutral or ACES mapping, 
 | Mac | New profiles consider processor, reported graphics memory and pixel count. A pixel budget limits dense displays. High uses a lighter water grid, less frequent reflections and reduced shadow cost. Saved choices take precedence. The Universal build targets Apple silicon and Intel. No physical Mac was available. |
 | Browser | Skips desktop post-processing, screen lighting, probes and vendor upscalers. Keeps basic lighting, lightweight highlights and available MSAA. Uses browser timing, SDR and touch input. |
 
-Both MetalFX scaling modes take an input two thirds of each output dimension, about 44% of the pixels. With spatial scaling and SSAA, the scene is rendered at 1.5 times those input dimensions, close to native size, then reduced to two thirds before spatial upscaling. Spatial scaling and frame generation allow independent anti-aliasing. With upscaling off, frame generation uses 100% scale or 150% with SSAA. These features suspend dynamic resolution and draw the native HUD separately.
+### MetalFX and render scale
+
+For a 2880 × 1800 output, both upscalers take a 1920 × 1200 image, about 44% of the output pixels. F3’s `RENDER` shows the width at which the scene was drawn relative to the output. SSAA increases the work before upscaling.
+
+| Selection | Scene dimensions | F3 scale |
+| --- | ---: | ---: |
+| MFX S with SMAA, or MFX T | 1920 × 1200 | 67% |
+| MFX S with SSAA | 2880 × 1800, then reduced to 1920 × 1200 | 100% |
+| Frame generation alone, without SSAA | 2880 × 1800 | 100% |
+| Frame generation alone with SSAA | 4320 × 2700 | 150% |
+
+These dimensions illustrate the rendering steps. They cannot predict a frame rate gain. MetalFX suspends dynamic resolution and draws the HUD separately at output resolution. The game remembers your manual choices when you switch modes. [Combinations and F3 status](Play.en.md#metalfx-and-frame-generation-on-mac).
 
 The interpolator takes two scene images, depth and motion vectors. The game submits the intermediate frame and then the rendered frame on successive updates, respecting the frame cap. In F3, **BASE** counts rendered scenes and **SUBMIT** includes intermediate frames. Actual presentation rate, image quality and performance on Mac hardware still require measurement.
+
+### Other performance features and limits
 
 The game keeps SRP batching, merged venue geometry, distance culling, on-demand course creation and hull LOD. There is no baked course occlusion, wholesale GPU-driven rendering, instancing conversion, hardware tessellation or full asynchronous loading pipeline. Merged meshes already share submission costs. Additional buffers and subdivision require measured benefits. STP itself uses compute. FSR 3, XeSS and ray reconstruction are unavailable.
 

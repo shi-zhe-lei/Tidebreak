@@ -15,11 +15,13 @@ The [native plug-in](TideMetal.mm) uses Unity's Metal interface to access the cu
 Run from the repository root with Python 3.10 or later. Windows needs Unity 6000.6.3f1 with WebGL Build Support and the editor's bundled Burst LLVM 21. Clang emits intermediate code for Darwin LLD to cross-link without an Apple SDK. On macOS, install Unity and the Xcode command-line tools that provide `xcrun`.
 
 ```sh
-python Tools/MetalFX/build.py -o Builds/Native/TideMetal.dylib
-python Tools/MetalFX/build.py --verify Builds/Native/TideMetal.dylib
+python Tools/MetalFX/build.py -o Assets/Plugins/macOS/TideMetal.dylib
+python Tools/MetalFX/build.py --verify Assets/Plugins/macOS/TideMetal.dylib
 ```
 
-`-o` also accepts an absolute path. For a custom Unity installation, set `--unity` or `UNITY_EDITOR_PATH` to the editor path. Copy the verified library to `Assets/Plugins/macOS/` in the Mac build's project copy. [Configure the plug-in](https://docs.unity3d.com/6000.6/Documentation/Manual/plug-in-inspector.html) for macOS standalone only, covering Intel x64 and Apple silicon. Keep the file name `TideMetal.dylib` to match the game's `TideMetal` import. Keep the binary local.
+For a custom Unity installation, set `--unity` or `UNITY_EDITOR_PATH` to the editor path. Run the commands in the root of the project used for the Mac build. If compiling in a different checkout, copy the verified library to `Assets/Plugins/macOS/` in the build project and keep the name `TideMetal.dylib`.
+
+[BuildMac](../../Assets/Tidebreak/Editor/Pipeline.cs) configures the library for the macOS standalone player with `AnyCPU`, disables editor loading and requests preloading at graphics initialization. A build without the library retains other scalers. Keep the binary and generated import settings local.
 
 ## Verification scope
 
