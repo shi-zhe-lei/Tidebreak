@@ -2,7 +2,8 @@
   "name": "Tidebreak.EditMode",
   "rootNamespace": "Tidebreak.Tests",
   "references": [
-    "Tidebreak"
+    "Tidebreak",
+    "Unity.RenderPipelines.Core.Runtime"
   ],
   "includePlatforms": [
     "Editor"

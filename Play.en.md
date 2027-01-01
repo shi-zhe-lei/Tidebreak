@@ -26,7 +26,7 @@ Use the mouse for menus, or move a gamepad pointer with the left stick and selec
 ## More ways to race
 
 - Select the event at the lower left to switch between a single race, a three-stop cup and a time trial. Use the arrows at the lower right to change course. Rival skill takes effect next race.
-- Jump for gold gates. Slipstream behind a rival to recharge. Assisted and LAN runs do not set personal records.
+- Jump for gold gates. Slipstream behind a rival to recharge. The new spray and wakes in 1.6.4 leave handling and slipstream charging unchanged. Assisted and LAN runs do not set personal records.
 - **Story** has three one-lap trips. Release the throttle and boost at the yellow sails. You can continue even if you miss the sound. In the ending, tap out six seconds of rhythm or leave the time quiet. Only tap timings are saved locally.
 - In **Hangar**, use Left / Right for the six equally matched liveries. In 1.6.3, the large boat number at the top left looks sharper with your existing graphics and HDR settings. Up / Down or Tab selects the hull, canopy, wings or jets. The near side follows your drag. Holding pauses automatic rotation. Close-ups stay in place when you let go.
 - Press **C** in a race for chase, bow, wide and cockpit views. The digital speedometer reads km/h. The yoke, arms and gauges respond to your inputs.
@@ -91,7 +91,7 @@ In LAN play, the host's setting at room creation applies to every heat, includin
 
 ## Invite a friend
 
-Versions 1.6.0 through 1.6.3 can play together over LAN protocol v4. Connect all devices to the same trusted LAN and allow local network access if prompted.
+Versions 1.6.0 through 1.6.4 can play together over LAN protocol v4. Connect all devices to the same trusted LAN and allow local network access if prompted.
 
 On Windows or Mac (1.6.2 or later), open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back from either page to choose again.
 

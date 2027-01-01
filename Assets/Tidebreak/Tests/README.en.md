@@ -13,6 +13,10 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## Spray and wakes in 1.6.4
+
+[Path checks](EditMode/WakePathChecks.cs) cover sampling at different frame rates, pausing, banking, takeoff and replay seeks. To export [scene samples](EditMode/WakeSceneChecks.cs), set `TIDEBREAK_SAMPLE_WAKE` to a full local PNG file path and run EditMode tests with graphics enabled. Unset the variable afterwards. The requested file shows a straight run. The `.next.png`, `.turn.png` and `.night.png` variants show the next frame, a turn and two boats at night. These are offscreen editor renders. Verify the running game separately.
+
 ## Hangar numbers in 1.6.3
 
 [Number checks](EditMode/GarageNumberChecks.cs) target all six liveries, light and dark backgrounds, small screens, 2560 × 1600 and 4K. To compare old and new digits, set `TIDEBREAK_SAMPLE_DIGITS` to a PNG output path and run EditMode tests with graphics enabled. Unset the variable afterwards. View the rendered crop at 100% to see the digits at their 2560 × 1600 display size.

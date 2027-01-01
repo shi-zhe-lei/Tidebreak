@@ -83,6 +83,7 @@ namespace Tidebreak
         public void Open(Course course,bool showroom,bool listening=false,bool challenges=false)
         {
             initial=true; boost=landing=impact=roll=orbit=manualHold=0;
+            spray.Reset(course);
             ghost.enabled=false;
             challenges=challenges && !showroom && !listening && course.Id!=0;
             if(track==course && home==showroom && story==listening) {SetChallenges(challenges);return;}
@@ -113,10 +114,7 @@ namespace Tidebreak
 
         public void Feedback(Signal type)
         {
-            if(type==Signal.Splash)
-            {
-                landing=1; splashPoint=ships[local].transform.position;
-            }
+            if(type==Signal.Splash) landing=1;
             if(type==Signal.Impact||type==Signal.Rail) impact=1;
         }
 
@@ -213,7 +211,7 @@ namespace Tidebreak
                 Quaternion.Euler(2.48f+tall*3.05f,0,settings.LessMotion?0:-1.6f));
             if(!settings.LessMotion && !hangar)
             {
-                spray.Begin(t,settings.Quality);
+                spray.Begin(t,settings.Quality,displayCurrent);
                 spray.Ship(hull,58,0,.03f,0,true,true);
             }
             else spray.Begin(t,settings.Quality);
@@ -360,13 +358,17 @@ namespace Tidebreak
         {
             var p=run.Me; local=p.Id;
             boost=Lerp(boost,p.Boost?1:p.Burst>0 ? .68f : 0,1-Exp(-9*dt));
-            impact=Max(0,impact-dt*2.15f); landing=Max(0,landing-dt*1.95f);
+            impact=Max(0,impact-dt*2.15f);
             coast.Tick(time);
             foreach(var pilot in run.Pilots) Pose(pilot,time,dt,lead);
             for(int i=run.Pilots.Length;i<6;i++) ships[i].enabled=false;
+            // A splash event precedes Pose. Anchor it to this tick's touchdown, not the last airborne pose.
+            if(landing==1) splashPoint=Boat(local);
+            landing=Max(0,landing-dt*1.95f);
+            var waterPose=ships[p.Id].transform.rotation;
             Chase(p,time,dt,ready,run.Finished);
             ghost.enabled=PlaceGhost(run,time,ready,tape,lead);
-            DrawWake(time,p,run.Pilots,settings.View==3 && !run.Finished);
+            DrawWake(time,p,run.Pilots,settings.View==3 && !run.Finished,waterPose);
         }
 
         /// <summary>Render the recorded field with an aerial follow, a water-level tracking shot and a finish camera.</summary>
@@ -417,14 +419,15 @@ namespace Tidebreak
             DrawWake(time,p,clip.Boats);
         }
 
-        void DrawWake(float time,Pilot p,Pilot[] pilots,bool inside=false)
+        void DrawWake(float time,Pilot p,Pilot[] pilots,bool inside=false,Quaternion? waterPose=null)
         {
             spray.Begin(time,settings.Quality);
             foreach(var pilot in pilots)
             {
                 var obj=ships[pilot.Id];
-                if(obj.enabled)
-                    spray.Ship(obj.transform,pilot.V,visualH[pilot.Id],pilot.Steer,pilot==p?boost:pilot.Boost?1:0,pilot==p,false,pilot==p?landing:0);
+                bool own=pilot==p;
+                spray.Ship(obj.transform,pilot.V,visualH[pilot.Id],pilot.Steer,own?boost:pilot.Boost?1:0,
+                    own,false,own?landing:0,own?waterPose:null);
             }
             if(landing>0) spray.Splash(splashPoint,landing);
             spray.End();

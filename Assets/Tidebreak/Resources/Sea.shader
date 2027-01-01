@@ -62,19 +62,7 @@ Shader "Tidebreak/Channel"
                 float depth=exp(-max(_Stern.x,0)*.67);
                 float shadow=exp(-dot(local*float2(.45,.31),local*float2(.45,.31)));
                 col*=1-.88*shadow*depth;
-                // The moving V widens downstream and breaks into branching streaks.
-                float side=abs(local.x);
-                float behind=-local.y;
-                float fall=smoothstep(-2,1,behind)*(1-smoothstep(3,34,behind))*saturate(_Stern.y*.029)*depth;
-                float rim=side-(1.67+.37*behind);
-                float wakeLength=max(0,behind);
-                float wave=1-smoothstep(.015,1.1+.056*wakeLength,abs(rim+n2.x-.46));
-                float jet=1-smoothstep(.11,1.04+.093*wakeLength,abs(side-1.5));
-                float froth=saturate(fall*(wave*.94+jet*.76));
-                float lace=(n1.g*.43+n2.r*.39+n3.g*.34);
-                float foam=smoothstep(.72,.91,lace+.42*froth)*saturate(froth*2);
-                col=lerp(col,float3(.49,.98,1),froth*.74);
-                col=lerp(col,float3(.927,.99,1),foam*.88);
+                // Water disturbance is drawn once by the fleet's contact mesh, including rival boats.
                 float shimmer=pow(glint,115)*.55+pow(glint,1400)*2.6;
                 float sparkle=smoothstep(.810,.979,.35*n2.a+.35*n3.b+.30*fine.g+.08*n2.x)*saturate(.54+dot(ray,_SunVector.xyz));
                 col+=_SunTint.rgb*shimmer+sparkle*1.35;
