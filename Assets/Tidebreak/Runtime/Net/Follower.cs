@@ -123,7 +123,8 @@ namespace Tidebreak.Net
         public IEnumerator Leave()
         {
             Dispose();
-            if(command==null || Last==null) yield break;
+            // A host can already have reserved the last seat before the first snapshot reaches us.
+            if(command==null || command.serial==0) yield break;
             command.leave=true;command.join=false;
             using var goodbye=Send();
             while(!goodbye.isDone) yield return null;

@@ -10,12 +10,14 @@
 
 ## 测试和导出
 
+下面的命令把 Unity 作业线程数限制为 2。PlayMode 需要图形设备。联机脚本每个测试进程使用 480×270 的窗口和 1 个作业线程，在 Windows 上以低于正常的优先级运行。日常验证可用两名玩家，六人测试请等编辑器关闭后再运行。
+
 ```sh
-Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testResults Builds/EditMode.xml -logFile Builds/EditMode.log
-Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults Builds/PlayMode.xml -logFile Builds/PlayMode.log
-Unity -batchmode -nographics -projectPath . -buildTarget Win64 -executeMethod Tidebreak.Tools.Pipeline.Build -quit -logFile Builds/Windows.log
-Unity -batchmode -nographics -projectPath . -buildTarget OSXUniversal -executeMethod Tidebreak.Tools.Pipeline.BuildMac -quit -logFile Builds/Mac.log
-Unity -batchmode -nographics -projectPath . -buildTarget WebGL -executeMethod Tidebreak.Tools.Pipeline.BuildWeb -quit -logFile Builds/Web.log
+Unity -batchmode -job-worker-count 2 -nographics -projectPath . -runTests -testPlatform EditMode -testResults Builds/EditMode.xml -logFile Builds/EditMode.log
+Unity -batchmode -job-worker-count 2 -projectPath . -runTests -testPlatform PlayMode -testResults Builds/PlayMode.xml -logFile Builds/PlayMode.log
+Unity -batchmode -job-worker-count 2 -nographics -projectPath . -buildTarget Win64 -executeMethod Tidebreak.Tools.Pipeline.Build -quit -logFile Builds/Windows.log
+Unity -batchmode -job-worker-count 2 -nographics -projectPath . -buildTarget OSXUniversal -executeMethod Tidebreak.Tools.Pipeline.BuildMac -quit -logFile Builds/Mac.log
+Unity -batchmode -job-worker-count 2 -nographics -projectPath . -buildTarget WebGL -executeMethod Tidebreak.Tools.Pipeline.BuildWeb -quit -logFile Builds/Web.log
 ```
 
 [Pipeline.cs](../Assets/Tidebreak/Editor/Pipeline.cs) 固定入口场景和 URP 配置。默认输出依次为 `Builds/Windows/Tidebreak.exe`、`Builds/macOS/Tidebreak.app`、`Builds/Web`。设置环境变量 `TIDEBREAK_OUTPUT` 可指定当次目标路径。切换到相应的构建目标后，也可以使用编辑器里的 Tidebreak 菜单。
@@ -30,7 +32,7 @@ Mac 版同时包含 Intel 和 Apple 芯片代码。构建后写入局域网用�
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。验证联机时使用[多进程脚本](../Assets/Tidebreak/Tests/README.md)。
+输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。浏览器通过邀请网址加入。验证桌面版自动找房时，给[多进程脚本](../Assets/Tidebreak/Tests/README.md)加上 `--discover`，使用两名玩家。省略此参数可复核邀请地址直连。
 
 只需导出网页时运行以下命令。
 
@@ -68,7 +70,7 @@ python Tools/preview.py Builds/Film Builds/Gameplay.mp4
 
 ```powershell
 $env:TIDEBREAK_MODELS = Join-Path $PWD 'Builds/RigSamples'
-& $Unity -batchmode -nographics -projectPath . -buildTarget Win64 -executeMethod Tidebreak.ModelExport.Dump -quit -logFile Builds/Rigs.log
+& $Unity -batchmode -job-worker-count 2 -nographics -projectPath . -buildTarget Win64 -executeMethod Tidebreak.ModelExport.Dump -quit -logFile Builds/Rigs.log
 python Tools/models.py Builds/RigSamples Builds/Models
 python Tools/showroom.py Builds/Models Builds/Tidebreak-Showroom.html
 python Tools/check_models.py Builds/Models Builds/Tidebreak-Showroom.html

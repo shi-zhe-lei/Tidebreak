@@ -12,6 +12,7 @@ namespace Tidebreak
         Settings, Manual, Hangar, Event, Story, Local, Mute, Expand, Close, Quit,
         Quick, Cup, Trial, Difficulty, SkinPrev, SkinNext, Pick, PlayStory, Reply, LeaveBlank, ReplayStory,
         General, Audio, Display, Tune, HostDuel, HostRelay, Join, Copy, BeginRoom, Leave, LanPrev, LanNext,
+        RefreshRooms, RoomPage, PickRoom, Visibility,
         Pause, Camera, Assist, Confirm, Watch, Freeze, Seek, Cut, Atlas, SelectCourse, Inspect
     }
 

@@ -82,7 +82,13 @@ F3 cycles the performance overlay. Four presets change render scale, reflection 
 | macOS 12 or later | Metal. Universal Intel x64 and Apple silicon. Host and join LAN rooms. Public distribution still requires developer signing and notarization |
 | WebGL 2 | Offline play in a desktop browser. Join through the full invitation URL supplied by a desktop host. The browser controls refresh |
 
-Voyage races require version 1.1.0 or later. Version 1.0 guests can join the classic courses. LAN rooms use plain HTTP bound to the selected IPv4 adapter. The host owns the simulation. Clients submit controls. Hosting selects the first free TCP port from 37691 through 37700. Play on a trusted common subnet and do not forward ports. Closing the room shuts down the listener.
+## Find a friend's room
+
+Starting with 1.2.0, Windows and Mac players can open **LAN PLAY** to see **NEARBY ROOMS**. The host picks a course, keeps **VISIBLE ON LAN** selected and chooses **VERSUS** or **TEAM UP**. Guests can check the course, mode and player count, then click the row to join. Full rooms and races in progress disappear from the list.
+
+Anyone on the same subnet can see and join a listed room. For a game with friends, select **INVITE ONLY** before hosting and share the URL. Browsers and older desktop players join by URL. Voyage races require 1.1.0 or later. Version 1.0 guests can join the classic courses. See the [multiplayer guide](Play.en.md#invite-a-friend).
+
+Use a trusted IPv4 subnet and do not forward ports. Room announcements use UDP broadcasts on port 37690. Races use plain HTTP. The host runs the simulation and clients submit controls. The host listens on the selected address using the first available TCP port from 37691 through 37700. Closing the room stops the listener.
 
 ## Distribution and assets
 

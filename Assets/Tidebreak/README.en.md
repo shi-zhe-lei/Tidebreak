@@ -28,7 +28,9 @@ Open [Regatta.unity](Regatta.unity). The scene stores one `Regatta` root and a c
 
 ## Local multiplayer
 
-- [Connection](Runtime/Connection.cs) coordinates rooms, invitations and rematches. After the native host selects an adapter, [Harbour](Runtime/Net/Harbour.cs) serves an allowlist of Web files and `/sync`.
+- [Connection](Runtime/Connection.cs) coordinates discovery, hosting, joining and rematches. The desktop LAN menu listens on UDP port 37690 and accepts listings only from the selected IPv4 subnet. Switching adapters restarts the listener. Leaving the list closes it. Browsers join by invitation URL.
+- [Discovery](Runtime/Net/Discovery.cs) broadcasts the room code, port, course, mode and seat count on the selected subnet about every 0.8 seconds. Hosts withdraw listings when a room fills, starts a race or closes. Invite-only rooms stay silent. Guests listen passively, validate the protocol and fields, and build the join URL from the packet's source address. The list groups entries by address and port, holds up to 48 rooms and drops entries after 3.2 seconds without an update.
+- [Harbour](Runtime/Net/Harbour.cs) serves an allowlist of Web files and `/sync` on the selected host address using the first free TCP port from 37691 through 37700. HTTP works independently of discovery, so guests can try an invitation URL if the network blocks broadcasts.
 - Guests report the number of courses they support. A legacy guest without that field can race on the first three courses. New venues return a version message before assigning a seat. Snapshot bounds follow the actual lap length, lap count and number of marks. Include the second lap and finish in long-course tests.
 - [Room](Runtime/Net/Room.cs) processes input on Unity's main thread. Heat and packet sequence numbers filter stale input. Jump events have their own sequence. Only the host determines finish times, ranking and crew links.
 - [Follower](Runtime/Net/Follower.cs) receives snapshots. A sustained disconnection returns the crew to the lobby. LAN events never overwrite solo records.

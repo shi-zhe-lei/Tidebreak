@@ -11,7 +11,7 @@ using System.Threading;
 
 namespace Tidebreak.Net
 {
-    /// <summary>A single explicit adapter and its IPv4 subnet. No wildcard listeners, relays or discovery packets.</summary>
+    /// <summary>The selected local IPv4 interface and subnet for HTTP rooms and LAN discovery.</summary>
     public readonly struct LanAdapter
     {
         public readonly IPAddress Address,Mask;
@@ -34,30 +34,46 @@ namespace Tidebreak.Net
 
         public static LanAdapter Loopback=>new LanAdapter(IPAddress.Loopback,IPAddress.Parse("255.255.255.255"));
 
+        // Some Mono platforms throw a plain SystemException when the interface vanishes during a mask lookup.
+        internal static bool Unavailable(Exception error)=>error is NetworkInformationException ||
+            error is NotSupportedException || error is NotImplementedException || error is SocketException ||
+            error.GetType()==typeof(SystemException);
+
         /// <summary>Prefer an active physical NIC with a gateway. Local-only testing is always available.</summary>
         public static List<LanAdapter> Available()
         {
             var choices=new List<LanAdapter>();
             foreach(var nic in NetworkInterface.GetAllNetworkInterfaces())
             {
-                if(nic.OperationalStatus!=OperationalStatus.Up ||
-                    (nic.NetworkInterfaceType!=NetworkInterfaceType.Ethernet && nic.NetworkInterfaceType!=NetworkInterfaceType.Wireless80211))
-                    continue;
-                string label=(nic.Name+" "+nic.Description).ToLowerInvariant();
-                if(label.Contains("virtual") || label.Contains("vmware") || label.Contains("vpn") || label.Contains("tunnel")) continue;
-                var info=nic.GetIPProperties();
-                foreach(var entry in info.UnicastAddresses)
-                {
-                    if(entry.Address.AddressFamily!=AddressFamily.InterNetwork || !Wire.IsLocal(entry.Address.ToString())) continue;
-                    var mask=entry.IPv4Mask;
-                    if(mask==null) continue;
-                    var m=mask.GetAddressBytes();
-                    if(m[0]!=255 || m[1]!=255) continue;
-                    var card=new LanAdapter(entry.Address,mask);
-                    if(info.GatewayAddresses.Count>0) choices.Insert(0,card); else choices.Add(card);
-                }
+                try { AddInterface(nic,choices); }
+                catch(Exception error) when(Unavailable(error)) { /* Other interfaces can still be usable. */ }
             }
             choices.Add(Loopback);return choices;
+        }
+
+        static void AddInterface(NetworkInterface nic,List<LanAdapter> choices)
+        {
+            if(nic.OperationalStatus!=OperationalStatus.Up ||
+                (nic.NetworkInterfaceType!=NetworkInterfaceType.Ethernet && nic.NetworkInterfaceType!=NetworkInterfaceType.Wireless80211))
+                return;
+            string label=(nic.Name+" "+nic.Description).ToLowerInvariant();
+            if(label.Contains("virtual") || label.Contains("vmware") || label.Contains("vpn") || label.Contains("tunnel")) return;
+            var info=nic.GetIPProperties();
+            bool preferred=false;
+            try { preferred=info.GatewayAddresses.Count>0; }
+            catch(Exception error) when(Unavailable(error)) { /* A gateway is optional on an isolated LAN. */ }
+            foreach(var entry in info.UnicastAddresses)
+            {
+                if(entry.Address.AddressFamily!=AddressFamily.InterNetwork || !Wire.IsLocal(entry.Address.ToString())) continue;
+                IPAddress mask;
+                try { mask=entry.IPv4Mask; }
+                catch(Exception error) when(Unavailable(error)) { continue; }
+                if(mask==null) continue;
+                var m=mask.GetAddressBytes();
+                if(m[0]!=255 || m[1]!=255) continue;
+                var card=new LanAdapter(entry.Address,mask);
+                if(preferred) choices.Insert(0,card); else choices.Add(card);
+            }
         }
     }
 

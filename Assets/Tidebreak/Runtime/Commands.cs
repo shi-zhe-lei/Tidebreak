@@ -229,6 +229,12 @@ namespace Tidebreak
                 case Op.HostDuel: Host(Mode.Versus);break;
                 case Op.HostRelay: Host(Mode.Relay);break;
                 case Op.LanNext: case Op.LanPrev: CycleAdapter(action==Op.LanNext?1:-1);break;
+                case Op.RefreshRooms: if(!Online) OpenLan();break;
+                case Op.Visibility: if(!Online) inviteOnly=!inviteOnly;break;
+                case Op.RoomPage: deck.RoomPage=value;break;
+                case Op.PickRoom:
+                    if(page==Page.Lan && value>=0 && value<nearby.Count) Connect(nearby[value].Url);
+                    break;
                 case Op.Join: Connect(Browser?invite:address);break;
                 case Op.BeginRoom: StartRoom();break;
                 case Op.Leave: LeaveLobby();break;

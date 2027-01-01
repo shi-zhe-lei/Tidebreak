@@ -35,8 +35,9 @@ def run_player(exe, log, args, role, address):
         info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         info.wShowWindow = subprocess.SW_HIDE
         options["startupinfo"] = info
-    command = [str(exe), "-batchmode", "-screen-fullscreen", "0", "-screen-width", "640",
-               "-screen-height", "360", "-job-worker-count", "2", "-logFile", str(log),
+        options["creationflags"] = subprocess.BELOW_NORMAL_PRIORITY_CLASS
+    command = [str(exe), "-batchmode", "-screen-fullscreen", "0", "-screen-width", "480",
+               "-screen-height", "270", "-job-worker-count", "1", "-logFile", str(log),
                "-tideseats", str(args.seats), "-tideheats", str(args.heats),
                "-tidespeed", "3", "-tidecourse", str(args.course if role=="-tidehost" else 0), role, address]
     return subprocess.Popen(command, cwd=exe.parent, **options)
@@ -62,6 +63,10 @@ def check(logs, args):
     expected = set(range(args.seats))
     for log in logs:
         data = log.read_text(encoding="utf-8", errors="replace")
+        if args.discover and log != logs[0]:
+            expected_room = f"TIDEBREAK_DISCOVERED course={args.course} relay={args.relay} seats=1"
+            if data.count(expected_room) != 1:
+                raise AssertionError("Missing or incorrect room listing in " + str(log))
         results = RESULT.findall(data)
         if len(results) != args.heats or "Exception:" in data or "TIDEBREAK_NET Timed out" in data:
             raise AssertionError("Incomplete race or Player error in " + str(log))
@@ -92,7 +97,10 @@ def main():
     parser.add_argument("--heats", type=int, choices=(1, 2), default=1)
     parser.add_argument("--course", type=int, choices=range(6), default=0)
     parser.add_argument("--relay", action="store_true")
+    parser.add_argument("--discover", action="store_true", help="Join by listening for the host, without passing its URL")
     args = parser.parse_args()
+    if args.discover and args.seats != 2:
+        parser.error("Loopback discovery uses one unicast receiver. Choose two seats.")
     if args.relay and args.seats != 2:
         parser.error("Team mode has exactly two seats")
     exe = executable(args.player)
@@ -102,7 +110,7 @@ def main():
     players = []
     try:
         players.append(run_player(exe, logs[0], args, "-tidehost", "relay" if args.relay else "duel"))
-        address = invitation(players[0], logs[0])
+        address = "discover" if args.discover else invitation(players[0], logs[0])
         for log in logs[1:]:
             players.append(run_player(exe, log, args, "-tidepeer", address))
         end = time.monotonic() + 75 + 140 * args.heats

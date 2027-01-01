@@ -5,7 +5,8 @@
 Run both suites in Unity Test Runner. See [build instructions](../../../Tools/README.en.md) for command-line examples.
 
 - [EditMode](EditMode) exercises all six courses, clocks, frame-rate independence, gate and barrier crossings, crew timing, story taps, cup points, ghost encoding and finish replays. Scrubbing preserves standings, and recordings end when the local boat crosses the line. Room checks cover seats, deduplicated jumps, stale packets, timeouts, snapshots and listener disposal.
-- [PlayMode](PlayMode) loads the actual scene. It exercises cameras, mouse and touch drag direction, close-ups, the cockpit, pause, four presets, audio channels, story progression, pausing a finish replay, camera changes and returning to the results. A graphics device is required. Batch runs use temporary game preferences.
+- [Discovery checks](EditMode/DiscoveryChecks.cs) cover broadcast addresses, packet filtering, deduplication, expiry and changing room codes. They use loopback sockets to check that full, racing and closed rooms leave the list and that rooms reappear when a seat opens.
+- [PlayMode](PlayMode) loads the actual scene. It exercises cameras, mouse and touch drag direction, close-ups, the cockpit, pause, four presets, audio channels, story progression, pausing a finish replay, camera changes and returning to the results. A graphics device is required. Batch runs use temporary game preferences. Cancelling a pending join should release its seat. With `-batchmode`, two additional loopback tests also exercise a real pointer click to join a listed course and verify the presence or absence of announcements for visible, invite-only and closed rooms.
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
@@ -14,14 +15,19 @@ Run both suites in Unity Test Runner. See [build instructions](../../../Tools/RE
 Build a desktop player. From the project root, start separate player processes over loopback and compare finish order, times, links and final simulation tick across every participant. Choose new log directories.
 
 ```sh
+python Tools/room_test.py Builds/Windows/Tidebreak.exe --discover --course 0 --logs Builds/FindVs
+python Tools/room_test.py Builds/Windows/Tidebreak.exe --discover --relay --course 5 --logs Builds/FindTeam
 python Tools/room_test.py Builds/Windows/Tidebreak.exe --seats 6 --course 3 --heats 2 --logs Builds/CheckVs
 python Tools/room_test.py Builds/Windows/Tidebreak.exe --relay --course 5 --logs Builds/CheckTeam
 ```
 
-Courses are numbered 0 through 5 for `--course`. These examples use Harbour Works and Neon Circuit. For macOS, substitute `Builds/macOS/Tidebreak.app` as the first argument. Loopback checks cover transport between host and guest. They cannot verify a physical network or operating system permissions.
+The first two commands use `--discover` to find the host through UDP announcements before joining. This option requires two players. The last two use direct invitations for a six-player rematch and a co-op race. Courses are numbered 0 through 5 for `--course`. For macOS, substitute `Builds/macOS/Tidebreak.app` as the first argument.
+
+Loopback uses unicast. Check subnet broadcasts, client isolation and operating system permissions on separate devices.
 
 ## Hardware checks before distribution
 
-1. Use two physical devices on the same subnet. Join with a native player and a browser. Finish versus, team and rematch sessions. Check that a disconnected pilot returns the room to the lobby.
-2. On HDR-capable Windows and Mac devices, toggle game HDR. Check status, white text, glints on the water and fallback to SDR. Use F3 to monitor performance.
-3. On Intel and Apple silicon Macs, extract the full package and test first launch, audio, Metal rendering, local-network permission and browser joining. Cross-building and inspecting the bundle do not verify launch.
+1. Select adapters on the same subnet on two devices. Check that a visible room appears automatically, stays unique after a refresh and opens when clicked. On another device, check that it disappears when full, racing or closed. After an unexpected host exit, the entry should expire in about 3.2 seconds.
+2. Check that an invite-only room stays off the list. Join by invitation from a desktop player and a browser. Finish versus, team and rematch sessions. Check that a disconnected pilot returns the room to the lobby.
+3. On HDR-capable Windows and Mac devices, toggle game HDR. Check status, white text, glints on the water and fallback to SDR. Use F3 to monitor performance.
+4. On Intel and Apple silicon Macs, extract the full package and test first launch, audio, Metal rendering, local-network permission and browser joining. Cross-building and inspecting the bundle do not verify launch.

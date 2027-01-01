@@ -21,6 +21,116 @@ namespace Tidebreak.Tests
             Assert.AreEqual(Page.Home,app.ScreenPage);
         }
 
+#if !UNITY_WEBGL || UNITY_EDITOR
+        /// <summary>Use the real pointer, UDP listener and HTTP join, with no machine address or paste input.</summary>
+        [UnityTest]
+        public IEnumerator AClickOnTheFirstListingJoinsItsCourse()
+        {
+            if(!Application.isBatchMode) Assert.Ignore("Requires the batch Player's loopback-only network selection.");
+            var settings=InputSystem.settings;
+            var oldEditor=settings.editorInputBehaviorInPlayMode;
+            var oldFocus=settings.backgroundBehavior;
+            settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            var mouse=InputSystem.AddDevice<Mouse>();
+            try
+            {
+                var local=Net.LanAdapter.Loopback;
+                var room=new Net.Room("157206",Mode.Relay,new Course(4),0);
+                using var server=new Net.Harbour(room,local,null);
+                using var advert=new Net.Discovery(local,true);
+                app.Act(Op.Local);
+                app.Act(Op.RefreshRooms);
+                advert.Announce(room,server.Port,Time.realtimeSinceStartupAsDouble);
+                yield return null;
+                yield return null;
+                Assert.AreEqual(Page.Lan,app.ScreenPage);
+                // Centre of row one, in the same logical 849-unit panel used on narrow screens.
+                float scale=Screen.height>Screen.width?Mathf.Min(Screen.width/700f,Screen.height/1_000f):
+                    Mathf.Min(Screen.width/1_260f,Screen.height/900f);
+                var position=new Vector2(Screen.width*.5f,Screen.height*.5f+162*scale);
+                InputSystem.QueueStateEvent(mouse,new MouseState {position=position,buttons=1});
+                yield return null;
+                InputSystem.QueueStateEvent(mouse,new MouseState {position=position});
+                double until=Time.realtimeSinceStartupAsDouble+4;
+                while(app.ScreenPage==Page.Lan && Time.realtimeSinceStartupAsDouble<until)
+                {
+                    server.Pump(Time.realtimeSinceStartupAsDouble);
+                    yield return null;
+                }
+                Assert.AreEqual(Page.Lobby,app.ScreenPage);
+                Assert.AreEqual(2,room.Seats);
+                Assert.AreEqual(4,app.Track.Id);
+                app.Act(Op.Leave);
+                Assert.AreEqual(Page.Lan,app.ScreenPage);
+            }
+            finally
+            {
+                app.Act(Op.Home);
+                InputSystem.RemoveDevice(mouse);
+                settings.backgroundBehavior=oldFocus;
+                settings.editorInputBehaviorInPlayMode=oldEditor;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CancellingBeforeTheFirstReplyReleasesTheLastSeat()
+        {
+            var room=new Net.Room("341506",Mode.Relay,app.Track,0);
+            using var server=new Net.Harbour(room,Net.LanAdapter.Loopback,null);
+            using var guest=new Net.Follower(server.Url,0);
+            guest.Poll(0,0,default);
+            double until=Time.realtimeSinceStartupAsDouble+4;
+            while(room.Seats==1 && Time.realtimeSinceStartupAsDouble<until)
+            {
+                server.Pump(0);
+                yield return null;
+            }
+            Assert.AreEqual(2,room.Seats);
+            Assert.IsNull(guest.Last);
+            var leave=guest.Leave();
+            while(leave.MoveNext())
+            {
+                server.Pump(0);
+                yield return null;
+            }
+            Assert.AreEqual(1,room.Seats);
+        }
+
+        [UnityTest]
+        public IEnumerator InviteOnlyDoesNotAdvertiseAndChangingVisibilityRestoresDiscovery()
+        {
+            if(!Application.isBatchMode) Assert.Ignore("Requires the batch Player's loopback-only network selection.");
+            try
+            {
+                app.Act(Op.Local);
+                app.Act(Op.Visibility);
+                app.Act(Op.HostDuel);
+                Assert.AreEqual(Page.Lobby,app.ScreenPage);
+                using var observer=new Net.Discovery(Net.LanAdapter.Loopback,false);
+                double until=Time.realtimeSinceStartupAsDouble+Net.Discovery.Interval*1.3;
+                while(Time.realtimeSinceStartupAsDouble<until)
+                {
+                    observer.Poll(0);
+                    Assert.IsEmpty(observer.Rooms);
+                    yield return null;
+                }
+                app.Act(Op.Leave);
+                app.Act(Op.Visibility);
+                app.Act(Op.HostRelay);
+                yield return null;
+                observer.Poll(0);
+                Assert.AreEqual(1,observer.Rooms.Count);
+                Assert.IsTrue(observer.Rooms[0].Relay);
+                app.Act(Op.Home);
+                yield return null;
+                observer.Poll(0);
+                Assert.IsEmpty(observer.Rooms);
+            }
+            finally { app.Act(Op.Home); }
+        }
+#endif
+
         [UnityTest]
         public IEnumerator HangarKeepsTheSurfaceAnchoredAsTheLiveryChanges()
         {

@@ -10,12 +10,14 @@ Run these commands from the repository root. Replace `Unity` with the path to th
 
 ## Test and build
 
+The commands below use two Unity job workers. PlayMode requires a graphics device. The LAN test script requests 480×270 and one job worker per player, with below-normal priority on Windows. Use two players for routine checks and close the editor before running a six-player test.
+
 ```sh
-Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testResults Builds/EditMode.xml -logFile Builds/EditMode.log
-Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults Builds/PlayMode.xml -logFile Builds/PlayMode.log
-Unity -batchmode -nographics -projectPath . -buildTarget Win64 -executeMethod Tidebreak.Tools.Pipeline.Build -quit -logFile Builds/Windows.log
-Unity -batchmode -nographics -projectPath . -buildTarget OSXUniversal -executeMethod Tidebreak.Tools.Pipeline.BuildMac -quit -logFile Builds/Mac.log
-Unity -batchmode -nographics -projectPath . -buildTarget WebGL -executeMethod Tidebreak.Tools.Pipeline.BuildWeb -quit -logFile Builds/Web.log
+Unity -batchmode -job-worker-count 2 -nographics -projectPath . -runTests -testPlatform EditMode -testResults Builds/EditMode.xml -logFile Builds/EditMode.log
+Unity -batchmode -job-worker-count 2 -projectPath . -runTests -testPlatform PlayMode -testResults Builds/PlayMode.xml -logFile Builds/PlayMode.log
+Unity -batchmode -job-worker-count 2 -nographics -projectPath . -buildTarget Win64 -executeMethod Tidebreak.Tools.Pipeline.Build -quit -logFile Builds/Windows.log
+Unity -batchmode -job-worker-count 2 -nographics -projectPath . -buildTarget OSXUniversal -executeMethod Tidebreak.Tools.Pipeline.BuildMac -quit -logFile Builds/Mac.log
+Unity -batchmode -job-worker-count 2 -nographics -projectPath . -buildTarget WebGL -executeMethod Tidebreak.Tools.Pipeline.BuildWeb -quit -logFile Builds/Web.log
 ```
 
 [Pipeline.cs](../Assets/Tidebreak/Editor/Pipeline.cs) sets up the scene and URP profiles. The default output paths are `Builds/Windows/Tidebreak.exe`, `Builds/macOS/Tidebreak.app` and `Builds/Web`. Set the `TIDEBREAK_OUTPUT` environment variable to override the destination for one export. You can also switch to the target platform and use the editor's Tidebreak menu.
@@ -30,7 +32,7 @@ Use Python 3.10 or later. Point `--out` at a new or empty directory. Either desk
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Verify multiplayer with the [multi-process test](../Assets/Tidebreak/Tests/README.en.md).
+The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Browsers join by invitation URL. Run the [multi-process test](../Assets/Tidebreak/Tests/README.en.md) with `--discover` and two players to check desktop room discovery. Omit the flag to check direct invitations.
 
 To wrap only the Web export, run the following command.
 
@@ -68,7 +70,7 @@ Use Python with NumPy. This PowerShell example assumes `$Unity` points to the ed
 
 ```powershell
 $env:TIDEBREAK_MODELS = Join-Path $PWD 'Builds/RigSamples'
-& $Unity -batchmode -nographics -projectPath . -buildTarget Win64 -executeMethod Tidebreak.ModelExport.Dump -quit -logFile Builds/Rigs.log
+& $Unity -batchmode -job-worker-count 2 -nographics -projectPath . -buildTarget Win64 -executeMethod Tidebreak.ModelExport.Dump -quit -logFile Builds/Rigs.log
 python Tools/models.py Builds/RigSamples Builds/Models
 python Tools/showroom.py Builds/Models Builds/Tidebreak-Showroom.html
 python Tools/check_models.py Builds/Models Builds/Tidebreak-Showroom.html

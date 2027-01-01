@@ -43,13 +43,16 @@ All three long courses support quick races, time trials, versus and co-op. The m
 
 ## Invite a friend
 
-Use matching versions when possible. Version 1.0 guests can join the classic courses. To race at a Voyage venue, upgrade or open the host's web invitation.
+For automatic discovery, both players need version 1.2.0 or later on Windows or Mac. Connect to the same trusted LAN and allow local network access if prompted.
 
-1. Connect to the same LAN. On a desktop, pick a course, open **LAN PLAY** and choose the correct network adapter. **THIS DEVICE** only supports local tests.
-2. Choose **VERSUS** or **TEAM UP**, then copy the invitation to a friend. If prompted, allow local network access only on a trusted network.
-3. Guests open the full URL in a browser. Alternatively, paste it with Ctrl+V or ⌘V in the desktop LAN menu and select **JOIN**.
+1. **Host** a race by choosing a course on the home screen and opening **LAN PLAY**. Use the arrows to select the right adapter. **THIS DEVICE** is for testing on one computer.
+2. With **VISIBLE ON LAN** selected by default, anyone on the same subnet can find and join the room. For a game by invitation, switch to **INVITE ONLY** first. Then choose **VERSUS** or **TEAM UP** to create the room.
+3. **Guests** open **LAN PLAY**, choose their adapter and watch **NEARBY ROOMS** update automatically. Check the course, mode and player count, then click a row to join. Use the six-digit code below the course name to distinguish similar rooms. The arrows below the list appear when there are more than three rooms. Full rooms and races in progress disappear from the list.
 4. The host starts the race. Versus supports 2–6 people. In co-op, both players must cross the same gate within four seconds to earn a link. Reach the link target and finish both laps. Opening a menu keeps a network race running.
-5. LAN play uses plain HTTP. Keep invitations private and do not forward any ports. If joining fails, check that both devices share a subnet, the network allows peer traffic, and the room is still open. Closing the host ends the invitation.
+
+**Joining by invitation** works for unlisted rooms, browsers and older desktop clients. The host selects **COPY** and shares the full URL. On desktop, open **LAN PLAY**, paste with Ctrl+V or ⌘V and select **JOIN**. In a browser, open the URL directly. Version 1.0 guests can join classic courses. For a Voyage course, upgrade or use the host's web invitation. Closing the room ends the invitation.
+
+**If the list is empty**, check that both adapters are on the same subnet, the room is visible and a seat is open. Click the refresh icon next to the adapter address. If the network blocks broadcasts, try the invitation URL. If it blocks all traffic between devices, switch to a trusted network that allows peer connections. LAN races use plain HTTP. Do not forward ports.
 
 ## Your last six seconds
 

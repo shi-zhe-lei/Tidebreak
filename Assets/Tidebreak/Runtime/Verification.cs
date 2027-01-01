@@ -51,13 +51,16 @@ namespace Tidebreak
                 Lens.targetTexture=surface;
             }
             yield return null;
-            if(film!=null) yield return RecordPreview(film);
+            if(Option("-tideadapters")!=null)
+                Debug.Log("TIDEBREAK_LAN adapters="+(LanAdapter.Available().Count-1));
+            else if(film!=null) yield return RecordPreview(film);
             else if(host!=null || client!=null) yield return NetworkCheck(host,client);
             else if(level!=null) yield return Benchmark(int.Parse(level));
             else if(captureRoot!=null && Option("-tidewater")!=null) yield return WaterCheck();
             else if(captureRoot!=null && Option("-tidecraft")!=null) yield return InspectCraft();
             else if(captureRoot!=null && Option("-tidevista")!=null) yield return LongViews();
             else if(captureRoot!=null && Option("-tidecards")!=null) yield return MakeCards();
+            else if(captureRoot!=null && Option("-tidelobby")!=null) yield return BrowseRooms();
             else if(captureRoot!=null) yield return Pictures();
             else {Debug.Log("TIDEBREAK_TEST Startup complete");yield return null;}
             if(surface!=null) {Lens.targetTexture=null;surface.Release();Destroy(surface);}
@@ -299,6 +302,40 @@ namespace Tidebreak
             Capture("bench"+preset);
         }
 
+        /// <summary>Render the live list from temporary loopback announcements, including page changes and withdrawal.</summary>
+        IEnumerator BrowseRooms()
+        {
+            Act(Op.Local);
+            yield return Shot("empty");
+            var hosts=new Discovery[4];
+            try
+            {
+                for(int i=0;i<hosts.Length;i++)
+                {
+                    hosts[i]=new Discovery(LanAdapter.Loopback,true);
+                    var match=new Room((148_327+173_236*i).ToString(),i%2==1?Mode.Relay:Mode.Versus,Venue((i*2+3)%6),0);
+                    for(int j=0;j<i && i%2==0;j++)
+                        match.Dispatch(JsonUtility.ToJson(new Request {code=match.Code,join=true,courseCount=CourseSpec.Count,
+                            peer=Guid.NewGuid().ToString("N")}),Now);
+                    hosts[i].Announce(match,Wire.DefaultPort+i,Now);
+                }
+                yield return Shot("nearby");
+                if(nearby.Count!=4) throw new InvalidOperationException("Expected four loopback announcements.");
+                Act(Op.RoomPage,1);Act(Op.Visibility);
+                yield return Shot("list2");
+                prefs.Language=1;
+                Act(Op.RoomPage,0);
+                yield return Shot("nearby-en");
+            }
+            finally { foreach(var host in hosts) host?.Dispose(); }
+            yield return Shot("withdrawn");
+            if(nearby.Count!=0 || deck.RoomPage!=0) throw new InvalidOperationException("Room withdrawal failed.");
+            prefs.Language=0;
+            Act(Op.HostRelay);
+            yield return Shot("private");
+            Act(Op.Leave);
+        }
+
         /// <summary>Run two or more independent clients through the same transport. Batch hosts accept loopback only.</summary>
         IEnumerator NetworkCheck(string host,string client)
         {
@@ -312,6 +349,16 @@ namespace Tidebreak
                 Host(host=="relay"?Mode.Relay:Mode.Versus);
                 if(!Hosting) {Debug.LogError("TIDEBREAK_NET Host failed");Application.Quit(2);yield break;}
                 Debug.Log($"TIDEBREAK_INVITE {server.Url} web={server.WebReady} target={target}");
+            }
+            else if(client=="discover")
+            {
+                double until=Now+12;
+                while(nearby.Count==0 && !discoveryFailed && Now<until) yield return null;
+                if(nearby.Count!=1 || nearby[0].Host!="127.0.0.1")
+                    throw new InvalidOperationException("Expected one discoverable loopback room.");
+                if(captureRoot!=null) yield return Shot("nearby");
+                Debug.Log($"TIDEBREAK_DISCOVERED course={nearby[0].Course} relay={nearby[0].Relay} seats={nearby[0].Seats}");
+                Act(Op.PickRoom,0);
             }
             else
             {

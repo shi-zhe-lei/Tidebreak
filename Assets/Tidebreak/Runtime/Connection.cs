@@ -1,11 +1,10 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Tidebreak.Net;
 #if !UNITY_WEBGL || UNITY_EDITOR
-using System.Collections.Generic;
 using System.IO;
-using System.Net.NetworkInformation;
 using System.Net.Sockets;
 #endif
 
@@ -19,9 +18,13 @@ namespace Tidebreak
         bool Hosting=>room!=null;
         Keyboard bound;
         string invite="",address="",problem="",adapter="";
-        bool canCycle;
+        bool canCycle,inviteOnly,discoveryFailed;
+        double searchStart;
+        IReadOnlyList<Listing> nearby=Array.Empty<Listing>();
 #if !UNITY_WEBGL || UNITY_EDITOR
-        double copied;
+        Discovery discovery;
+        double copied,retryDiscovery;
+        bool explicitLoopback;
         List<LanAdapter> adapters;
         int device;
         Harbour server;
@@ -39,15 +42,15 @@ namespace Tidebreak
         {
             problem="";page=Page.Lan;
 #if !UNITY_WEBGL || UNITY_EDITOR
-            try { adapters=LanAdapter.Available(); }
-            catch(Exception error) when(error is NetworkInformationException || error is PlatformNotSupportedException ||
-                                        error is NotImplementedException || error is SocketException)
+            try { adapters=testing?new List<LanAdapter>{LanAdapter.Loopback}:LanAdapter.Available(); }
+            catch(Exception error) when(LanAdapter.Unavailable(error))
             {
                 adapters=new List<LanAdapter>{LanAdapter.Loopback}; problem="host";
             }
-            if(testing) adapters=new List<LanAdapter>{LanAdapter.Loopback};
             canCycle=adapters.Count>1;
-            device=0;CycleAdapter(0);
+            // Refresh should recover after Wi-Fi comes up, unless the player deliberately selected local play.
+            device=!explicitLoopback && adapter=="127.0.0.1"?0:Math.Max(0,adapters.FindIndex(item=>item.Address.ToString()==adapter));
+            CycleAdapter(0);
 #endif
         }
 
@@ -57,8 +60,62 @@ namespace Tidebreak
             if(adapters==null) return;
             device=Cycle(device,step,adapters.Count);
             adapter=adapters[device].Address.ToString();
+            if(step!=0) explicitLoopback=adapter=="127.0.0.1";
+            StartDiscovery(false);
 #endif
         }
+
+        /// <summary>Stop listening on navigation or joining. Host disposal also withdraws the room.</summary>
+        void StopDiscovery()
+        {
+#if !UNITY_WEBGL || UNITY_EDITOR
+            discovery?.Dispose();
+            discovery=null;
+#endif
+            nearby=Array.Empty<Listing>();
+        }
+
+#if !UNITY_WEBGL || UNITY_EDITOR
+        // Discovery is optional. A busy UDP port must not take down the race or the invite form.
+        static bool DiscoveryError(Exception error)=>error is SocketException || error is NotSupportedException ||
+            error is NotImplementedException;
+
+        void StartDiscovery(bool host)
+        {
+            StopDiscovery();
+            discoveryFailed=false;
+            deck.RoomPage=0;
+            searchStart=Now;
+            if(host && inviteOnly) return;
+            try
+            {
+                discovery=new Discovery(adapters[device],host);
+                if(!host) nearby=discovery.Rooms;
+            }
+            catch(Exception error) when(DiscoveryError(error)) { DiscoveryUnavailable(); }
+        }
+
+        void DiscoveryUnavailable()
+        {
+            StopDiscovery();
+            discoveryFailed=true;
+            retryDiscovery=Now+4;
+        }
+
+        void UpdateDiscovery()
+        {
+            // A permission prompt or brief loss of connectivity must not make a room invisible forever.
+            if(discoveryFailed && Now>=retryDiscovery && (!Hosting || !inviteOnly && room.Run==null && room.Seats<room.MaxSeats))
+                StartDiscovery(Hosting);
+            if(discovery==null) return;
+            try
+            {
+                if(Hosting) discovery.Announce(room,server.Port,Now);
+                else discovery.Poll(Now);
+            }
+            catch(Exception error) when(DiscoveryError(error)) { DiscoveryUnavailable(); }
+        }
+#endif
 
         void UnbindKeyboard()
         {
@@ -105,6 +162,8 @@ namespace Tidebreak
             }
             catch(SocketException) { problem="host";return; }
             room=match;
+            StartDiscovery(true);
+            UpdateDiscovery();
             page=Page.Lobby;
 #endif
         }
@@ -139,12 +198,14 @@ namespace Tidebreak
         void Connect(string link)
         {
             if(Online || string.IsNullOrEmpty(link) && Browser) return;
+            StopDiscovery();
             peer=new Follower(link,Now);
             problem="";
         }
 
         void Disconnect(bool send)
         {
+            StopDiscovery();
 #if !UNITY_WEBGL || UNITY_EDITOR
             server?.Dispose();server=null;copied=0;
 #endif
@@ -175,6 +236,9 @@ namespace Tidebreak
                 server.Pump(now);
 #endif
                 room.Update(now,dt,input);
+#if !UNITY_WEBGL || UNITY_EDITOR
+                UpdateDiscovery();
+#endif
                 active=room.Run;
             }
             else
@@ -200,13 +264,17 @@ namespace Tidebreak
         {
             if(page==Page.Lan)
             {
-                deck.Local(Track,adapter,canCycle,address,problem,peer!=null,invite);
+#if !UNITY_WEBGL || UNITY_EDITOR
+                if(!Online) UpdateDiscovery();
+#endif
+                deck.Local(Track,adapter,canCycle,address,problem,peer!=null,invite,
+                    nearby,inviteOnly,discoveryFailed,Now-searchStart<1.8);
                 return;
             }
             if(Hosting)
             {
 #if !UNITY_WEBGL || UNITY_EDITOR
-                deck.Lobby(Track,true,room.Event==Mode.Relay,room.Seats,0,server.Url,Now<copied?"copied":room.Alert,server.WebReady,0);
+                deck.Lobby(Track,true,room.Event==Mode.Relay,room.Seats,0,server.Url,Now<copied?"copied":room.Alert,server.WebReady,0,inviteOnly,discoveryFailed);
 #endif
             }
             else
