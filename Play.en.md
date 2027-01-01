@@ -91,7 +91,7 @@ In LAN play, the host's setting at room creation applies to every heat, includin
 
 ## Invite a friend
 
-Version 1.6.0 uses LAN protocol v4. Use the same version on Windows and Mac. Browser players join through the host's web page. Connect all devices to the same trusted LAN and allow local network access if prompted.
+Windows and Mac players on 1.6.0 and 1.6.1 can race together using LAN protocol v4. Browser players join through the host's web page. Connect all devices to the same trusted LAN and allow local network access if prompted.
 
 1. **Host** a race by choosing a course on the home screen and opening **LAN PLAY**. Use the arrows to select the right adapter. **THIS DEVICE** is for testing on one computer.
 2. With **VISIBLE ON LAN** selected by default, anyone on the same subnet can find and join the room. For a game by invitation, switch to **INVITE ONLY** first. Then choose **VERSUS** or **TEAM PAIRS** to create the room.
@@ -124,11 +124,15 @@ Select **Replay** or press R on a race results screen. Space pauses and resumes.
 
 ## Picture and performance
 
+On desktop, press **F11** or use the fullscreen icon on the home screen or **FULLSCREEN** in settings. Borderless fullscreen uses the current desktop resolution of the display containing the window. Toggle again on the same display to restore the previous window size where possible. System shortcuts still work. Alt+Enter and Option+Return no longer confirm menu actions.
+
 Switch among four quality levels in the home or pause settings. The desktop frame cap follows the display containing the game window. A 165 Hz screen sets a 165 FPS ceiling. Moving the window or changing the display rate updates the cap. Disable V-sync to select a lower rate. A saved limit above the current refresh rate is clamped. Actual performance depends on hardware and quality. Web builds follow the browser's refresh schedule.
 
 HDR on Windows and Mac requires a compatible display, system settings and graphics configuration. The game leaves system HDR settings unchanged. With HDR active, adjust peak brightness for highlights on water and paper white for text and ordinary white surfaces. Automatic values show the effective tone mapping parameters. When the reported peak falls below paper white, the game uses a conservative preset. You can also match the display manually. Browsers use SDR.
 
-The full F3 overlay shows refresh and target frame rate under `HZ / CAP` and internal rendering and final display output under `URP / DISPLAY`. Windows adds the OS color mode and bits per channel. Further metrics include FPS, average and P99 frame times, resolution, render scale and API. Unavailable hardware timings appear as `--`.
+Press **F3** to reach the detailed overlay. `SCREEN` shows the output dimensions in pixels. `RENDER` shows the internal render scale set by the quality preset. Choose **HIGH** (100%) to render at the output resolution. Toggling fullscreen keeps your preset.
+
+The overlay shows refresh and target frame rate under `HZ / CAP` and internal rendering and final display output under `URP / DISPLAY`. Windows adds the OS color mode and bits per channel. Further metrics include FPS, average and P99 frame times and API. Unavailable hardware timings appear as `--`.
 
 - The label beside FPS identifies the renderer. If Windows reports HDR but the game outputs SDR on a dual-GPU PC, try the high-performance GPU and check the renderer and output again with F3.
 - The graph covers about 1.3 seconds from left to right. Each bar shows the slowest frame completed in a 25 ms interval. On desktop, the lime line marks the time budget for the selected cap. An orange bar took more than 1.5 times that budget.

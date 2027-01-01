@@ -22,7 +22,7 @@ namespace Tidebreak
         readonly UniversalAdditionalCameraData data;
         RenderTexture target;
         int quality,scene;
-        float lastAspect;
+        double nextMirrorResize;
         readonly UniversalRenderPipelineAsset pipeline;
         readonly int originalMsaa;
         readonly float originalScale;
@@ -154,6 +154,7 @@ namespace Tidebreak
         /// <summary>Render quality never changes simulation frequency or visibility of racing objects.</summary>
         public void SetQuality(int level)
         {
+            if(quality!=level) nextMirrorResize=0;
             quality=level;
             // Ocean, sky and instruments cover the full frustum. Cull distant coastal batches behind the fog.
             var limits=new float[32];
@@ -164,7 +165,6 @@ namespace Tidebreak
             mirror.layerCullDistances=limits;
             pipeline.renderScale=level switch {0=>.7f,1=>.87f,2=>1f,_=>1.15f};
             pipeline.msaaSampleCount=level switch {0=>1,1=>2,_=>4};
-            lastAspect=0;
             data.renderPostProcessing=PostEffects(level,HdrActive);
             bloom.intensity.Override(level==3 ? .25f : level==2 ? .19f : 0);
         }
@@ -238,15 +238,37 @@ namespace Tidebreak
             tone.maxNits.Override(curve.x);
         }
 
-        void AllocateMirror()
+        /// <summary>Use the actual camera viewport, including offscreen captures. A minimized viewport has no target size.</summary>
+        internal static Vector2Int ReflectionSize(int width,int height,int level)
         {
-            lastAspect=camera.aspect;
+            if(level<=0 || width<2 || height<2) return default;
+            int w=Min(level switch {1=>480,2=>832,_=>1_280},width);
+            return new Vector2Int(Max(64,w),Clamp(RoundToInt(w*(float)height/width),64,1_280));
+        }
+
+        void ReleaseMirror()
+        {
             mirror.targetTexture=null;
-            if(target) {target.Release(); Object.Destroy(target); target=null;}
-            mirror.enabled=quality>0;
-            if(!mirror.enabled) return;
-            int width=Min(quality switch {1=>480,2=>832,_=>1_280},camera.pixelWidth);
-            target=new RenderTexture(Max(64,width),Clamp(RoundToInt(width/lastAspect),64,1_280),16,RenderTextureFormat.Default)
+            target.Release(); Object.Destroy(target); target=null;
+        }
+
+        /// <summary>Keep the texture while minimized and limit reallocations during continuous window resizing.</summary>
+        void UpdateMirror()
+        {
+            var size=ReflectionSize(camera.pixelWidth,camera.pixelHeight,quality);
+            if(size==default)
+            {
+                if(mirror.enabled) mirror.enabled=false;
+                if(quality==0 && target) ReleaseMirror();
+                return;
+            }
+            if(!mirror.enabled) mirror.enabled=true;
+            if(target && target.width==size.x && target.height==size.y) return;
+            double now=Time.realtimeSinceStartupAsDouble;
+            if(target && now<nextMirrorResize) return;
+            nextMirrorResize=now+.12;
+            if(target) ReleaseMirror();
+            target=new RenderTexture(size.x,size.y,16,RenderTextureFormat.Default)
                 {name="Sky and coast reflection",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
             target.Create(); mirror.targetTexture=target;
             Shader.SetGlobalTexture("_SeaMirror",target);
@@ -255,7 +277,7 @@ namespace Tidebreak
         /// <summary>Reflect position and view directions without reversing back-face culling or global render state.</summary>
         public void Frame(float t,Transform craft,float altitude,float speed,float power,Vector2 current=default,bool moored=false)
         {
-            if(Abs(lastAspect-camera.aspect)>.001f) AllocateMirror();
+            UpdateMirror();
             var lens=camera.transform;
             var eye=lens.position;
             surface.transform.position=V(Round(eye.x/4)*4,0,Round(eye.z/4)*4);
@@ -283,8 +305,7 @@ namespace Tidebreak
         public void Dispose()
         {
             pipeline.renderScale=originalScale; pipeline.msaaSampleCount=originalMsaa;
-            mirror.targetTexture=null;
-            if(target) {target.Release(); Object.Destroy(target);}
+            if(target) ReleaseMirror();
             if(dome) Object.Destroy(dome.GetComponent<MeshFilter>().sharedMesh);
             if(surface) Object.Destroy(surface.GetComponent<MeshFilter>().sharedMesh);
             if(grade) Object.Destroy(grade.profile);

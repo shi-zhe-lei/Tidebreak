@@ -60,16 +60,22 @@ loader.onerror=()=>fail(zh?'未找到游戏资源。请重新解压完整文件�
 loader.onload=async()=>{
   try {
     const canvas=el('game');
+    const density=()=>Math.min(window.devicePixelRatio||1,1.5);
     const game=await createUnityInstance(canvas,{
       arguments:[],dataUrl:urls[3],frameworkUrl:urls[1],codeUrl:urls[2],
       streamingAssetsUrl:'StreamingAssets',companyName:'Tideline Team',
-      productName:'TIDEBREAK',productVersion:'1.6.0',
-      devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5),
+      productName:'TIDEBREAK',productVersion:'1.6.1',
+      matchWebGLToCanvasSize:true,devicePixelRatio:density(),
       showBanner:(message,kind)=>{if(kind==='error')fail(message);else console.warn(message)}
     },p=>{
       const percent=Math.round(p*100)+'%';
       el('value').textContent=percent;el('fill').style.width=percent;
     });
+    // The browser can move a full-screen canvas to a display with a different pixel density.
+    const syncDensity=()=>{game.Module.devicePixelRatio=density()};
+    window.addEventListener('resize',syncDensity);
+    document.addEventListener('fullscreenchange',syncDensity);
+    syncDensity();
     canvas.focus({preventScroll:true});
     canvas.addEventListener('contextmenu',ev=>ev.preventDefault());
     if(payload)urls.forEach(url=>URL.revokeObjectURL(url));

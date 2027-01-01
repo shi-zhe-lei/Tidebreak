@@ -14,6 +14,9 @@ namespace Tidebreak
         public Controls Control;
         public bool Accept,Back,Left,Right,Up,Down,Tab,Pause,Jump,Camera,Auto,Sound,Stats,Expand,Replay,Ghost;
 
+        // Alt/Option + Return belongs to the native full-screen shortcut, even on a confirmation screen.
+        internal static bool ConfirmKey(bool enter,bool numpad,bool alt)=>(enter || numpad) && !alt;
+
         public void Read(float dt,bool racing)
         {
             var mouse=Mouse.current;
@@ -66,7 +69,7 @@ namespace Tidebreak
                 Jump=Jump
             };
             Back=k!=null && k.escapeKey.wasPressedThisFrame || pad!=null && pad.buttonEast.wasPressedThisFrame;
-            Accept=k!=null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) ||
+            Accept=k!=null && ConfirmKey(k.enterKey.wasPressedThisFrame,k.numpadEnterKey.wasPressedThisFrame,k.altKey.isPressed) ||
                    pad!=null && !PadCursor && pad.buttonSouth.wasPressedThisFrame;
             Pause=Back || pad!=null && pad.startButton.wasPressedThisFrame;
             Left=k!=null && k.leftArrowKey.wasPressedThisFrame || pad!=null && pad.dpad.left.wasPressedThisFrame;

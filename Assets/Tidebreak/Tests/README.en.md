@@ -13,6 +13,12 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## Fullscreen in 1.6.1
+
+EditMode covers [fullscreen sizing and window restoration](EditMode/FullscreenChecks.cs) and [reflection limits when resizing at a fixed aspect ratio](EditMode/ReflectionSizeChecks.cs). Use the following check on a desktop player.
+
+On a 1920 × 1080 desktop, resize the window to about 800 × 600. Choose **HIGH**, return to the home screen and open the detailed F3 overlay. Press F11 and let the display settle. Check that `SCREEN` reads 1920 × 1080, `RENDER` stays at 100% and the ring around the help icon remains circular. Press F11 again on the same display and check that the previous window size returns.
+
 ## Team pairs in 1.6.0
 
 - [Room tests](EditMode/TeamRoomChecks.cs) cover filling incomplete pairs, adding AI crews, routing controls after a seat swap, replacing a disconnected pilot, taking three-crew snapshots, rematches and returning to the lobby. They include an empty middle column and a swap between two human pilots. A loopback HTTP test lets a guest join, move to team B, steer, receive the standings and return to the lobby.

@@ -19,6 +19,9 @@ namespace Tidebreak
         readonly Tour cup=new Tour();
         readonly Helm helm=new Helm();
         readonly Telemetry stats=new Telemetry();
+#if UNITY_STANDALONE && !UNITY_EDITOR
+        readonly DesktopWindow desktop=new DesktopWindow();
+#endif
         Flotilla world;
         Deck deck;
         Radio radio;
@@ -221,6 +224,9 @@ namespace Tidebreak
         void Update()
         {
             float dt=Min(.2f,Time.unscaledDeltaTime);
+#if UNITY_STANDALONE && !UNITY_EDITOR
+            if(!testing && Application.isFocused) desktop.Observe(Now);
+#endif
             if(!testing) prefs.UpdateRate();
             stats.Tick(prefs.Stats==2);
             helm.Read(dt,page==Page.Race);

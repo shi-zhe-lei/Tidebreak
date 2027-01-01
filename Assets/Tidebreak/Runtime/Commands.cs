@@ -8,7 +8,12 @@ namespace Tidebreak
         static int Cycle(int n,int step,int count)=>(n+step+count)%count;
         void Fullscreen()
         {
+#if UNITY_STANDALONE && !UNITY_EDITOR
+            desktop.Toggle(Now);
+#else
+            // WebGL delegates sizing to the browser's canvas and its current pixel density.
             Screen.fullScreen=!Screen.fullScreen;
+#endif
         }
 
         /// <summary>Translate keyboard and gamepad shortcuts through the same actions as pointer clicks.</summary>
