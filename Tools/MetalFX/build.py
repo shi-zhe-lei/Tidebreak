@@ -19,11 +19,12 @@ ARCHES = {0x01000007: "x86_64", 0x0100000C: "arm64"}
 EXPORTS = {
     "_UnityPluginLoad", "_UnityPluginUnload", "_TBMetalCapabilities", "_TBMetalGetEvent",
     "_TBMetalState", "_TBMetalPrepare", "_TBMetalDiscard", "_TBMetalFrameSize",
+    "_TBMetalFault", "_TBMetalRetry", "_TBMetalDetails",
 }
 LIBRARIES = {
     "/usr/lib/libSystem.B.dylib": (
         "_dlopen", "_malloc", "_free", "_memcpy", "_memmove", "_memset", "___stack_chk_fail",
-        "___stack_chk_guard", "__Unwind_Resume", "dyld_stub_binder",
+        "___stack_chk_guard", "__Unwind_Resume", "dyld_stub_binder", "_snprintf", "_write",
     ),
     "/usr/lib/libobjc.A.dylib": (
         "_objc_getClass", "_objc_msgSend", "_objc_autoreleasePoolPush", "_objc_autoreleasePoolPop",

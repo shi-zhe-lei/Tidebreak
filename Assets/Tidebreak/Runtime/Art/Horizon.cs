@@ -26,7 +26,7 @@ namespace Tidebreak
         readonly HarbourProbe probe;
         InstrumentsPass hud;
         MetalPresentation presentation;
-        int motionPage;
+        int motionPage,retrySerial;
         bool generate,inMotion;
         public float BaseFps=>presentation?.BaseFps??0;
         public bool FrameGenerationActive=>presentation is {HasPair:true} &&
@@ -241,6 +241,7 @@ namespace Tidebreak
             preview=false;
             waterFilter.sharedMesh=Grid(level);
             StopPresentation();
+            retrySerial=MetalBridge.FirstSerial;
             up=GraphicsSupport.Upscale(options);
             generate=GraphicsSupport.Generate(options);
             aa=GraphicsSupport.Anti(options,up);
@@ -277,7 +278,7 @@ namespace Tidebreak
             seaEffects.Configure(options,detail);
             data.requiresDepthTexture=!Preferences.Web && (On(Effect.Transparency) || On(Effect.ShoreFoam) ||
                 On(Effect.Refraction) || On(Effect.Occlusion) || On(Effect.Contact) || On(Effect.Indirect) ||
-                On(Effect.SSR) || On(Effect.Depth) || !options.LessMotion && (On(Effect.Flare) || On(Effect.Motion)) || aa==6 || up is >=2 and <=5);
+                On(Effect.SSR) || On(Effect.Depth) || !options.LessMotion && (On(Effect.Flare) || On(Effect.Motion)) || aa==6 || up is >=2 and <=5 || up==7 || generate);
             data.requiresColorTexture=!Preferences.Web && (On(Effect.Refraction) || On(Effect.Heat));
             data.renderShadows=sun.enabled=On(Effect.Shadows);
             finish.Configure(options,pipeline.colorGradingLutSize);
@@ -312,7 +313,7 @@ namespace Tidebreak
         bool RenderScene(float clock)
         {
             if(preview || !Application.isPlaying) return true;
-            if((up>=6 && GraphicsSupport.Upscale(options)!=up) ||
+            if(retrySerial!=MetalBridge.FirstSerial || (up>=6 && GraphicsSupport.Upscale(options)!=up) ||
                 generate!=GraphicsSupport.Generate(options)) SetQuality(quality);
             bool spatial=up==6,temporal=up==7;
             bool pair=generate && inMotion && Application.isFocused;
@@ -331,7 +332,7 @@ namespace Tidebreak
                 presentation=new MetalPresentation(camera,w,h,spatial,pair,MetalBridge.Encode,temporal,aa);
                 if(!presentation.Ready)
                 {
-                    MetalBridge.Fail(temporal?MetalBridge.Temporal:pair?MetalBridge.Interpolate:MetalBridge.Spatial);
+                    presentation.ReportFailure();
                     SetQuality(quality);
                     return true;
                 }

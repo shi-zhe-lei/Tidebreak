@@ -90,6 +90,20 @@ namespace Tidebreak
                 T("目前跟随画质预设。可以用上方箭头单独修改。","Follows your preset. Use the arrows above to set it separately.");
         }
 
+        int copiedFeature;
+        float copiedUntil;
+
+        internal void CopyMetal()
+        {
+            if(!Reading) return;
+            int feature=GraphicsSupport.SelectedMetal(options,(Effect)Row);
+            string report=MetalBridge.Report(feature,options);
+            if(report==null) return;
+            GUIUtility.systemCopyBuffer=report;
+            copiedFeature=feature;
+            copiedUntil=Time.unscaledTime+2;
+        }
+
         void Guide()
         {
             var e=(Effect)Row;
@@ -128,7 +142,18 @@ namespace Tidebreak
             Section(T("怎么选","WHEN TO USE IT"),choice,397);
             ui.Rect(x,py+510,w,1,A(Ice,68));
             ui.Text(T("性能开销    ","COST    ")+load,x,py+538,19,cost==3?Lime:Ice,false,0,.6f,w*.59f);
-            ui.Text(T("参考值","ESTIMATE"),x+w,py+538,17,Soft,false,1,1);
+            int feature=GraphicsSupport.SelectedMetal(options,e);
+            if(feature!=0 && MetalBridge.Faulted(feature))
+            {
+                bool copied=feature==copiedFeature && Time.unscaledTime<copiedUntil;
+                float width=Min(206,w*.39f),u=x+w-width;
+                bool hot=ui.Hot(u,py+517,width,42);
+                ui.Rect(u,py+517,width,42,hot?Lime:C(0x174568),4);
+                ui.Text(copied?T("已复制","COPIED"):T("复制诊断信息","COPY DIAGNOSTICS"),
+                    u+width*.5f,py+538,18,hot?Ink:Milk,false,.5f,.4f,width-12);
+                if(ui.Click(u,py+517,width,42)) Choose(Op.CopyMetal);
+            }
+            else ui.Text(T("参考值","ESTIMATE"),x+w,py+538,17,Soft,false,1,1);
             ui.Text(Status(e),x,py+577,20,Sky,false,0,0,w);
             float gap=13,half=(w-gap)/2;
             for(int i=0;i<2;i++)

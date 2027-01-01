@@ -129,21 +129,62 @@ namespace Tidebreak
             return Min(fixedScale,ResolutionBudget.Maximum(p.Quality,width,height,true));
         }
 
+        internal static int SelectedMetal(Preferences p,Effect e)=>e switch
+        {
+            Effect.Upscale when p.Level(e)==6=>MetalBridge.Spatial,
+            Effect.Upscale when p.Level(e)==7=>MetalBridge.Temporal,
+            Effect.FrameGeneration when p.Enabled(e)=>MetalBridge.Interpolate,
+            _=>0
+        };
+
+        // Only an explicit selection should clear its own fault. Reapplying an unrelated
+        // quality setting must not start a render / fail / rebuild loop.
+        internal static void RetrySelection(Preferences p,Effect changed)
+        {
+            int feature=SelectedMetal(p,changed);
+            if(feature!=0) MetalBridge.Retry(feature);
+        }
+
+        // Keep the reason and retry hint short enough for the single status line in both views.
+        static string MetalNote(int feature,bool en)
+        {
+            int code=MetalBridge.FaultCode(feature);
+            string reason=code switch
+            {
+                1 or 19=>en?"GPU unavailable":"图形设备不可用",
+                2 or 61 or 62=>en?"GPU submission failed":"画面提交失败",
+                3 or 12 or 13=>en?"Allocation failed":"无法分配画面内存",
+                4 or 16=>en?"Invalid frame data":"画面参数异常",
+                5 or 50 or 51=>en?"Input image unavailable":"输入画面不可用",
+                6 or 52 or 54=>en?"Output image unavailable":"输出画面不可用",
+                7 or 53=>en?"Previous frame missing":"缺少上一帧",
+                8 or 55 or 58=>en?"Depth missing":"缺少深度信息",
+                9 or 56 or 59=>en?"Motion data missing":"缺少移动信息",
+                10 or 11=>en?"MetalFX setup failed":"系统无法创建效果",
+                14 or 15=>en?"Image copy failed":"画面复制失败",
+                57 or 60 or 63=>en?"Frame input missing":"画面数据未就绪",
+                _=>en?"MetalFX failed":"系统处理画面失败"
+            };
+            bool frames=feature==MetalBridge.Interpolate;
+            if(en) return $"M{code:00}  {reason}. "+(frames?"Real frames. Toggle to retry.":"Standard scaling. Reselect to retry.");
+            return $"M{code:00}  {reason}，"+(frames?"仅显示真实帧。重新开启可重试。":"已用普通缩放。重新选择可重试。");
+        }
+
         internal static string Note(Preferences p,Effect e,bool en)
         {
             int up=Upscale(p);
             bool generate=Generate(p);
             if(e==Effect.Upscale && p.Level(e) is 6 or 7 && up==0)
             {
-                if(MetalBridge.Faulted(p.Level(e)==7?MetalBridge.Temporal:MetalBridge.Spatial))
-                    return en?"MetalFX failed. Using standard scaling.":"MetalFX 启动失败，已改用普通缩放。";
+                int feature=p.Level(e)==7?MetalBridge.Temporal:MetalBridge.Spatial;
+                if(MetalBridge.Faulted(feature)) return MetalNote(feature,en);
                 return en?"MetalFX is unavailable on this device. Using standard scaling.":
                     "这台设备无法使用 MetalFX，已改用普通缩放。";
             }
             if(e==Effect.FrameGeneration)
             {
                 if(MetalBridge.Faulted(MetalBridge.Interpolate))
-                    return en?"Interpolation failed. Showing real frames only.":"插帧启动失败，仅显示真实画面。";
+                    return p.Enabled(e)?MetalNote(MetalBridge.Interpolate,en):null;
                 if((MetalBridge.Capabilities & MetalBridge.Interpolate)==0)
                     return en?"Frame generation is unavailable here. Only real frames are shown.":
                         "这台设备无法插帧，游戏只显示真实画面。";

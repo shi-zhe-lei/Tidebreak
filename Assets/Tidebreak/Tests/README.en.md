@@ -13,6 +13,15 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## 1.8.2 verification results
+
+- Windows, Unity 6000.6.3f1 and a GeForce RTX 3070 Laptop GPU. All 437 EditMode and 33 PlayMode tests passed. The Windows player exercised 61 settings across seven groups, five presets and reset.
+- [Preference checks](EditMode/MetalChecks.cs) inject distinct faults, check that explicit retries only clear the selected feature and confirm per-feature reports. [Guide tests](EditMode/GraphicsChecks.cs) check the diagnostic button in Chinese landscape and English portrait layouts. They check the intent without writing to the OS clipboard.
+- [Presentation tests](PlayMode/PresentationChecks.cs) reject a spatial, temporal or interpolation request, read back real colour and require a fresh serial and history reset on the next attempt. These tests use a Windows GPU to exercise the game’s fallback path.
+- The final Mac app was cross-built on Windows. Checked Intel and Apple silicon slices, 11 plug-in exports, ad-hoc signatures and the embedded binary. Recovery on the affected Mac, visual quality, actual frame rate, interpolation latency and clipboard output still need hardware testing. Distribution signing and notarization are pending.
+
+On a Mac, select spatial and temporal upscaling separately and verify each mode in F3. If either fails, open its guide, copy diagnostics, switch away and back and record the code and retry outcome. Watch for stale frames across fullscreen and resolution changes. [Fault stages](../../../Tools/MetalFX/README.en.md)
+
 ## 1.8.1 verification results
 
 These results cover game revision `0f29636` on Windows with Unity 6000.6.3f1 and a GeForce RTX 3070 Laptop GPU.

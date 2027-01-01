@@ -98,7 +98,7 @@ In LAN play, the host's setting at room creation applies to every heat, includin
 
 ## Invite a friend
 
-Tidebreak 1.8.1 uses LAN protocol v4. The host checks the protocol and course support. If a version warning appears, use the same game version on all devices. Connect all devices to the same trusted LAN and allow local network access if prompted.
+Tidebreak 1.8.2 uses LAN protocol v4. The host checks the protocol and course support. If a version warning appears, use the same game version on all devices. Connect all devices to the same trusted LAN and allow local network access if prompted.
 
 On Windows or Mac (1.6.2 or later), open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back from either page to choose again.
 
@@ -140,7 +140,7 @@ HDR on Windows and Mac requires a compatible display, system settings and graphi
 
 ### Advanced graphics
 
-In 1.8.1, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
+In 1.8.2, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
 
 Click a setting name or press **I** or **Y** on a controller to see what it does. Inside the guide, use **← →** to change the value and **↑ ↓** or **Previous / Next** to browse. Use Back to return.
 
@@ -178,6 +178,8 @@ Open **SETTINGS → ADVANCED → DISPLAY**. **UPSCALING** and **FRAME GEN** are 
 **Temporal upscaling** uses motion and earlier frames to steady distant rails. Switching back to spatial upscaling restores your saved anti-aliasing and frame generation preferences. Try spatial scaling with SMAA if spray leaves trails through tight turns.
 
 **Frame generation** defaults to off and can add one frame of input delay. On desktop, check the cap on the right of **F3 → HZ / CAP**. It must be at least 60 FPS. Keep the window in focus and start a race or play a replay. Menus, pausing and switching away suspend interpolation. Replays hide the F3 overlay, so check the status during a race first.
+
+If an `M` code appears, switch away and back to retry the scaler, or toggle frame generation off and on. Select the affected option’s name to copy diagnostics. [Troubleshooting steps](Graphics.en.md#metalfx-startup)
 
 While MetalFX is in use, the game suspends dynamic resolution and draws the HUD separately at the output resolution. Image quality and performance on Mac hardware still need verification.
 

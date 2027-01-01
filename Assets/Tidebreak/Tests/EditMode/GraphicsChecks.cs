@@ -157,6 +157,26 @@ namespace Tidebreak.Tests
                             if(v.x<0 || v.x>1 || v.y<0 || v.y>1) Assert.Fail($"Temporal guide outside window {v}");
                         string shot=PathFor("help-Upscale-Temporal"+(language==0?"":".en"));
                         if(shot!=null) GhostHudChecks.Preview(shot,renderer.sharedMaterial,mesh,width,height);
+                        // Exercise both layouts without changing the system clipboard.
+                        var pointer=new Vector2(x0+span-90,height-y0-538);
+                        ui.Begin(width,height,pointer,true);
+                        guide.Settings();
+                        ui.End();
+                        Assert.AreEqual(Op.None,guide.Command);
+                        try
+                        {
+                            UnityEngine.TestTools.LogAssert.Expect(LogType.Warning,
+                                new System.Text.RegularExpressions.Regex("TIDEBREAK_METALFX.*code=59"));
+                            MetalBridge.Fail(MetalBridge.Temporal,59,"test");
+                            ui.Begin(width,height,pointer,true);
+                            ui.Postcard(0,0,0,width,height);
+                            guide.Settings();
+                            ui.End();
+                            Assert.AreEqual(Op.CopyMetal,guide.Command);
+                            string failed=PathFor("help-MetalFault"+(language==0?"":".en"));
+                            if(failed!=null) GhostHudChecks.Preview(failed,renderer.sharedMaterial,mesh,width,height);
+                        }
+                        finally { MetalBridge.Retry(MetalBridge.Temporal); }
                         prefs.ChangeEffect(row,-1);
                     }
                     guide.BrowseGuide(1);

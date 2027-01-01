@@ -128,6 +128,67 @@ namespace Tidebreak.Tests
             }
         }
 
+        [TestCase(true,false,MetalBridge.Spatial)]
+        [TestCase(false,true,MetalBridge.Interpolate)]
+        [TestCase(false,false,MetalBridge.Temporal)]
+        public void RejectedSubmissionPreservesPictureAndRestartsWithFreshHistory(bool spatial,bool pair,int feature)
+        {
+            if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null) Assert.Ignore("Requires GPU.");
+            var lens=new GameObject("MetalFX recovery").AddComponent<Camera>();
+            lens.enabled=false;
+            lens.cullingMask=0;
+            lens.clearFlags=CameraClearFlags.SolidColor;
+            lens.backgroundColor=Color.green;
+            var output=new RenderTexture(192,108,24);
+            var pixel=new Texture2D(1,1,TextureFormat.RGB24,false);
+            output.Create();
+            int oldSerial=0;
+            bool reject=true;
+            MetalFrame submitted=default;
+            bool Capture(CommandBuffer cmd,ref MetalFrame f) { submitted=f;return !reject; }
+            try
+            {
+                for(int attempt=0;attempt<2;attempt++)
+                {
+                    using var view=new MetalPresentation(lens,192,108,spatial,pair,Capture,feature==MetalBridge.Temporal);
+                    Assert.IsTrue(view.Ready);
+                    view.Display.targetTexture=output;
+                    view.Display.enabled=false;
+                    Assert.IsTrue(view.Begin(1,0,false));
+                    lens.Render();
+                    if(reject) UnityEngine.TestTools.LogAssert.Expect(LogType.Warning,
+                        new System.Text.RegularExpressions.Regex("TIDEBREAK_METALFX.*code=61"));
+                    view.Display.Render();
+                    Assert.AreEqual(feature,submitted.flags & MetalBridge.Features);
+                    Assert.AreNotEqual(0,submitted.flags & MetalBridge.Reset);
+                    Assert.IsFalse(view.HasPair);
+                    Assert.Greater(submitted.serial,oldSerial);
+                    oldSerial=submitted.serial;
+                    var active=RenderTexture.active;
+                    try
+                    {
+                        RenderTexture.active=output;
+                        pixel.ReadPixels(new Rect(95,53,1,1),0,0);
+                        Assert.Greater(pixel.GetPixel(0,0).g,.8f);
+                    }
+                    finally { RenderTexture.active=active; }
+                    view.Display.targetTexture=null;
+                    Assert.AreEqual(reject?61:0,MetalBridge.FaultCode(feature));
+                    if(!reject) continue;
+                    MetalBridge.Retry(feature);
+                    reject=false;
+                }
+            }
+            finally
+            {
+                MetalBridge.Retry(feature);
+                Object.Destroy(lens.gameObject);
+                Object.Destroy(pixel);
+                output.Release();
+                Object.Destroy(output);
+            }
+        }
+
         [TestCase(true,false)]
         [TestCase(true,true)]
         [TestCase(false,true)]

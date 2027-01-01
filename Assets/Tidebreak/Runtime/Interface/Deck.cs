@@ -15,7 +15,7 @@ namespace Tidebreak
         General, Audio, Display, Tune, HostDuel, HostRelay, Join, Copy, BeginRoom, Leave, LanPrev, LanNext,
         LanHost, LanJoin, RefreshRooms, RoomPage, PickRoom, Visibility,
         Pause, Camera, Assist, Confirm, Watch, Freeze, Seek, Cut, Atlas, SelectCourse, Inspect, Ghost,
-        ToggleBot, MoveSeat, FillBots, ClearBots, BotSkill, EditCrews, Guide, Browse
+        ToggleBot, MoveSeat, FillBots, ClearBots, BotSkill, EditCrews, Guide, Browse, CopyMetal
     }
 
     /// <summary>The deck draws from snapshots and posts one intent. Scene changes are owned by Regatta.</summary>

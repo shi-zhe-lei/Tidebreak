@@ -176,6 +176,7 @@ namespace Tidebreak
                     break;
                 case 3:
                     prefs.ChangeEffect(row,step);
+                    GraphicsSupport.RetrySelection(prefs,(Effect)row);
                     world.Ocean.SetQuality(prefs.Quality);
                     break;
                 case 1:
@@ -251,6 +252,7 @@ namespace Tidebreak
                 case Op.Hangar: deck.Detail=0;page=Page.Hangar;break;
                 case Op.Inspect: deck.Detail=Clamp(value,0,3);break;
                 case Op.Guide: deck.OpenGuide(value);break;
+                case Op.CopyMetal: if(page==Page.Setting && deck.Tab==3) deck.CopyMetal();break;
                 case Op.Browse: deck.BrowseGuide(value);break;
                 case Op.Settings: deck.CloseGuide();deck.Tab=deck.Row=0; returnTo=page;page=Page.Setting;break;
                 case Op.Display:

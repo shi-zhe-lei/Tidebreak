@@ -1,4 +1,4 @@
-# Tidebreak 1.8.1 · MetalFX plug-in
+# Tidebreak 1.8.2 · MetalFX plug-in
 
 [简体中文](README.md) · [Build and package](../README.en.md)
 
@@ -23,6 +23,24 @@ For a custom Unity installation, set `--unity` or `UNITY_EDITOR_PATH` to the edi
 
 [BuildMac](../../Assets/Tidebreak/Editor/Pipeline.cs) configures the library for the macOS standalone player with `AnyCPU`, disables editor loading and requests preloading at graphics initialization. A build without the library retains other scalers. Keep the binary and generated import settings local.
 
+## Failures and retries
+
+Version 1.8.2 checks each Unity texture against the active effect’s requirements. A size, format, device or sample count mismatch reports the relevant stage. If usage flags are insufficient or the output needs private storage, the plug-in allocates a matching private texture and blits on Unity’s current command buffer. Compatible surfaces take the direct path. Temporary surfaces are reused until the presentation changes or resizes.
+
+`TBMetalFault` reports the first failed stage per feature. Spatial, interpolation and temporal use bits 1, 2 and 32 respectively. On explicit reselection, `TBMetalRetry` clears only that fault and rejects stale callbacks. A missing command buffer leaves the fallback image on screen. Three consecutive misses report M02. Missing depth or motion data gets a grace period of three rendered frames.
+
+| Code | Check |
+| --- | --- |
+| M01–M04, M19 | Device, command buffer, payload, frame parameters or texture device mismatch |
+| M05–M09 | Input, output, previous colour, depth or motion texture |
+| M10–M11 | Descriptor configuration or effect creation |
+| M12–M15 | Allocation or copy of input and output staging textures |
+| M16–M18 | Parameter binding, encoding or render callback exception |
+| M50–M57 | Unity scene, resolve, colour, previous, midpoint, depth, motion or conversion shader |
+| M58–M63 | Depth, motion or capture missing, payload preparation, enqueue or texture pointer failure |
+
+**Copy Diagnostics** in the [effect guide](../../Assets/Tidebreak/Runtime/Interface/EffectGuide.cs) appears only for a failed feature. `TBMetalDetails` tries to read the current feature’s first native warning from memory. On contention, the report still includes the OS, GPU, resolution, settings and code. It does not read the log file. Log markers are `TIDEBREAK_METALFX` and `TIDEBREAK_METALFX_FAULT`.
+
 ## Verification scope
 
-`--verify` checks both architectures, eight exports, system library dependencies and the ad-hoc signature's code pages. You can also run it on the same library under `.app/Contents/PlugIns/` after building. Distribution signing and notarization are separate steps. Mac hardware verification is pending. Test loading, spatial and temporal scaling, interpolation and fallback. Check edges, motion vectors and frame pacing during fast turns. A Windows cross-build cannot verify those runtime behaviours.
+`--verify` checks both architectures, 11 exports, system library dependencies and the ad-hoc signature's code pages. You can also run it on the same library under `.app/Contents/PlugIns/` after building. Distribution signing and notarization are separate steps. Mac hardware verification is pending. Test loading, spatial and temporal scaling, interpolation and fallback. Check edges, motion vectors and frame pacing during fast turns. A Windows cross-build cannot verify those runtime behaviours.

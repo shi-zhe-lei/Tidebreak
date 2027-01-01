@@ -1,6 +1,6 @@
 # TIDEBREAK · 破潮
 
-[中文](README.md) · [Pilot guide](Play.en.md) · [Graphics guide](Graphics.en.md) · [Test results](Assets/Tidebreak/Tests/README.en.md#181-verification-results) · [Unity project](Assets/Tidebreak/README.en.md) · [Build and package](Tools/README.en.md)
+[中文](README.md) · [Pilot guide](Play.en.md) · [Graphics guide](Graphics.en.md) · [Test results](Assets/Tidebreak/Tests/README.en.md#182-verification-results) · [Unity project](Assets/Tidebreak/README.en.md) · [Build and package](Tools/README.en.md)
 
 ![A hydrofoil on the Azure Keys title screen](Media/Dock.png)
 
@@ -33,7 +33,7 @@ Press **Tab** or click the [chart](Media/Chart.png) at the lower right of the ti
 
 ## Fine-tune the graphics
 
-**1.8.1 · Graphics on Mac**　Open **SETTINGS → ADVANCED → DISPLAY**. Select a setting name for an explanation. Run a familiar course and try one change at a time.
+**1.8.2 · Graphics on Mac**　Open **SETTINGS → ADVANCED → DISPLAY**. Select a setting name for an explanation. Run a familiar course and try one change at a time.
 
 | Goal | Try this first |
 | --- | --- |
@@ -41,7 +41,9 @@ Press **Tab** or click the [chart](Media/Chart.png) at the lower right of the ti
 | Reduce shimmer on distant rails and lights | Choose **MFX T**. Temporal scaling handles anti-aliasing and pauses frame generation. Switching back to spatial scaling restores your choices. |
 | Smooth motion through tight turns | Turn on **FRAME GEN** with upscaling set to **OFF** or **MFX S**. Controls may feel one frame slower. |
 
-Both upscalers require macOS 13 or later. Frame generation requires macOS 26 or later and defaults to off. The game checks device support for each feature separately. Press **F3** during a race to see the active combination. [Frame generation and telemetry](Play.en.md#metalfx-and-frame-generation-on-mac) · [Test coverage](Assets/Tidebreak/Tests/README.en.md#181-verification-results)
+Both upscalers require macOS 13 or later. Frame generation requires macOS 26 or later and defaults to off. The game checks device support for each feature separately. Press **F3** during a race to see the active combination. [Frame generation and telemetry](Play.en.md#metalfx-and-frame-generation-on-mac) · [Test coverage](Assets/Tidebreak/Tests/README.en.md#182-verification-results)
+
+If MetalFX fails, 1.8.2 displays a reason and an `M` code below the selected option. Switch away and back to retry. You can keep racing with standard scaling. [Troubleshoot MetalFX](Graphics.en.md#metalfx-startup)
 
 **All platforms** offer LOW, MEDIUM, HIGH, ULTRA and CINEMA presets with [61 choices in seven groups](Play.en.md#advanced-graphics). Try heavy rain at Jade Falls, keep shore foam and cloud shadows, then lower rainfall near the camera for a clearer view of the next gate.
 
@@ -149,7 +151,7 @@ Starting with 1.6.2, desktop players can open **LAN PLAY** and choose **HOST A R
 - **HOST A ROOM** — Pick a course on the home screen first. Choose an adapter and visibility, then select **VERSUS** or **TEAM PAIRS** to create the room. A **VISIBLE ON LAN** room starts broadcasting only after creation. Choose **INVITE ONLY** to keep it off the list.
 - **JOIN A ROOM** — Automatic discovery starts on this page. Choose your adapter, then select a room under **NEARBY ROOMS** or paste the host's full invitation URL.
 
-Windows and Mac players can host or join. Browser players can only join. Opening the host's full invitation URL in a browser connects automatically. Tidebreak 1.8.1 uses LAN protocol v4, introduced in 1.6.0. We recommend the same game version for all players.
+Windows and Mac players can host or join. Browser players can only join. Opening the host's full invitation URL in a browser connects automatically. Tidebreak 1.8.2 uses LAN protocol v4, introduced in 1.6.0. We recommend the same game version for all players.
 
 ![Team pairs lobby with a column for each of crews A, B and C](Media/Crews.png)
 

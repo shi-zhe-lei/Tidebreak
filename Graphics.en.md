@@ -1,4 +1,4 @@
-# Tidebreak 1.8.1 graphics guide
+# Tidebreak 1.8.2 graphics guide
 
 [简体中文](Graphics.md) · [Pilot guide](Play.en.md)
 
@@ -72,6 +72,14 @@ Optics include bloom, a generated colour lookup strip, Neutral or ACES mapping, 
 | Dynamic scale | Auto targets 60. Select 30, 45, 60, 90, 120 or follow the cap, bounded by the current monitor and frame limit. Sustained pressure lowers resolution and recovery is gradual. SSAA and fixed-size upscale modes pause adaptive scaling. |
 | Mac | New profiles consider processor, reported graphics memory and pixel count. A pixel budget limits dense displays. High uses a lighter water grid, less frequent reflections and reduced shadow cost. Saved choices take precedence. The Universal build targets Apple silicon and Intel. No physical Mac was available. |
 | Browser | Skips desktop post-processing, screen lighting, probes and vendor upscalers. Keeps basic lighting, lightweight highlights and available MSAA. Uses browser timing, SDR and touch input. |
+
+### MetalFX startup
+
+Select upscaling or frame generation under **Display** and read the status below the controls. An unavailable feature cannot run on the current setup. An `M` code means the game attempted to start the effect. A failed scaler falls back to standard scaling. Failed interpolation leaves real frames on screen.
+
+- Switch to a different upscaler and back to retry spatial or temporal scaling. Toggle frame generation off and on to retry interpolation. Your preferences are kept and you can stay in the game.
+- If it fails again, note the mode, full code and macOS version. For example, `M59` indicates missing motion data. Open the effect guide by selecting the option name and choose **Copy Diagnostics**. This copies the OS, GPU, resolution, settings, error code and any available texture details to the clipboard. The game does not send this data. A screenshot of just the status line also works.
+- During a race, check **F3 → AA / UPSCALE**. Spatial scaling shows `MFX S` with the anti-aliasing mode. Temporal scaling shows `MFX T`.
 
 ### MetalFX and render scale
 

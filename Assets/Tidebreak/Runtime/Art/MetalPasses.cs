@@ -19,7 +19,9 @@ namespace Tidebreak
         readonly Material convert;
         readonly RTHandle depth,motion;
         internal RTHandle Image;
-        internal bool Captured;
+        internal int Missing { get; private set; }=60;
+        internal bool Captured=>Missing==0;
+        internal void BeginCapture()=>Missing=60;
         internal Vector2 Jitter;
 
         internal MetalPasses(Material converter=null,RTHandle z=null,RTHandle velocity=null)
@@ -40,7 +42,12 @@ namespace Tidebreak
                 Copy(graph,"Tide / present",graph.ImportTexture(Image),data.activeColorTexture,0);
                 return;
             }
-            if(!data.cameraDepthTexture.IsValid() || !data.motionVectorColor.IsValid()) return;
+            bool hasDepth=data.cameraDepthTexture.IsValid(),hasMotion=data.motionVectorColor.IsValid();
+            if(!hasDepth || !hasMotion)
+            {
+                Missing=hasDepth?59:hasMotion?58:60;
+                return;
+            }
             // URP applies a separate TAA offset after setting up its non-jittered motion matrices.
             var view=frame.Get<UniversalCameraData>();
             var delta=view.GetProjectionMatrix();
@@ -49,7 +56,7 @@ namespace Tidebreak
             Jitter=new Vector2(offset.x*view.scaledWidth,offset.y*view.scaledHeight);
             Copy(graph,"Tide / MetalFX depth",data.cameraDepthTexture,graph.ImportTexture(depth),0);
             Copy(graph,"Tide / MetalFX motion",data.motionVectorColor,graph.ImportTexture(motion),1);
-            Captured=true;
+            Missing=0;
         }
 
         void Copy(RenderGraph graph,string name,TextureHandle from,TextureHandle to,int pass)

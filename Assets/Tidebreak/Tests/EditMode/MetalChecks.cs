@@ -104,6 +104,56 @@ namespace Tidebreak.Tests
         }
 
         [Test]
+        public void ExplicitReselectionRecoversOnlyTheChosenEffect()
+        {
+            var p=new Preferences();
+            var warning=new System.Text.RegularExpressions.Regex("TIDEBREAK_METALFX");
+            try
+            {
+                void Inject(int feature,int code)
+                {
+                    UnityEngine.TestTools.LogAssert.Expect(LogType.Warning,warning);
+                    MetalBridge.Fail(feature,code,"injected test failure");
+                }
+                Inject(MetalBridge.Spatial,52);
+                Inject(MetalBridge.Temporal,59);
+                Inject(MetalBridge.Interpolate,58);
+                p.ChangeEffect((int)Effect.Upscale,-1);
+                p.ChangeEffect((int)Effect.FrameGeneration);
+                GraphicsSupport.RetrySelection(p,Effect.Shadows);
+                foreach(bool en in new[]{true,false})
+                {
+                    StringAssert.Contains("M59",GraphicsSupport.Note(p,Effect.Upscale,en));
+                    StringAssert.Contains("M58",GraphicsSupport.Note(p,Effect.FrameGeneration,en));
+                }
+                string report=MetalBridge.Report(GraphicsSupport.SelectedMetal(p,Effect.Upscale),p);
+                StringAssert.Contains("Temporal M59",report);
+                StringAssert.DoesNotContain("injected test failure",report);
+                StringAssert.DoesNotContain("M52",report);
+                GraphicsSupport.RetrySelection(p,Effect.Upscale);
+                Assert.IsNull(MetalBridge.Report(MetalBridge.Temporal,p));
+                Assert.IsFalse(MetalBridge.Faulted(MetalBridge.Temporal));
+                Assert.AreEqual(52,MetalBridge.FaultCode(MetalBridge.Spatial));
+                Assert.AreEqual(58,MetalBridge.FaultCode(MetalBridge.Interpolate));
+                p.ChangeEffect((int)Effect.Upscale,-1);
+                StringAssert.Contains("M52",GraphicsSupport.Note(p,Effect.Upscale,false));
+                GraphicsSupport.RetrySelection(p,Effect.Upscale);
+                Assert.Zero(MetalBridge.FaultCode(MetalBridge.Spatial));
+                p.ChangeEffect((int)Effect.FrameGeneration);
+                GraphicsSupport.RetrySelection(p,Effect.FrameGeneration);
+                Assert.AreEqual(58,MetalBridge.FaultCode(MetalBridge.Interpolate));
+                Assert.IsNull(GraphicsSupport.Note(p,Effect.FrameGeneration,true));
+                p.ChangeEffect((int)Effect.FrameGeneration);
+                GraphicsSupport.RetrySelection(p,Effect.FrameGeneration);
+                Assert.IsFalse(MetalBridge.Faulted(MetalBridge.Features));
+                Assert.AreEqual(6,p.Level(Effect.Upscale));
+                Assert.IsTrue(p.Enabled(Effect.FrameGeneration));
+                Assert.Zero(MetalBridge.Capabilities);
+            }
+            finally { MetalBridge.Retry(MetalBridge.Features); }
+        }
+
+        [Test]
         public void UnsupportedEditorRestoresChoicesButNeverCallsTheNativeEntryPoints()
         {
             var saved=new Preferences();

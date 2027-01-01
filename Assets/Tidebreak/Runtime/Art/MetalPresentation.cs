@@ -15,31 +15,51 @@ namespace Tidebreak
         {
             internal readonly RTHandle handle;
             internal readonly IntPtr native;
+            readonly bool exported;
+            readonly string error;
             internal RenderTexture Image=>handle.rt;
-            internal bool Ready=>native!=IntPtr.Zero && Image && Image.IsCreated();
+            internal bool Ready=>Image && Image.IsCreated() && (!exported || native!=IntPtr.Zero);
 
-            internal Surface(string name,int w,int h,RenderTextureFormat format,int z=0,int samples=1)
+            internal Surface(string name,int w,int h,RenderTextureFormat format,int z=0,int samples=1,
+                bool output=false,bool export=true)
             {
+                exported=export;
+                // MetalFX reads scene, depth and velocity. Only its destinations need shader writes.
+                // The plug-in stages incompatible surfaces in private Metal textures when necessary.
                 var texture=new RenderTexture(w,h,z,format,RenderTextureReadWrite.Linear)
                 {
                     name="Tide / "+name,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear,
-                    enableRandomWrite=samples==1,antiAliasing=samples,bindTextureMS=false,useMipMap=false,autoGenerateMips=false
+                    enableRandomWrite=output && SystemInfo.SupportsRandomWriteOnRenderTextureFormat(format),
+                    antiAliasing=samples,bindTextureMS=false,useMipMap=false,autoGenerateMips=false
                 };
                 handle=RTHandles.Alloc(texture,true);
-                // This pointer query can synchronize threads. Do it once per allocation, never per tick.
-                if(texture.Create()) native=texture.GetNativeTexturePtr();
+                try
+                {
+                    if(!texture.Create() && !texture.IsCreated()) { error="Create returned false";return; }
+                    // An MSAA scene or an interpolation-only source is sampled by Unity, never by MetalFX.
+                    // Querying its native texture can return nil on Metal before resolve.
+                    if(exported) native=texture.GetNativeTexturePtr();
+                }
+                catch(UnityException e) { error=e.Message; }
+            }
+
+            internal void Report(int feature,int stage)
+            {
+                bool pointer=Image.IsCreated() && exported && native==IntPtr.Zero;
+                string reason=error??(pointer?"null native pointer":"not created");
+                MetalBridge.Fail(feature,pointer?63:stage,$"{Image.name} {Image.width}x{Image.height} "+
+                    $"{Image.graphicsFormat} samples={Image.antiAliasing} write={Image.enableRandomWrite} {reason}");
             }
         }
 
-        static int sequence;
-        readonly int serial=++sequence;
+        readonly int serial=MetalBridge.NewSerial();
         readonly Camera lens;
         readonly bool originallyEnabled;
         readonly Encoder submit;
         readonly Surface scene,resolved,depth,motion,middle;
         readonly DepthTextureMode originalDepth;
         Vector2 jitter,previousShift;
-        int phase;
+        int phase,misses;
         bool movedProjection;
         Surface real,previous;
         readonly MetalPasses inputs,present=new();
@@ -51,6 +71,22 @@ namespace Tidebreak
             depth.Ready && motion.Ready && conversion && conversion.shader.isSupported);
         internal bool Matches(int w,int h,bool spatial,bool interpolate,bool temporal)=>real.Image.width==w &&
             real.Image.height==h && Spatial==spatial && Interpolate==interpolate && Temporal==temporal && Ready;
+        // Attribute a combined path's failure to the stage that actually needed the resource.
+        internal void ReportFailure()
+        {
+            if(Ready) return;
+            int color=Temporal?MetalBridge.Temporal:Spatial?MetalBridge.Spatial:MetalBridge.Interpolate;
+            int vectors=Temporal?MetalBridge.Temporal:MetalBridge.Interpolate;
+            if(!scene.Ready) scene.Report(color,50);
+            else if(resolved!=null && !resolved.Ready) resolved.Report(MetalBridge.Spatial,51);
+            else if(!real.Ready) real.Report(color,52);
+            else if(Interpolate && !previous.Ready) previous.Report(MetalBridge.Interpolate,53);
+            else if(Interpolate && !middle.Ready) middle.Report(MetalBridge.Interpolate,54);
+            else if(!depth.Ready) depth.Report(vectors,55);
+            else if(!motion.Ready) motion.Report(vectors,56);
+            else MetalBridge.Fail(vectors,57,"MetalInputs shader missing or unsupported");
+        }
+
         internal bool OwnsTarget=>lens.targetTexture==scene.Image;
         internal float Scale=>(float)scene.Image.width/real.Image.width;
         internal bool HasPair { get; private set; }
@@ -76,22 +112,26 @@ namespace Tidebreak
             int y=spatial || temporal?Mathf.RoundToInt(h*2f/3):h;
             int samples=aa is >=1 and <=3?1<<aa:1;
             int sw=aa==7?Mathf.RoundToInt(x*1.5f):x,sh=aa==7?Mathf.RoundToInt(y*1.5f):y;
-            scene=new Surface("MetalFX scene",sw,sh,RenderTextureFormat.ARGBHalf,24,samples);
-            // Unity resolves MSAA while sampling. Hand MetalFX a private single-sample color texture.
-            if(spatial && (samples>1 || aa==7))
+            bool resolve=spatial && (samples>1 || aa==7);
+            scene=new Surface("MetalFX scene",sw,sh,RenderTextureFormat.ARGBHalf,24,samples,
+                export:temporal || spatial && !resolve);
+            // Unity resolves MSAA while sampling. Send a single-sample texture to the plug-in.
+            if(resolve)
                 resolved=new Surface("MetalFX resolved",x,y,RenderTextureFormat.ARGBHalf);
-            real=new Surface("MetalFX color",w,h,RenderTextureFormat.ARGBHalf);
+            real=new Surface("MetalFX color",w,h,RenderTextureFormat.ARGBHalf,output:true);
             if(interpolate)
             {
-                previous=new Surface("MetalFX previous",w,h,RenderTextureFormat.ARGBHalf);
-                middle=new Surface("MetalFX midpoint",w,h,RenderTextureFormat.ARGBHalf);
+                previous=new Surface("MetalFX previous",w,h,RenderTextureFormat.ARGBHalf,output:true);
+                middle=new Surface("MetalFX midpoint",w,h,RenderTextureFormat.ARGBHalf,output:true);
             }
             if(interpolate || temporal)
             {
                 lens.depthTextureMode|=DepthTextureMode.Depth | DepthTextureMode.MotionVectors;
                 depth=new Surface("MetalFX depth",x,y,RenderTextureFormat.RFloat);
                 motion=new Surface("MetalFX motion",x,y,RenderTextureFormat.RGHalf);
-                conversion=Geo.Material("MetalInputs");
+                var shader=Resources.Load<Shader>("MetalInputs");
+                if(!shader || !shader.isSupported) return;
+                conversion=new Material(shader) { name="MetalInputs" };
                 conversion.SetVector("_OutputPixels",new Vector4(w,h,0,0));
                 inputs=new MetalPasses(conversion,depth.handle,motion.handle);
             }
@@ -134,7 +174,7 @@ namespace Tidebreak
             fov=lens.fieldOfView;
             rendered=false;
             lens.enabled=!cached;
-            if(inputs!=null) inputs.Captured=false;
+            inputs?.BeginCapture();
             return lens.enabled;
         }
 
@@ -226,8 +266,19 @@ namespace Tidebreak
             double now=Time.realtimeSinceStartupAsDouble;
             bool pair=Interpolate && inputs.Captured;
             bool temporal=Temporal && inputs.Captured;
-            if(Temporal && !temporal) MetalBridge.Fail(MetalBridge.Temporal);
-            if(Interpolate && !pair) MetalBridge.Fail(MetalBridge.Interpolate);
+            if(inputs!=null)
+            {
+                // A transient first-frame miss must not permanently disable a supported feature.
+                // Present real colour while warming up and restart history at the next valid capture.
+                if(inputs.Captured) misses=0;
+                else if(++misses==4)
+                {
+                    int code=inputs.Missing;
+                    string reason=code==58?"depth":code==59?"motion":"depth and motion or pass";
+                    MetalBridge.Fail(Temporal?MetalBridge.Temporal:MetalBridge.Interpolate,code,
+                        $"missing {reason} for {misses} frames serial={serial}");
+                }
+            }
             if(pair) jitter=inputs.Jitter;
             if(pair && history) (previous,real)=(real,previous);
             var cmd=CommandBufferPool.Get("Tide / MetalFX");
@@ -252,7 +303,8 @@ namespace Tidebreak
                     deltaSeconds=history?Mathf.Max(.0001f,(float)(now-lastRender)):1f/60
                 };
                 bool queued=(Spatial || pair || temporal) && submit(cmd,ref frame);
-                if(!queued && (Spatial || pair || temporal)) MetalBridge.Fail(frame.flags);
+                if(!queued && (Spatial || pair || temporal))
+                    MetalBridge.Fail(frame.flags,61,$"render event preparation rejected serial={serial}");
                 context.ExecuteCommandBuffer(cmd);
                 cached=HasPair=queued && pair && history;
                 present.Image=cached?middle.handle:real.handle;

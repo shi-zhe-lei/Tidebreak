@@ -22,7 +22,7 @@ namespace Tidebreak.Tools
         {
             PlayerSettings.companyName = "Tideline Team";
             PlayerSettings.productName = "TIDEBREAK";
-            PlayerSettings.bundleVersion = "1.8.1";
+            PlayerSettings.bundleVersion = "1.8.2";
             PlayerSettings.defaultScreenWidth = 1_440;
             PlayerSettings.defaultScreenHeight = 900;
             PlayerSettings.defaultWebScreenWidth = 1_440;

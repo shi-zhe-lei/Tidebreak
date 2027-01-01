@@ -43,7 +43,7 @@ Mac 版同时包含 Intel 和 Apple 芯片代码。构建后写入局域网用�
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。1.8.1 沿用联机协议 v4。请同步构建 Windows、Mac 和网页版本。桌面版可建房，网页版只能加入，用浏览器打开完整邀请网址即可自动连接。
+输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。1.8.2 沿用联机协议 v4。请同步构建 Windows、Mac 和网页版本。桌面版可建房，网页版只能加入，用浏览器打开完整邀请网址即可自动连接。
 
 以下[回环联机示例](../Assets/Tidebreak/Tests/README.md)会启动两个桌面进程，检查两场三队比赛。
 
@@ -61,7 +61,7 @@ python Tools/web.py Builds/Web Builds/Windows/Web --offline Builds/Tidebreak-Off
 
 ## 画面检查与预览片
 
-1.8.1 可用 `-batchmode -tidegraphics 1` 检查 61 项菜单和恢复预设。离屏测试会绕过 MetalFX 的实际显示路径。在兼容 Mac 上启动桌面版并附加 `-tideprofile 2 -tidecap 60 -tidefx Upscale=6,FrameGeneration=1`，保持窗口在前台。分别改用 `-tidefx Upscale=6,Antialias=7,FrameGeneration=1` 检查空间超分配 SSAA 和插帧，改用 `-tidefx Upscale=7,FrameGeneration=1` 检查时域超分是否接管抗锯齿并暂停插帧，再用 `-tidefx Upscale=0,FrameGeneration=1` 检查单独插帧。命令行指定的是期望档位，请按[实机测试步骤](../Assets/Tidebreak/Tests/README.md)核对能力日志和 F3，分别记录基础与提交帧率。
+1.8.2 可用 `-batchmode -tidegraphics 1` 检查 61 项菜单和恢复预设。离屏测试会绕过 MetalFX 的实际显示路径。在兼容 Mac 上启动桌面版并附加 `-tideprofile 2 -tidecap 60 -tidefx Upscale=6,FrameGeneration=1`，保持窗口在前台。分别改用 `-tidefx Upscale=6,Antialias=7,FrameGeneration=1` 检查空间超分配 SSAA 和插帧，改用 `-tidefx Upscale=7,FrameGeneration=1` 检查时域超分是否接管抗锯齿并暂停插帧，再用 `-tidefx Upscale=0,FrameGeneration=1` 检查单独插帧。命令行指定的是期望档位，请按[实机测试步骤](../Assets/Tidebreak/Tests/README.md)核对能力日志和 F3，分别记录基础与提交帧率。
 
 Mac 桌面验证请勿附加 `-batchmode`。`-tidecap` 只设置该次运行的目标帧率，插帧条件仍以游戏的有效上限为准。检查 `TIDEBREAK_METALFX` 中的设备能力，再用 `TIDEBREAK_PRESENT` 的 `mode`、`fg`、`baseSample` 和 `submitted` 核对实际模式、是否插帧、基础帧率采样和提交帧率。如出现 `TIDEBREAK_PROFILE_UNAVAILABLE`，表示未取得有效桌面图像，请勿将该次记录作为显示帧率。
 

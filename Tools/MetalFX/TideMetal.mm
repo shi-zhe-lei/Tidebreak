@@ -2,6 +2,7 @@
 // with manual retain/release and Objective-C exceptions. The Unity PluginAPI headers
 // are sufficient. Dynamic dispatch keeps MetalFX optional on older macOS versions.
 #include "IUnityInterface.h"
+#include "IUnityLog.h"
 #include "IUnityGraphics.h"
 #include "IUnityGraphicsMetal.h"
 
@@ -13,6 +14,8 @@ extern "C" void* dlopen(const char*,int);
 extern "C" Class objc_getClass(const char*);
 extern "C" void* malloc(__SIZE_TYPE__);
 extern "C" void free(void*);
+extern "C" int snprintf(char*,__SIZE_TYPE__,const char*,...) __attribute__((format(printf,3,4)));
+extern "C" long write(int,const void*,__SIZE_TYPE__);
 
 #if __OBJC_BOOL_IS_BOOL
 using TBBool=bool;
@@ -30,7 +33,7 @@ using TBSize=unsigned long; // NSUInteger on macOS x86_64 and arm64.
 - (id)init;
 @end
 
-@protocol TBTexture
+@protocol TBTexture<TBReference>
 - (id<MTLDevice>)device;
 - (TBSize)width;
 - (TBSize)height;
@@ -39,6 +42,28 @@ using TBSize=unsigned long; // NSUInteger on macOS x86_64 and arm64.
 - (TBSize)sampleCount;
 - (TBSize)storageMode;
 - (TBSize)usage;
+- (TBBool)isFramebufferOnly;
+@end
+
+// Only needed for Unity textures whose storage/usage cannot bind to MetalFX.
+// All transfers are same-size, same-format, single-sample 2D copies.
+@protocol TBTextureDescriptor
++ (id<TBTextureDescriptor>)texture2DDescriptorWithPixelFormat:(TBSize)format
+    width:(TBSize)w height:(TBSize)h mipmapped:(TBBool)mip;
+@property(nonatomic) TBSize storageMode,usage;
+@end
+
+@protocol TBAllocator
+- (id<TBTexture>)newTextureWithDescriptor:(id<TBTextureDescriptor>)descriptor;
+@end
+
+@protocol TBBlit
+- (void)copyFromTexture:(id<TBTexture>)source toTexture:(id<TBTexture>)target;
+- (void)endEncoding;
+@end
+
+@protocol TBCommands
+- (id<TBBlit>)blitCommandEncoder;
 @end
 
 @protocol TBEffect<TBReference>
@@ -97,12 +122,13 @@ namespace
 {
     enum { Spatial=1,Interpolation=2,Reset=4,ReversedZ=8,HDR=16,Temporal=32,
            Features=Spatial|Interpolation|Temporal };
-    enum : TBSize { R32Float=55,RG16Float=65,RGBA16Float=115,Private=2,Texture2D=2 };
+    enum : TBSize { R32Float=55,RG16Float=65,RGBA16Float=115,Private=2,Memoryless=3,Texture2D=2 };
     using Texture=id<TBTexture>;
     using Descriptor=Class<TBDescriptor>;
 
     IUnityInterfaces* registry;
     IUnityGraphics* graphics;
+    IUnityLog* logger;
     struct MetalAPI
     {
         id<MTLDevice> (*device)();
@@ -110,11 +136,34 @@ namespace
         void (*endEncoder)();
     } metal;
     Descriptor spatialClass,interpolationClass,temporalClass;
-    int capabilities,state;
+    int capabilities;
+
+    // Public fault IDs. The low 24 bits contain one byte per feature (0 idle,
+    // 255 encoded, otherwise a stage below). The high 32 bits are the minimum
+    // accepted serial. Update both together so even an in-flight old encoder
+    // cannot publish a stale failure after the main thread requests a retry.
+    enum Fault { NoDevice=1, NoBuffer=2, Payload=3, Parameters=4, Colour=5, Destination=6,
+        Previous=7, Depth=8, Motion=9, Configuration=10, Creation=11, StageInput=12,
+        StageOutput=13, CopyInput=14, CopyOutput=15, Bind=16, Encode=17, Unexpected=18,
+        WrongDevice=19 };
+    using Status=unsigned long long;
+    constexpr int Encoded=255;
+    constexpr int featureBits[]={Spatial,Interpolation,Temporal};
+    Status status;
+
+    struct Staging
+    {
+        Texture colour,previous,depth,motion,output;
+        void clear()
+        {
+            [colour release]; [previous release]; [depth release]; [motion release]; [output release];
+            colour=previous=depth=motion=output=nullptr;
+        }
+    } spatialTextures,temporalTextures,frameTextures;
     id<TBScale> spatial;
     id<TBTemporal> temporal;
     id<TBFrames> interpolator;
-    int serial;
+    int serial,missingBuffers;
     bool resetNext=true,resetTemporal=true;
     struct Shape
     {
@@ -127,22 +176,143 @@ namespace
         }
     } scaleShape,frameShape,temporalShape;
 
-    int readState() { return __atomic_load_n(&state,__ATOMIC_ACQUIRE); }
-    void record(int bits,bool encoded)
+    Status snapshot() { return __atomic_load_n(&status,__ATOMIC_ACQUIRE); }
+    bool publish(Status& old,Status updated)
     {
-        if(encoded) __atomic_fetch_or(&state,bits,__ATOMIC_RELEASE);
-        else
+        return __atomic_compare_exchange_n(&status,&old,updated,false,__ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE);
+    }
+    int firstSerial(Status s) { return int(s>>32); }
+    int shift(int bit) { return bit==Spatial?0:bit==Interpolation?8:16; }
+    int code(Status s,int bit) { return int(s>>shift(bit)) & 255; }
+    Status replace(Status s,int bit,int value)
+    {
+        const int n=shift(bit);
+        return (s & ~(Status(255)<<n)) | (Status(value)<<n);
+    }
+    int readState()
+    {
+        const Status current=snapshot();
+        int mask=0;
+        for(int bit:featureBits)
         {
-            __atomic_fetch_or(&state,(bits&Features)<<8,__ATOMIC_RELEASE);
-            __atomic_fetch_and(&state,~(bits&Features),__ATOMIC_RELEASE);
+            const int value=code(current,bit);
+            if(value) mask|=value==Encoded?bit:bit<<8;
         }
+        return mask;
+    }
+    // Return just the transitions won by this caller, for one warning per fault.
+    int record(int bits,int error,int eventSerial)
+    {
+        Status old=snapshot();
+        do
+        {
+            if(eventSerial<firstSerial(old)) return 0;
+            int changed=0;
+            Status next=old;
+            for(int bit:featureBits)
+            {
+                const int current=code(old,bit);
+                if((bits&bit) && (!current || current==Encoded))
+                {
+                    next=replace(next,bit,error?error:Encoded);
+                    changed|=bit;
+                }
+            }
+            if(next==old) return 0;
+            if(publish(old,next)) return changed;
+        } while(true);
+    }
+
+    constexpr int WarningSize=1792;
+
+    // Keep only the first sanitized warning for each active fault. A retry
+    // invalidates its slot without waiting on the renderer. The upper word
+    // identifies the first valid serial, the lower word the saved serial + 1.
+    struct Detail
+    {
+        Status key;
+        unsigned char busy;
+        int stage,length;
+        char text[WarningSize];
+
+        Status load() const { return __atomic_load_n(&key,__ATOMIC_ACQUIRE); }
+
+        void forget(int minimum)
+        {
+            __atomic_store_n(&key,Status(minimum)<<32,__ATOMIC_RELEASE);
+        }
+
+        void save(int feature,int eventSerial,int error,const char* value,int count)
+        {
+            if(__atomic_test_and_set(&busy,__ATOMIC_ACQUIRE)) return;
+            Status expected=load();
+            if(!unsigned(expected) && eventSerial>=firstSerial(expected) && code(snapshot(),feature)==error)
+            {
+                stage=error;
+                length=count;
+                __builtin_memcpy(text,value,count);
+                const Status ready=expected | (Status(eventSerial)+1);
+                // If a retry raced this copy, leave the slot invalid.
+                __atomic_compare_exchange_n(&key,&expected,ready,false,__ATOMIC_RELEASE,__ATOMIC_RELAXED);
+            }
+            __atomic_clear(&busy,__ATOMIC_RELEASE);
+        }
+
+        int read(int feature,char* dst,int size)
+        {
+            const Status ready=load();
+            if(!unsigned(ready) || __atomic_test_and_set(&busy,__ATOMIC_ACQUIRE)) return 0;
+            int copied=0;
+            if(load()==ready && code(snapshot(),feature)==stage)
+            {
+                copied=length<size?length:size-1;
+                __builtin_memcpy(dst,text,copied);
+                if(load()!=ready) copied=0;
+            }
+            dst[copied]=0;
+            __atomic_clear(&busy,__ATOMIC_RELEASE);
+            return copied;
+        }
+    } details[3];
+
+    Detail& detail(int bit) { return details[shift(bit)/8]; }
+
+    // Called from the managed thread. Render objects remain owned exclusively
+    // by the rendering thread, which recreates them on the new serial.
+    void retry(int bits,int minimum)
+    {
+        if(!(bits&Features) || minimum<0) return;
+        Status old=snapshot();
+        do
+        {
+            if(minimum<firstSerial(old)) return;
+            Status next=(old & 0xFFFFFFull) | (Status(minimum)<<32);
+            for(int bit:featureBits) if(bits&bit)
+            {
+                detail(bit).forget(minimum);
+                next=replace(next,bit,0);
+            }
+            if(publish(old,next)) return;
+        } while(true);
+    }
+
+    void invalidateHistory()
+    {
+        // Clearing the active objects never clears a fault or the retry barrier.
+        Status old=snapshot();
+        do
+        {
+            Status next=old;
+            for(int bit:featureBits) if(code(old,bit)==Encoded) next=replace(next,bit,0);
+            if(next==old || publish(old,next)) break;
+        } while(true);
+        resetNext=resetTemporal=true;
     }
 
     void clearEffects()
     {
-        // Failure bits survive deactivation and graphics device resets.
-        __atomic_fetch_and(&state,Features<<8,__ATOMIC_RELEASE);
-        resetNext=resetTemporal=true;
+        invalidateHistory();
+        missingBuffers=0;
         id<TBScale> oldScale=spatial;
         id<TBTemporal> oldTemporal=temporal;
         id<TBFrames> oldFrames=interpolator;
@@ -152,6 +322,91 @@ namespace
         [oldScale release];
         [oldTemporal release];
         [oldFrames release];
+        spatialTextures.clear(); temporalTextures.clear(); frameTextures.clear();
+    }
+
+    struct Warning
+    {
+        char text[WarningSize];
+        TBSize used;
+
+        void append(int count)
+        {
+            if(count>0)
+                used=TBSize(count)<sizeof(text)-used?used+TBSize(count):sizeof(text)-1;
+        }
+
+        void describe(const char* role,void* ptr,id<MTLDevice> device,TBSize required)
+        {
+            @try
+            {
+                Texture t=(Texture)ptr;
+                if(!t) { append(snprintf(text+used,sizeof(text)-used," %s=nil",role));return; }
+                append(snprintf(text+used,sizeof(text)-used,
+                    " %s=%lux%lu(format=%lu usage=0x%lx need=0x%lx storage=%lu type=%lu samples=%lu framebufferOnly=%d sameDevice=%d)",
+                    role,t.width,t.height,t.pixelFormat,t.usage,required,t.storageMode,t.textureType,
+                    t.sampleCount,int([t isFramebufferOnly]),device?int(t.device==device):-1));
+            }
+            @catch(id) { append(snprintf(text+used,sizeof(text)-used," %s=unreadable",role)); }
+        }
+
+        void emit()
+        {
+            if(logger && logger->Log) logger->Log(kUnityLogTypeWarning,text,"TideMetal.mm",0);
+            else
+            {
+                text[used]='\n';
+                write(2,text,used+1);
+            }
+        }
+    };
+
+    void fault(const Frame& args,int bits,int stage,id exception=nullptr,id<MTLDevice> device=nullptr)
+    {
+        const int changed=record(bits,stage,args.serial);
+        if(!changed) return;
+        // Only the first transition into failure logs, including after an explicit retry.
+        @autoreleasepool
+        {
+            Warning w;
+            w.used=0; w.text[0]=0;
+            w.append(snprintf(w.text,sizeof(w.text),
+                "TIDEBREAK_METALFX_FAULT features=%d stage=%d serial=%d hdr=%d reversedZ=%d reset=%d",
+                changed,stage,args.serial,int((args.flags&HDR)!=0),int((args.flags&ReversedZ)!=0),
+                int((args.flags&Reset)!=0)));
+            // Exception descriptions may contain file paths or texture labels.
+            // Only export a fixed signal alongside the stage and numeric fields.
+            if(exception) w.append(snprintf(w.text+w.used,sizeof(w.text)-w.used," exception=1"));
+            if(stage!=Payload)
+            {
+                @try
+                {
+                    id<TBEffect> effect=(changed&Temporal)?(id<TBEffect>)temporal:
+                                        (changed&Spatial)?(id<TBEffect>)spatial:(id<TBEffect>)interpolator;
+                    id<TBMotion> vectors=(changed&Temporal)?(id<TBMotion>)temporal:(id<TBMotion>)interpolator;
+                    if(changed&(Temporal|Spatial))
+                    {
+                        w.describe("input",args.source,device,effect.colorTextureUsage);
+                        w.describe("output",args.scaled,device,effect.outputTextureUsage);
+                    }
+                    if(changed&Interpolation)
+                    {
+                        w.describe("real",args.scaled,device,interpolator.colorTextureUsage);
+                        w.describe("previous",args.previous,device,interpolator.colorTextureUsage);
+                        w.describe("middle",args.middle,device,interpolator.outputTextureUsage);
+                    }
+                    if(changed&(Temporal|Interpolation))
+                    {
+                        w.describe("depth",args.depth,device,vectors.depthTextureUsage);
+                        w.describe("motion",args.motion,device,vectors.motionTextureUsage);
+                    }
+                }
+                @catch(id) { /* An unavailable property must not hide the original stage. */ }
+            }
+            for(int bit:featureBits) if(changed&bit)
+                detail(bit).save(bit,args.serial,stage,w.text,int(w.used));
+            w.emit();
+        }
     }
 
     bool supported(Descriptor type,id<MTLDevice> device)
@@ -199,11 +454,6 @@ namespace
         }
     }
 
-    bool valid(Texture t,id<MTLDevice> device,TBSize format)
-    {
-        return t && t.device==device && t.pixelFormat==format && t.textureType==Texture2D &&
-               t.sampleCount==1 && t.width>0 && t.height>0;
-    }
     bool sameSize(Texture a,Texture b) { return a.width==b.width && a.height==b.height; }
     // Validate both offsets before passing a bad projection into MetalFX history.
     bool validJitter(const Frame& args)
@@ -211,11 +461,63 @@ namespace
         return args.jitterX>=-__FLT_MAX__ && args.jitterX<=__FLT_MAX__ &&
                args.jitterY>=-__FLT_MAX__ && args.jitterY<=__FLT_MAX__;
     }
-    bool permits(Texture texture,TBSize required)
+    // Validate the native resource independently of the managed RenderTexture.
+    // A blit cannot repair format, device, sample-count or memoryless mismatches.
+    struct Job
     {
-        const TBSize usage=texture.usage;
-        return usage==0 || (usage&required)==required;
-    }
+        id<MTLDevice> device;
+        id<MTLCommandBuffer> cmd;
+        int stage;
+
+        bool valid(Texture t,TBSize format,int role)
+        {
+            stage=role;
+            if(!t) return false;
+            if(t.device!=device) { stage=WrongDevice; return false; }
+            return t.pixelFormat==format && t.textureType==Texture2D && t.sampleCount==1 &&
+                   t.width>0 && t.height>0 && t.storageMode!=Memoryless && ![t isFramebufferOnly];
+        }
+
+        bool copy(Texture source,Texture target,int operation)
+        {
+            if(source==target) return true;
+            stage=operation;
+            id<TBBlit> blit=[(id<TBCommands>)cmd blitCommandEncoder];
+            if(!blit) return false;
+            @try { [blit copyFromTexture:source toTexture:target]; }
+            @finally { [blit endEncoding]; }
+            return true;
+        }
+
+        // Inputs only require the scaler's minimum usage. The destination
+        // additionally has to be private. Keep a private scratch slot per role
+        // for the lifetime of this scaler and skip copies on compatible paths.
+        bool adapt(Texture& value,Texture& scratch,TBSize required,bool output=false)
+        {
+            stage=output?StageOutput:StageInput;
+            if((!output || value.storageMode==Private) && (value.usage&required)==required)
+                return true;
+            const TBSize format=value.pixelFormat;
+            if(!scratch || !sameSize(value,scratch) || scratch.pixelFormat!=format ||
+               (scratch.usage&required)!=required)
+            {
+                [scratch release];
+                scratch=nullptr;
+                auto type=(Class<TBTextureDescriptor>)objc_getClass("MTLTextureDescriptor");
+                id<TBTextureDescriptor> d=[type texture2DDescriptorWithPixelFormat:format
+                    width:value.width height:value.height mipmapped:false];
+                if(!d) return false;
+                d.storageMode=Private;
+                d.usage=required;
+                scratch=[(id<TBAllocator>)device newTextureWithDescriptor:d];
+                if(!scratch || scratch.storageMode!=Private || (scratch.usage&required)!=required)
+                    return false;
+            }
+            if(!output && !copy(value,scratch,CopyInput)) return false;
+            value=scratch;
+            return true;
+        }
+    };
 
     id<TBDescriptor> makeDescriptor(Descriptor type,const Shape& shape)
     {
@@ -227,56 +529,69 @@ namespace
         return d;
     }
 
-    bool upscale(const Frame& args,id<MTLDevice> device,id<MTLCommandBuffer> cmd)
+    bool upscale(const Frame& args,Job& job)
     {
         Texture input=(Texture)args.source,output=(Texture)args.scaled;
-        if(!valid(input,device,RGBA16Float) || !valid(output,device,RGBA16Float) ||
-           input==output || output.storageMode!=Private ||
+        if(!job.valid(input,RGBA16Float,Colour) || !job.valid(output,RGBA16Float,Destination) ||
+           input==output ||
            input.width>output.width || input.height>output.height) return false;
         Shape shape{input.width,input.height,output.width,output.height,(args.flags&HDR)!=0};
         if(!spatial || scaleShape.differs(shape))
         {
             [spatial release];
             spatial=nullptr;
+            job.stage=Configuration;
             id<TBDescriptor> d=makeDescriptor(spatialClass,shape);
             d.colorProcessingMode=shape.hdr?2:1;
-            spatial=[d newSpatialScalerWithDevice:device];
+            if(!d) return false;
+            job.stage=Creation;
+            spatial=[d newSpatialScalerWithDevice:job.device];
             if(!spatial) return false;
+            job.stage=Bind;
             scaleShape=shape;
             spatial.inputContentWidth=shape.w;
             spatial.inputContentHeight=shape.h;
         }
-        if(!permits(input,spatial.colorTextureUsage) || !permits(output,spatial.outputTextureUsage)) return false;
+        Texture destination=output;
+        job.stage=Bind;
+        if(!job.adapt(input,spatialTextures.colour,spatial.colorTextureUsage) ||
+           !job.adapt(output,spatialTextures.output,spatial.outputTextureUsage,true)) return false;
+        job.stage=Bind;
         spatial.colorTexture=input;
         spatial.outputTexture=output;
-        [spatial encodeToCommandBuffer:cmd];
-        return true;
+        job.stage=Encode;
+        [spatial encodeToCommandBuffer:job.cmd];
+        return job.copy(output,destination,CopyOutput);
     }
 
     // The temporal scaler owns its history. Its colour, depth and motion inputs
     // use the same render grid, with a separate private full-size destination.
-    bool reconstruct(const Frame& args,id<MTLDevice> device,id<MTLCommandBuffer> cmd)
+    bool reconstruct(const Frame& args,Job& job)
     {
         Texture input=(Texture)args.source,output=(Texture)args.scaled;
         Texture motion=(Texture)args.motion,depth=(Texture)args.depth;
-        if(!valid(input,device,RGBA16Float) || !valid(output,device,RGBA16Float) ||
-           !valid(depth,device,R32Float) || !valid(motion,device,RG16Float) ||
-           input==output || output.storageMode!=Private ||
-           input.width>output.width || input.height>output.height ||
-           !sameSize(input,depth) || !sameSize(input,motion) ||
-           !validJitter(args)) return false;
+        if(!job.valid(input,RGBA16Float,Colour) || !job.valid(output,RGBA16Float,Destination) ||
+           input==output || input.width>output.width || input.height>output.height ||
+           !job.valid(depth,R32Float,Depth) || !sameSize(input,depth) ||
+           !job.valid(motion,RG16Float,Motion) || !sameSize(input,motion)) return false;
+        job.stage=Parameters;
+        if(!validJitter(args)) return false;
         Shape shape{input.width,input.height,output.width,output.height,(args.flags&HDR)!=0};
         if(!temporal || temporalShape.differs(shape))
         {
             [temporal release];
             temporal=nullptr;
+            job.stage=Configuration;
             id<TBDescriptor> d=makeDescriptor(temporalClass,shape);
             d.depthTextureFormat=R32Float;
             d.motionTextureFormat=RG16Float;
             // Unity supplies linear colour without a separate exposure texture.
             d.autoExposureEnabled=true;
-            temporal=[d newTemporalScalerWithDevice:device];
+            if(!d) return false;
+            job.stage=Creation;
+            temporal=[d newTemporalScalerWithDevice:job.device];
             if(!temporal) return false;
+            job.stage=Bind;
             temporalShape=shape;
             resetTemporal=true;
             temporal.inputContentWidth=shape.w;
@@ -288,9 +603,13 @@ namespace
             temporal.motionVectorScaleX=float(shape.w)/float(shape.outW);
             temporal.motionVectorScaleY=float(shape.h)/float(shape.outH);
         }
-        if(!permits(input,temporal.colorTextureUsage) || !permits(depth,temporal.depthTextureUsage) ||
-           !permits(motion,temporal.motionTextureUsage) || !permits(output,temporal.outputTextureUsage))
-            return false;
+        Texture destination=output;
+        job.stage=Bind;
+        if(!job.adapt(input,temporalTextures.colour,temporal.colorTextureUsage) ||
+           !job.adapt(depth,temporalTextures.depth,temporal.depthTextureUsage) ||
+           !job.adapt(motion,temporalTextures.motion,temporal.motionTextureUsage) ||
+           !job.adapt(output,temporalTextures.output,temporal.outputTextureUsage,true)) return false;
+        job.stage=Bind;
         temporal.colorTexture=input;
         temporal.depthTexture=depth;
         temporal.motionTexture=motion;
@@ -300,20 +619,23 @@ namespace
         temporal.jitterOffsetX=args.jitterX;
         temporal.jitterOffsetY=args.jitterY;
         temporal.reset=resetTemporal || (args.flags&Reset)!=0;
-        [temporal encodeToCommandBuffer:cmd];
+        job.stage=Encode;
+        [temporal encodeToCommandBuffer:job.cmd];
+        if(!job.copy(output,destination,CopyOutput)) return false;
         resetTemporal=false;
         return true;
     }
 
-    bool generate(const Frame& args,id<MTLDevice> device,id<MTLCommandBuffer> cmd)
+    bool generate(const Frame& args,Job& job)
     {
         Texture color=(Texture)args.scaled,previous=(Texture)args.previous;
         Texture motion=(Texture)args.motion,depth=(Texture)args.depth,output=(Texture)args.middle;
-        if(!valid(color,device,RGBA16Float) || !valid(depth,device,R32Float) ||
-           !valid(motion,device,RG16Float) || !valid(output,device,RGBA16Float) ||
-           !sameSize(color,output) || !sameSize(depth,motion) || color==output ||
-           output.storageMode!=Private || depth.width>color.width || depth.height>color.height)
+        if(!job.valid(color,RGBA16Float,Colour) ||
+           !job.valid(output,RGBA16Float,Destination) || !sameSize(color,output) || color==output ||
+           !job.valid(depth,R32Float,Depth) || depth.width>color.width || depth.height>color.height ||
+           !job.valid(motion,RG16Float,Motion) || !sameSize(depth,motion))
             return false;
+        job.stage=Parameters;
         if(!validJitter(args) ||
            !(args.nearZ>0 && args.farZ>args.nearZ && args.aspect>0 &&
              args.fovRadians>0 && args.fovRadians<3.14159265f && args.deltaSeconds>0)) return false;
@@ -324,21 +646,32 @@ namespace
         {
             [interpolator release];
             interpolator=nullptr;
+            job.stage=Configuration;
             id<TBDescriptor> d=makeDescriptor(interpolationClass,shape);
             d.depthTextureFormat=R32Float;
             d.motionTextureFormat=RG16Float;
-            interpolator=[d newFrameInterpolatorWithDevice:device];
+            if(!d) return false;
+            job.stage=Creation;
+            interpolator=[d newFrameInterpolatorWithDevice:job.device];
             if(!interpolator) return false;
+            job.stage=Bind;
             frameShape=shape;
             resetNext=true;
         }
         const bool reset=resetNext || (args.flags&Reset)!=0;
         if(!previous && reset) previous=color;
-        if(!valid(previous,device,RGBA16Float) || !sameSize(previous,color) ||
+        if(!job.valid(previous,RGBA16Float,Previous) || !sameSize(previous,color) ||
            previous==output || (!reset && previous==color)) return false;
-        if(!permits(color,interpolator.colorTextureUsage) || !permits(previous,interpolator.colorTextureUsage) ||
-           !permits(depth,interpolator.depthTextureUsage) || !permits(motion,interpolator.motionTextureUsage) ||
-           !permits(output,interpolator.outputTextureUsage)) return false;
+        Texture destination=output;
+        const bool repeat=previous==color;
+        job.stage=Bind;
+        if(!job.adapt(color,frameTextures.colour,interpolator.colorTextureUsage) ||
+           (!repeat && !job.adapt(previous,frameTextures.previous,interpolator.colorTextureUsage)) ||
+           !job.adapt(depth,frameTextures.depth,interpolator.depthTextureUsage) ||
+           !job.adapt(motion,frameTextures.motion,interpolator.motionTextureUsage) ||
+           !job.adapt(output,frameTextures.output,interpolator.outputTextureUsage,true)) return false;
+        if(repeat) previous=color;
+        job.stage=Bind;
 
         interpolator.colorTexture=color;
         interpolator.prevColorTexture=previous;
@@ -356,47 +689,60 @@ namespace
         interpolator.jitterOffsetX=args.jitterX;
         interpolator.jitterOffsetY=args.jitterY;
         interpolator.shouldResetHistory=reset;
-        [interpolator encodeToCommandBuffer:cmd];
+        job.stage=Encode;
+        [interpolator encodeToCommandBuffer:job.cmd];
+        if(!job.copy(output,destination,CopyOutput)) return false;
         resetNext=false;
         return true;
     }
 
+    void run(const Frame& args,Job& job,int bit,bool (*effect)(const Frame&,Job&))
+    {
+        job.stage=Unexpected;
+        @try
+        {
+            const bool ok=effect(args,job);
+            if(ok) record(bit,0,args.serial);
+            else fault(args,bit,job.stage,nullptr,job.device);
+        }
+        @catch(id e) { fault(args,bit,job.stage,e,job.device); }
+    }
+
     void execute(const Frame& args)
     {
+        if(args.serial<firstSerial(snapshot())) return;
         int requested=args.flags&Features;
         if(serial!=args.serial) { clearEffects(); serial=args.serial; }
         if(!(requested&Interpolation)) resetNext=true;
         if(!(requested&Temporal)) resetTemporal=true;
         // Temporal owns the scaled output and cannot share this event with other effects.
-        if((requested&Temporal) && requested!=Temporal) { record(Temporal,false); return; }
+        if((requested&Temporal) && requested!=Temporal) { fault(args,Temporal,Parameters); return; }
         requested&=~(readState()>>8);
         if(!requested) return;
         const int supportedMask=__atomic_load_n(&capabilities,__ATOMIC_ACQUIRE);
-        if(requested&~supportedMask) record(requested&~supportedMask,false);
+        if(requested&~supportedMask) fault(args,requested&~supportedMask,NoDevice);
         requested&=supportedMask;
         if(!requested) return;
-        // MetalFX makes its own encoders. Never commit or present Unity's command buffer here.
+        // MetalFX and the optional blits make their own encoders. Never commit
+        // or present Unity's command buffer here.
         metal.endEncoder();
         id<MTLCommandBuffer> cmd=metal.buffer();
         id<MTLDevice> device=metal.device();
-        if(!cmd || !device) { record(requested,false);return; }
-        if(requested&Temporal)
+        if(!device) { fault(args,requested,NoDevice);return; }
+        if(!cmd)
         {
-            @try { record(Temporal,reconstruct(args,device,cmd)); }
-            @catch(id) { record(Temporal,false); }
+            // Unity has already filled the fallback images. Do not interpolate
+            // across the gap, and allow two transient misses during activation.
+            invalidateHistory();
+            if(++missingBuffers>=3) fault(args,requested,NoBuffer,nullptr,device);
             return;
         }
-        if(requested&Spatial)
-        {
-            @try { record(Spatial,upscale(args,device,cmd)); }
-            @catch(id) { record(Spatial,false); }
-        }
-        if(requested&Interpolation)
-        {
-            // The caller prefilled scaled and middle, so an independent stage can still run.
-            @try { record(Interpolation,generate(args,device,cmd)); }
-            @catch(id) { record(Interpolation,false); }
-        }
+        missingBuffers=0;
+        Job job{device,cmd,Unexpected};
+        if(requested&Temporal) run(args,job,Temporal,reconstruct);
+        if(requested&Spatial) run(args,job,Spatial,upscale);
+        // The caller prefilled scaled and middle, so an independent stage can still run.
+        if(requested&Interpolation) run(args,job,Interpolation,generate);
     }
 
     void drop(Frame* frame)
@@ -421,7 +767,7 @@ namespace
                 if(eventId==0) clearEffects();
                 else if(eventId==1 && frame) execute(*frame);
             }
-            @catch(id) { if(frame) record(frame->flags&Features,false); }
+            @catch(id e) { if(frame) fault(*frame,frame->flags&Features,Unexpected,e); }
             @finally { drop(frame); }
         }
     }
@@ -430,6 +776,7 @@ namespace
 extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginLoad(IUnityInterfaces* interfaces)
 {
     registry=interfaces;
+    logger=registry?registry->Get<IUnityLog>():nullptr;
     graphics=registry?registry->Get<IUnityGraphics>():nullptr;
     if(graphics) graphics->RegisterDeviceEventCallback(deviceEvent);
     deviceEvent(kUnityGfxDeviceEventInitialize);
@@ -439,6 +786,7 @@ extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginUnload()
 {
     if(graphics) graphics->UnregisterDeviceEventCallback(deviceEvent);
     deviceEvent(kUnityGfxDeviceEventShutdown);
+    logger=nullptr;
     graphics=nullptr;
     registry=nullptr;
 }
@@ -449,6 +797,29 @@ extern "C" UNITY_INTERFACE_EXPORT int TBMetalCapabilities()
 }
 extern "C" UNITY_INTERFACE_EXPORT int TBMetalFrameSize() { return int(sizeof(Frame)); }
 extern "C" UNITY_INTERFACE_EXPORT int TBMetalState() { return readState(); }
+// Returns a single failure stage for one feature. Idle and encoded both return 0.
+extern "C" UNITY_INTERFACE_EXPORT int TBMetalFault(int feature)
+{
+    if(feature!=Spatial && feature!=Temporal && feature!=Interpolation) return 0;
+    const int value=code(snapshot(),feature);
+    return value==Encoded?0:value;
+}
+
+// Copy a single feature's sanitized ASCII warning, excluding the NUL from
+// the return count. No file I/O, allocation, or waiting for a render callback.
+extern "C" UNITY_INTERFACE_EXPORT int TBMetalDetails(int feature,char* dst,int size)
+{
+    if(!dst || size<=0) return 0;
+    dst[0]=0;
+    if(size==1 || (feature!=Spatial && feature!=Temporal && feature!=Interpolation)) return 0;
+    return detail(feature).read(feature,dst,size);
+}
+
+// Pass the first serial of the new presentation, before submitting any of its events.
+extern "C" UNITY_INTERFACE_EXPORT void TBMetalRetry(int features,int firstSerial)
+{
+    retry(features,firstSerial);
+}
 extern "C" UNITY_INTERFACE_EXPORT void* TBMetalGetEvent()
 {
     UnityRenderingEventAndData callback=renderEvent;
@@ -461,7 +832,7 @@ extern "C" UNITY_INTERFACE_EXPORT void* TBMetalPrepare(const Frame* args)
 {
     if(!args || !(args->flags&Features)) return nullptr;
     Frame* f=static_cast<Frame*>(malloc(sizeof(Frame)));
-    if(!f){ record(args->flags&Features,false);return nullptr; }
+    if(!f){ fault(*args,args->flags&Features,Payload);return nullptr; }
     *f=*args;
     f->source=f->scaled=f->previous=f->depth=f->motion=f->middle=nullptr;
     @try
@@ -475,9 +846,9 @@ extern "C" UNITY_INTERFACE_EXPORT void* TBMetalPrepare(const Frame* args)
         f->middle=[(id<TBReference>)args->middle retain];
         return f;
     }
-    @catch(id)
+    @catch(id e)
     {
-        record(args->flags&Features,false);
+        fault(*args,args->flags&Features,Payload,e);
         drop(f);
         return nullptr;
     }
