@@ -64,6 +64,46 @@ namespace Tidebreak.Tests
             finally { app.Act(Op.Home); }
         }
 
+        [UnityTest]
+        public IEnumerator MobileSetupIsLocalAndRestoresDesktopPacing()
+        {
+            if(!Application.isBatchMode) Assert.Ignore("Needs the loopback-only fixture.");
+            int rate=Application.targetFrameRate,sync=QualitySettings.vSyncCount;
+            int interval=UnityEngine.Rendering.OnDemandRendering.renderFrameInterval;
+            bool pause=AudioListener.pause;
+            app.Act(Op.Local);
+            try
+            {
+                app.Act(Op.Mobile);
+                yield return null;
+                ExpectLan(LanRole.Mobile);
+                Assert.IsFalse(app.MobileServing);
+                Assert.AreEqual(0,app.Lens.cullingMask);
+                Assert.IsTrue(AudioListener.pause);
+                app.Act(Op.Start);
+                app.Act(Op.RefreshRooms);
+                yield return null;
+                yield return null;
+                ExpectLan(LanRole.Mobile);
+                Assert.IsNull(app.Current);
+                Assert.IsFalse(app.MobileServing);
+                Assert.AreEqual(0,QualitySettings.vSyncCount);
+                Assert.LessOrEqual(Application.targetFrameRate,12);
+                app.Act(Op.Back);
+                yield return null;
+                ExpectLan(LanRole.Choose);
+                Assert.AreEqual(rate,Application.targetFrameRate);
+                Assert.AreEqual(sync,QualitySettings.vSyncCount);
+                Assert.AreEqual(interval,UnityEngine.Rendering.OnDemandRendering.renderFrameInterval);
+                Assert.AreEqual(pause,AudioListener.pause);
+                Assert.AreNotEqual(0,app.Lens.cullingMask);
+                app.Act(Op.LanHost);
+                yield return null;
+                ExpectLan(LanRole.Host);
+            }
+            finally {app.Act(Op.Home);}
+        }
+
         /// <summary>Use the real pointer, UDP listener and HTTP join, with no machine address or paste input.</summary>
         [UnityTest]
         public IEnumerator AClickOnTheFirstListingJoinsItsCourse()

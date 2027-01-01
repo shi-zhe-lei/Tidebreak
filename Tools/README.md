@@ -43,7 +43,7 @@ Mac 版同时包含 Intel 和 Apple 芯片代码。构建后写入局域网用�
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。1.10.0 与 1.9.0 的房间发现和比赛使用协议 v5，无法兼容旧路线。请同步构建 Windows、Mac 和网页版本。桌面版可建房，网页版只能加入，用浏览器打开完整邀请网址即可自动连接。
+输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。1.11.0、1.10.0 与 1.9.0 的房间发现和比赛使用协议 v5，无法兼容旧路线。请同步构建 Windows、Mac 和网页版本。桌面版可建房，网页版只能加入，用浏览器打开完整邀请网址即可自动连接。
 
 以下[回环联机示例](../Assets/Tidebreak/Tests/README.md)会启动两个桌面进程，检查两场三队比赛。
 
@@ -101,6 +101,8 @@ python Tools/preview.py Builds/Film Builds/Gameplay.mp4
 ```
 
 为每次录制另选空目录和文件名。`-tideextras 1` 录制 14 秒的机库与冲线回放，`-tideextras 2` 录制 30 秒的远航杯，`-tideextras 3` 录制 14 秒的飞船特写与座舱。混音脚本按录制的提示轨选择对应配乐。
+
+在桌面构建的截图命令后加 `-tideshare 8`，保留 `-batchmode` 和图形设备，确保同级有配套的 `Web` 目录。服务仅绑定回环地址，保留 8 秒供下载校验，再用模拟手机检查配对、设置、预览与返回比赛。日志中查找 `TIDEBREAK_SHARE Complete`。在仓库根目录运行 `node Tools/mobile_preview_test.cjs`，使用 Node.js 18 或更新版本检查画布取帧、取消和后台暂停。真机扫码与浏览器兼容性需另测。
 
 在截图命令后追加 `-tidecraft 1` 查看六套涂装、特写和四种驾驶视角，追加 `-tidevista 1` 检查远航杯，或用 `-tidevista classic` 检查重绘后的赤焰海峡和极光冰港。用 `-tidevista all` 覆盖全部六站。该命令逐站采集从发艇到冲线回放的画面，遇到未完赛或撞障会报错。使用 `-tidecourse 0` 到 `-tidecourse 5` 选择起始赛道或单条性能测试的场地。用 2∶1 画幅执行 `-tidecapture Builds/Cards -tidecards 1` 重新渲染六张无界面实景图。将 `-tidecards 1` 改为 `-tidecards survey` 还会每站多输出四张地标近景，便于检查水岸交界和远景轮廓。确认 `Coasts.png` 中没有倒计时或仪表，再将变更的 512 × 256 图块写入 Resources 下的同名图集，整张图集保留 1024 × 768，导入时关闭二次幂缩放并保留多级纹理。
 

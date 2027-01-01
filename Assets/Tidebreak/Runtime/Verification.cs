@@ -71,6 +71,7 @@ namespace Tidebreak
             yield return null;
             if(Option("-tideadapters")!=null)
                 Debug.Log("TIDEBREAK_LAN adapters="+(LanAdapter.Available().Count-1));
+            else if(Option("-tideshare")!=null) yield return ShareCheck();
             else if(film!=null) yield return RecordPreview(film);
             else if(host!=null || client!=null) yield return NetworkCheck(host,client);
             else if(level!=null) yield return Benchmark(prefs.Quality);
@@ -588,6 +589,89 @@ namespace Tidebreak
             if(changed<Math.Min(12,Math.Max(1,n/8))) throw new InvalidOperationException("No changing image from GPU readback.");
             Debug.Log($"TIDEBREAK_BENCH {Screen.width}x{Screen.height} scale={world.Ocean.RenderScale:F3} mirror={world.Ocean.MirrorWidth} quality={prefs.Quality} msaa={surface.antiAliasing} changed={changed} frames={n} elapsed={clock.Elapsed.TotalSeconds:F2} fps={n/clock.Elapsed.TotalSeconds:F1} {series.Summary(clock.Elapsed.TotalSeconds)} run={run.Race.Time:F1}");
             Capture("bench"+preset);
+        }
+
+        /// <summary>Exercise the desktop and a simulated phone over loopback only, with a quiet interval for profiling.</summary>
+        IEnumerator ShareCheck()
+        {
+            if(!Application.isBatchMode || captureRoot==null) throw new InvalidOperationException("Batch capture required.");
+            hold=true;
+            void Check(bool ok,string why)
+            {
+                if(!ok) throw new InvalidOperationException("Mobile share: "+why);
+            }
+            int rate=Application.targetFrameRate,mask=Lens.cullingMask;
+            Act(Op.Local);
+            yield return Shot("roles");
+            Act(Op.Mobile);
+            MobilePacing(true);
+            yield return null;yield return null;
+            CheckLanRole(LanRole.Mobile);
+            Check(!MobileServing && mobileIdle && Lens.cullingMask==0,"setup");
+            Capture("setup");
+            Act(Op.ShareMobile);
+            yield return null;
+            Check(MobileServing && mobile.Match==null && adapter=="127.0.0.1" && server==null && run==null,"loopback Web export "+problem);
+            Capture("scan");
+            Debug.Log("TIDEBREAK_SHARE "+mobileUrl);
+            double until=Now+Mathf.Clamp(int.TryParse(Option("-tideshare"),out int seconds)?seconds:4,2,60);
+            int ticks=0;
+            while(Now<until) {ticks++;yield return null;}
+            Debug.Log($"TIDEBREAK_SHARE_IDLE ticks={ticks} files={mobile.Completed} bytes={mobile.BytesSent} mirror={world.Ocean.MirrorWidth}");
+            Check(world.Ocean.MirrorWidth==0 && !Hosting && !Online && !discoveryFailed,"idle");
+            using var client=PhonePeer.From(mobileUrl);
+            var options=new Preferences{Quality=1,View=2,Language=1};
+            client.Pair();
+            IEnumerator WaitUntil(Func<bool> done)
+            {
+                double timeout=Now+9;
+                while(!done() && Now<timeout) {client.Tick(Now,options);yield return null;}
+                Check(done(),"pair / data timeout "+client.Message);
+                yield return null;
+            }
+            yield return WaitUntil(()=>waiting && shownSession!=0);
+            Check(client.Code==mobile.Channel.Code && !client.Sharing,"pending");
+            Capture("request");
+            Act(Op.AllowMobile);
+            yield return WaitUntil(()=>client.Linked && profile!=null);
+            Check(!client.Sharing && !watching && profile.Quality==1 && profile.View==2,"settings received");
+            Capture("linked");
+            Act(Op.PreviewMobile);
+            yield return WaitUntil(()=>client.Sharing);
+            // Feed a real image through the binary POST path without recording the device desktop.
+            var still=RenderTexture.GetTemporary(480,270,0,RenderTextureFormat.ARGB32);
+            var prior=RenderTexture.active;
+            var picture=new Texture2D(480,270,TextureFormat.RGB24,false);
+            Graphics.Blit(Resources.Load<Texture2D>("Coasts"),still);
+            RenderTexture.active=still;
+            picture.ReadPixels(new Rect(0,0,480,270),0,0);
+            var jpeg=picture.EncodeToJPG(70);
+            RenderTexture.active=prior;RenderTexture.ReleaseTemporary(still);Destroy(picture);
+            yield return client.SampleFrame(jpeg);
+            yield return WaitUntil(()=>lastPicture!=null);
+            Capture("preview");
+            Act(Op.PreviewMobile);
+            yield return WaitUntil(()=>!client.Sharing && !lastPicture);
+            Act(Op.MobileQuality);
+            yield return WaitUntil(()=>client.Offer!=null);
+            Check(options.Quality==1 && client.Offer.Quality==2,"approval required");
+            client.Apply(options);client.Resolve(true);
+            yield return WaitUntil(()=>sentChange==0 && profile.Quality==2);
+            Act(Op.MobileMute);
+            yield return WaitUntil(()=>client.Offer!=null);
+            client.Resolve(false);
+            yield return WaitUntil(()=>sentChange==0 && seenAck<0);
+            Check(!options.Muted,"rejected change");
+            yield return client.Leave();
+            yield return null;yield return null;
+            Check(shownSession==0 && MobileServing,"phone left");
+            Act(Op.Back);
+            yield return null;
+            CheckLanRole(LanRole.Choose);
+            Check(!MobileServing && !mobileIdle && Lens.cullingMask==mask && Application.targetFrameRate==rate,"resume rendering");
+            Act(Op.Back);Act(Op.Start);
+            yield return Shot("resume");
+            Debug.Log("TIDEBREAK_SHARE Complete");
         }
 
         /// <summary>Before a room opens, only the join page may own a discovery listener.</summary>

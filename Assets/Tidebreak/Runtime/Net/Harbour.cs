@@ -78,8 +78,8 @@ namespace Tidebreak.Net
     }
 
     /// <summary>
-    /// Private LAN HTTP transport for a native room. Workers only read fixed game files and enqueue inputs.
-    /// Unity objects, time and the race are confined to the main thread.
+    /// Private LAN transport. Solo shares five fixed Web files and an optional paired phone channel.
+    /// Only a room can enqueue inputs for the Unity thread.
     /// </summary>
     public sealed class Harbour : IDisposable
     {
@@ -95,7 +95,7 @@ namespace Tidebreak.Net
             public FileSource(string path,string mime) {Path=path; Mime=mime;}
         }
 
-        readonly ConcurrentQueue<Message> inbox=new();
+        readonly ConcurrentQueue<Message> inbox;
         readonly Dictionary<string,FileSource> files=new(StringComparer.Ordinal);
         readonly TcpListener listener;
         readonly LanAdapter network;
@@ -104,22 +104,43 @@ namespace Tidebreak.Net
         readonly HashSet<TcpClient> active=new();
         readonly string host;
         volatile bool closing;
+        volatile Exception fault;
+        long bytesSent;
+        int transfers,completed;
         public readonly Room Match;
+        internal readonly MobileChannel Channel;
         public readonly int Port;
         public bool WebReady=>files.ContainsKey("/");
-        public string Url=>"http://"+host+"/?join="+Match.Code;
-        public Exception Fault {get;private set;}
+        public string Url=>"http://"+host+"/"+(Match==null?"?m":"?join="+Match.Code);
+        public Exception Fault=>fault;
+        /// <summary>File GETs in progress. A browser normally requests several files in parallel.</summary>
+        public int Transfers=>Volatile.Read(ref transfers);
+        /// <summary>File bytes written to client sockets since startup, including partial transfers.</summary>
+        public long BytesSent=>Interlocked.Read(ref bytesSent);
+        /// <summary>Completed GETs count individual files, not connected players.</summary>
+        public int Completed=>Volatile.Read(ref completed);
 
-        /// <summary>Only the exported index and the four known Unity payloads can be served.</summary>
+        /// <summary>Serve the standalone browser game without a lobby, discovery or Unity update loop.</summary>
+        public static Harbour ServeSolo(LanAdapter adapter,string webFolder)=>
+            new Harbour(adapter,webFolder,null);
+
+        /// <summary>A native room can operate without the optional browser build.</summary>
         public Harbour(Room match,LanAdapter adapter,string webFolder)
+            :this(adapter,webFolder,match??throw new ArgumentNullException(nameof(match))) { }
+
+        Harbour(LanAdapter adapter,string webFolder,Room match)
         {
             Match=match;network=adapter;
+            if(match!=null) inbox=new ConcurrentQueue<Message>();
+            else if(!Directory.Exists(webFolder)) throw new DirectoryNotFoundException("Missing Web folder.");
+            else Channel=new MobileChannel();
             if(!string.IsNullOrEmpty(webFolder))
             {
                 void Add(string url,string local,string mime)
                 {
                     string path=Path.Combine(webFolder,local);
                     if(File.Exists(path)) files[url]=new FileSource(path,mime);
+                    else if(match==null) throw new FileNotFoundException("Missing Web file.",path);
                 }
                 Add("/Build/Tidebreak.loader.js","Build/Tidebreak.loader.js","application/javascript");
                 Add("/Build/Tidebreak.framework.js","Build/Tidebreak.framework.js","application/javascript");
@@ -132,14 +153,16 @@ namespace Tidebreak.Net
                 Port=Wire.DefaultPort+n;
                 listener=new TcpListener(network.Address,Port);
                 try { listener.Start(16); break; }
-                catch(SocketException ex) when(ex.SocketErrorCode==SocketError.AddressAlreadyInUse && n<9)
+                catch(SocketException ex)
                 {
                     listener.Stop();
+                    if(ex.SocketErrorCode!=SocketError.AddressAlreadyInUse || n==9) throw;
                 }
             }
             host=network.Address+":"+Port;
-            accept=new Thread(AcceptLoop){IsBackground=true,Name="Tidebreak lobby"};
-            accept.Start();
+            accept=new Thread(AcceptLoop){IsBackground=true,Name=match==null?"Tidebreak mobile":"Tidebreak lobby"};
+            try { accept.Start(); }
+            catch { listener.Stop();throw; }
         }
 
         void AcceptLoop()
@@ -148,7 +171,7 @@ namespace Tidebreak.Net
             {
                 TcpClient peer;
                 try { peer=listener.AcceptTcpClient(); }
-                catch(SocketException e) { if(!closing) Fault=e; return; }
+                catch(SocketException e) { if(!closing) fault=e; return; }
                 catch(ObjectDisposedException) when(closing) {return;}
                 lock(gate)
                 {
@@ -185,6 +208,10 @@ namespace Tidebreak.Net
                 string[] lines=Encoding.ASCII.GetString(data,0,end-4).Split(new[]{"\r\n"},StringSplitOptions.None);
                 var start=lines[0].Split(' ');
                 if(start.Length!=3 || (start[2]!="HTTP/1.1" && start[2]!="HTTP/1.0")) return;
+                string route=start[1].Split('?')[0];
+                bool mobile=Channel!=null && start[0]=="POST";
+                bool frame=mobile && route=="/frame";
+                int limit=frame?32+MobileChannel.MaxFrame:1_024;
                 int size=-1;bool hasHost=false;
                 for(int i=1;i<lines.Length;i++)
                 {
@@ -199,18 +226,27 @@ namespace Tidebreak.Net
                     }
                     if(field=="origin" && value!="http://"+host) return;
                     if(field=="transfer-encoding") return;
-                    if(field=="content-length" && (size!=-1 || !int.TryParse(value,out size) || size<0 || size>1_024)) return;
+                    if(field=="content-length" && (size!=-1 || !int.TryParse(value,out size) || size<0 || size>limit)) return;
                 }
                 if(!hasHost) return;
-                string route=start[1].Split('?')[0];
-                if(start[0]=="POST" && route=="/sync")
+                if(frame)
                 {
-                    if(size<=0 || end+size>data.Length || inbox.Count>=24) return;
-                    while(length<end+size)
+                    bool accepted=size>=36 && ReceiveFrame(stream,data,end,length-end,size);
+                    Header(stream,accepted?200:404,"text/plain",0);
+                }
+                else if(mobile && route=="/mobile")
+                {
+                    if(size<=0 || end+size>data.Length || !ReadThrough(stream,data,length,end+size)) return;
+                    var reply=Channel.Exchange(Encoding.ASCII.GetString(data,end,size));
+                    var answer=Encoding.ASCII.GetBytes(reply);
+                    Header(stream,200,"text/plain",answer.Length);
+                    stream.Write(answer,0,answer.Length);
+                }
+                else if(Match!=null && start[0]=="POST" && route=="/sync")
+                {
+                    if(size<=0 || end+size>data.Length || inbox.Count>=24 || !ReadThrough(stream,data,length,end+size))
                     {
-                        int n=stream.Read(data,length,end+size-length);
-                        if(n==0) return;
-                        length+=n;
+                        return;
                     }
                     var job=new Message { Input=Encoding.UTF8.GetString(data,end,size) };
                     lock(job)
@@ -226,15 +262,62 @@ namespace Tidebreak.Net
                 {
                     using var output=File.OpenRead(file.Path);
                     Header(stream,200,file.Mime,output.Length);
-                    if(start[0]=="GET") output.CopyTo(stream,65_536);
+                    if(start[0]=="GET") SendFile(output,stream);
                 }
                 else Header(stream,404,"text/plain",0);
             }
+            catch(FileNotFoundException e) { if(Match==null) fault=e; }
+            catch(DirectoryNotFoundException e) { if(Match==null) fault=e; }
+            catch(UnauthorizedAccessException e) { if(Match==null) fault=e; }
             catch(IOException) { /* A peer can close a loading tab before a complete response. */ }
             catch(SocketException) { /* Peers may leave while connecting. */ }
             catch(ObjectDisposedException) when(closing) { }
             catch(InvalidOperationException) when(closing || !peer.Connected) { }
             finally {lock(gate) active.Remove(peer);peer.Close();}
+        }
+
+        static bool ReadThrough(NetworkStream stream,byte[] buffer,int offset,int end)
+        {
+            while(offset<end)
+            {
+                int n=stream.Read(buffer,offset,end-offset);
+                if(n==0) return false;
+                offset+=n;
+            }
+            return true;
+        }
+
+        /// <summary>Read just the token before allocating the bounded single-use image buffer.</summary>
+        bool ReceiveFrame(NetworkStream stream,byte[] data,int offset,int buffered,int size)
+        {
+            var id=new byte[32];
+            int have=Math.Min(id.Length,buffered);
+            Buffer.BlockCopy(data,offset,id,0,have);
+            if(!ReadThrough(stream,id,have,id.Length)) return false;
+            int ticket=Channel.FrameTicket(Encoding.ASCII.GetString(id));
+            if(ticket==0) return false;
+            var jpeg=new byte[size-id.Length];
+            int bytes=Math.Min(jpeg.Length,buffered-have);
+            if(bytes>0) Buffer.BlockCopy(data,offset+have,jpeg,0,bytes);
+            return ReadThrough(stream,jpeg,bytes,jpeg.Length) && Channel.OfferFrame(ticket,jpeg);
+        }
+
+        /// <summary>Stream fixed-size chunks on demand. No asset-sized buffers or idle progress timers.</summary>
+        void SendFile(FileStream source,NetworkStream target)
+        {
+            Interlocked.Increment(ref transfers);
+            try
+            {
+                var chunk=new byte[(int)Math.Min(65_536,source.Length)];
+                int count;
+                while((count=source.Read(chunk,0,chunk.Length))>0)
+                {
+                    target.Write(chunk,0,count);
+                    Interlocked.Add(ref bytesSent,count);
+                }
+                if(source.Position==source.Length) Interlocked.Increment(ref completed);
+            }
+            finally { Interlocked.Decrement(ref transfers); }
         }
 
         static int Max(int a,int b)=>a>b?a:b;
@@ -251,6 +334,7 @@ namespace Tidebreak.Net
         /// <summary>At most 24 control messages are admitted per frame.</summary>
         public void Pump(double now)
         {
+            if(inbox==null) return;
             for(int j=0;j<24 && inbox.TryDequeue(out var msg);j++)
             {
                 lock(msg)
@@ -265,9 +349,9 @@ namespace Tidebreak.Net
         public void Dispose()
         {
             if(closing) return;
-            closing=true;listener.Stop();
+            closing=true;Channel?.Close();listener.Stop();
             lock(gate) foreach(var peer in active) peer.Close();
-            while(inbox.TryDequeue(out var msg)) lock(msg) Monitor.Pulse(msg);
+            if(inbox!=null) while(inbox.TryDequeue(out var msg)) lock(msg) Monitor.Pulse(msg);
             if(accept.IsAlive) accept.Join(300);
         }
     }

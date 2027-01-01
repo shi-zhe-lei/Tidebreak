@@ -177,7 +177,7 @@ namespace Tidebreak
             primed=false;
         }
 
-        void Detach()
+        internal void Detach()
         {
             if(subscribed) RenderPipelineManager.beginCameraRendering-=Enqueue;
             subscribed=false;

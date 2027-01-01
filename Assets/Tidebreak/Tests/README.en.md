@@ -13,6 +13,16 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## 1.11.0 verification results
+
+Windows, Unity 6000.6.3f1. All 496 EditMode and 41 PlayMode tests passed.
+
+- [Serving](EditMode/SoloServerChecks.cs) and [phone link](EditMode/PhoneChecks.cs) tests cover transfers, pairing, expiry, disconnect, image upload and approval or rejection of individual changes. [Profile tests](EditMode/MobileProfileChecks.cs) cover three isolated slots, legacy options, invalid data and progress preservation. [Panel tests](EditMode/MobilePanelChecks.cs) cover multiple screen sizes.
+- The Windows player ran `-tideshare 21` at 1440 × 900. All five downloads over loopback matched the exported SHA-256 hashes, totaling 79,081,526 bytes. An independent reference matched all 1,089 QR modules including the quiet zone. A simulated phone paired, sent a JPEG, approved quality, declined mute and disconnected. The PC resumed a six-boat race. Existing two-player LAN discovery and racing also passed on loopback.
+- The waiting page recorded 253 updates in 21 seconds with zero mirror width. Before downloads, the process used about 0.156 CPU seconds over 12 seconds, about 0.08% of total capacity on this 16-thread PC, with a 637 MiB working set. This short batch run keeps scene assets in memory. GPU power, preview load and sustained resource use were not measured.
+- The [Web preview test](../../../Tools/mobile_preview_test.cjs) uses a mock canvas for dimensions, size limits, concurrency, timeouts, backgrounding and stale callbacks. A separate WebGL race driver used the production capture function in headless Chromium on Windows. A simulated server paired, requested mute, verified approval and received 31 distinct 480 × 267 JPEGs before disconnect. A separate loopback replay sent all 31 to the Windows player’s service module. Dimensions and hashes matched.
+- Windows, Mac and Web builds succeeded. Physical phones, Mac runtime and cross-device Wi-Fi remain untested.
+
 ## 1.10.0 verification results
 
 Windows, Unity 6000.6.3f1, GeForce RTX 3070 Laptop GPU. All 468 EditMode and 40 PlayMode checks passed.

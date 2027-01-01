@@ -118,6 +118,20 @@ namespace Tidebreak
             Pt(x+slant,y,c);Pt(x+w+slant,y,c);Pt(x+w,y+h,c);Pt(x,y+h,c);brush.QuadIndex(i);
         }
 
+        /// <summary>Use a separate atlas range so only the consented preview quad reads the phone texture.</summary>
+        internal void MobileFrame(Texture2D frame,float x,float y,float w,float h)
+        {
+            paint.SetTexture("_Phone",frame);
+            if(!frame) return;
+            float scale=Min(w/frame.width,h/frame.height);
+            float dw=frame.width*scale,dh=frame.height*scale;
+            x+=(w-dw)*.5f;y+=(h-dh)*.5f;
+            int i=brush.Points.Count;
+            Pt(x,y,Milk,4,1);Pt(x+dw,y,Milk,5,1);
+            Pt(x+dw,y+dh,Milk,5,0);Pt(x,y+dh,Milk,4,0);
+            brush.QuadIndex(i);
+        }
+
         /// <summary>Fit one of six live course stills to a card, using a separate UV range in the same draw.</summary>
         public void Postcard(int id,float x,float y,float w,float h)
         {

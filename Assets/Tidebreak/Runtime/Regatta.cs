@@ -23,6 +23,7 @@ namespace Tidebreak
         readonly DesktopWindow desktop=new DesktopWindow();
         readonly HangarPhoto photo=new();
 #endif
+        PhonePeer phone;
         Flotilla world;
         Deck deck;
         Radio radio;
@@ -59,6 +60,7 @@ namespace Tidebreak
             prefs.ApplyDisplay(world.Ocean,loadSettings);
             GoHome();
             InitializeNetwork();
+            if(Browser) phone=PhonePeer.From(Application.absoluteURL);
             stats.Reset();
             Debug.Log($"TIDEBREAK_BOOT {Track.Spec.Code} {Track.Length}m {SystemInfo.graphicsDeviceName} hdr={Horizon.HdrAvailable}");
         }
@@ -195,7 +197,8 @@ namespace Tidebreak
             switch(page)
             {
                 case Page.Atlas: deck.Atlas(tracks);break;
-                case Page.Home: deck.Home(Track,Time.unscaledTime,personal);break;
+                case Page.Home: deck.Home(Track,Time.unscaledTime,personal,phone);break;
+                case Page.Phone: deck.PhonePanel(phone);break;
                 case Page.Race:
                     deck.RaceHud(run,world,cup,helm.Touch,false);
                     if(helm.Touch) deck.TouchPad(run.Race.Me.Energy,run.Race.Me.Boost);
@@ -223,6 +226,8 @@ namespace Tidebreak
             }
             if(page!=Page.Replay && page!=Page.Atlas && (page==Page.Race || page==Page.Home || page==Page.Hangar || !deck.IsCompact))
                 deck.Stats(stats,world.Ocean,peer?.Ping??(Hosting?0:-1),page==Page.Race);
+            if(phone!=null && page!=Page.Phone && page!=Page.Home && phone.Active)
+                deck.PhoneStatus(phone);
             if(helm.PadCursor) deck.CursorMark();
             deck.End();
             radio.Mix(dt,run,page==Page.Race && run!=null || clip!=null && !clip.Paused,
@@ -238,6 +243,9 @@ namespace Tidebreak
             if(!testing && page==Page.Hangar && UnityEngine.InputSystem.Keyboard.current?.f9Key.wasPressedThisFrame==true)
                 photo.Toggle(Lens,transform);
 #endif
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if(mobileIdle) { MobileTick(dt);return; }
+#endif
             if(!testing) prefs.UpdateRate();
             stats.Tick(prefs.Stats==2);
             helm.Read(dt,page==Page.Race);
@@ -248,6 +256,7 @@ namespace Tidebreak
             if(helm.Touch && page==Page.Race) deck.ReadTouch(ref input);
             else deck.Drive.Reset();
             if(diagnostic) TestInput(ref input,ref dt);
+            phone?.Tick(Now,prefs);
             HandleAddress();
             Simulate(dt,input);
             Draw(dt);
@@ -262,12 +271,16 @@ namespace Tidebreak
         void OnApplicationFocus(bool focused)
         {
             if(!focused) deck?.Drive.Reset();
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if(mobileIdle) { MobilePacing(focused);return; }
+#endif
             if(focused && !testing) prefs?.UpdateRate(true);
             if(!focused && !testing && !Online && page==Page.Race) page=Page.Pause;
         }
 
         void OnDestroy()
         {
+            phone?.Dispose();
             Disconnect(false);
             UnbindKeyboard();
             #if UNITY_STANDALONE && !UNITY_EDITOR

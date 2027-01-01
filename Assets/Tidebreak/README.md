@@ -98,6 +98,13 @@
 
 [Story](Runtime/Core/Story.cs) 为经典杯的每个海域设置一段黄帆航道。艇贴近水面且玩家松开油门与冲刺，累计满约一秒时，[Radio](Runtime/Radio.cs) 压低环境声，播放线索。靠岸时有对应文字，漏听可继续。在结尾留下的节奏只存相对毫秒数，不调用麦克风。
 
+## 手机单机
+
+- [服务页面](Runtime/MobileShare.cs)在点开启前不监听。退出时恢复声音、场景、帧率与后台策略。页面静止时保留上一帧，前台每秒检查 12 次输入，后台 2 次。场景仍留在内存。
+- [Harbour](Runtime/Net/Harbour.cs) 在所选 IPv4 网卡的 37691–37700 中选择一个 TCP 端口。从同级 `Web` 目录流式提供网页与四个构建文件，不开比赛房间、发现广播或比赛同步。二维码使用 [LocalQr](Runtime/Interface/LocalQr.cs) 本地生成。
+- [PhonePeer](Runtime/Net/PhonePeer.cs) 只接受本地 `/?m` 入口。手机发起配对，电脑确认后才交换 [配置](Runtime/Interface/MobileProfile.cs)。[MobileChannel](Runtime/Net/MobileChannel.cs) 只维护一台手机，15 秒无心跳后释放。电脑保存三份独立设置，提议由手机决定是否应用。
+- [预览](Runtime/MobilePreview.jslib) 仅在配对并开启预览后从游戏画布取帧，限制为 480 像素长边、每秒 4 帧、每张 JPEG 128 KiB。一次只发一张。预览只在内存里更新，断开时释放。明文 HTTP 仅适合可信局域网。
+
 ## 局域网
 
 - [Connection](Runtime/Connection.cs) 管理找房、创建、加入与重赛。手动打开局域网时先选择角色。桌面版仅在 **加入房间** 页监听 UDP 37690、接收所选 IPv4 子网的公告并允许粘贴网址。切换网卡会重建监听，离开该页即停止接收。**我是房主** 页只配置房间，创建同网可见的房间后才开始广播。两页均可返回角色选择。网页版仅支持加入，打开完整邀请网址会自动连接。

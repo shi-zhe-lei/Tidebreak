@@ -76,7 +76,7 @@ namespace Tidebreak
         void RoleMenu(bool browser)
         {
             bool stack=W<840;
-            Modal("TIDEBREAK   /   LAN",T("局域网","LAN PLAY"),1_020,stack?684:592);
+            Modal("TIDEBREAK   /   LAN",T("局域网","LAN PLAY"),1_020,(stack?684:592)+(browser?0:118));
             float x=px+45,w=panelW-90,cell=stack?w:(w-24)/2,h=stack?183:297;
             for(int i=0;i<2;i++)
             {
@@ -104,6 +104,26 @@ namespace Tidebreak
                 if(ui.Click(u,v,cell,h)) Choose(host?Op.LanHost:Op.LanJoin);
             }
             float footer=py+(stack?628:536);
+            if(!browser)
+            {
+                // Keep multiplayer together. The third choice sends a game to a phone without a room.
+                float v=footer-36;
+                bool hot=ui.Hot(x,v,w,96),focus=hot || LanFocus==2;
+                var accent=focus?Lime:Sky;
+                ui.Rect(x,v,w,96,hot?Over:focus?C(0x143651):C(0x0d2a45));
+                ui.Fade(x,v,w,96,A(accent,26),A(accent,0));
+                ui.Rect(x,v,4,96,accent);
+                ui.Rect(x+32,v+20,33,56,accent,5);
+                ui.Rect(x+35,v+24,27,45,Panel,4);
+                ui.Rect(x+45,v+71,8,2,Ink);
+                ui.Line(P(x+38,v+51),P(x+59,v+42),2.5f,accent);
+                ui.Text(T("手机单机","MOBILE SOLO"),x+94,v+31,En?32:28,Milk,En,0,.86f,w-164);
+                ui.Text(T("扫码在手机上玩，无需开房","Scan to play on your phone without a room"),
+                    x+94,v+68,20,Ice,false,0,.32f,w-164);
+                marks.Draw(Mark.Arrows,x+w-40,v+48,33,accent);
+                if(ui.Click(x,v,w,96)) Choose(Op.Mobile);
+                footer+=118;
+            }
             LabelButton(x+8,footer,T("返回","BACK"),Mark.Back,Op.Back,118);
             ui.Text(T("方向键选择   /   回车确认","ARROWS   /   ENTER TO SELECT"),x+w,footer,17,Soft,false,1,.65f,w-138);
         }

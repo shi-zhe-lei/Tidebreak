@@ -1,6 +1,6 @@
 Shader "Tidebreak/Overlay"
 {
-    Properties { _MainTex ("Glyphs", 2D) = "white" {} _Coasts ("Course stills", 2D) = "black" {} }
+    Properties { _Phone ("Mobile preview", 2D) = "black" {} _MainTex ("Glyphs", 2D) = "white" {} _Coasts ("Course stills", 2D) = "black" {} }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Overlay" "RenderType"="Transparent" }
@@ -20,7 +20,7 @@ Shader "Tidebreak/Overlay"
             #endif
             float4 _DisplayCurve;
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            sampler2D _MainTex, _Coasts;
+            sampler2D _MainTex, _Coasts, _Phone;
             struct Input {float3 p:POSITION; float2 uv:TEXCOORD0; float4 c:COLOR;};
             struct Vary {float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 c:COLOR;};
             Vary vert(Input v)
@@ -34,7 +34,8 @@ Shader "Tidebreak/Overlay"
             float4 frag(Vary v):SV_Target
             {
                 float4 pixel=v.c;
-                if(v.uv.x>1.5) pixel=float4(tex2D(_Coasts,v.uv-float2(2,0)).rgb,1);
+                if(v.uv.x>3.5) pixel=float4(tex2D(_Phone,v.uv-float2(4,0)).rgb,1);
+                else if(v.uv.x>1.5) pixel=float4(tex2D(_Coasts,v.uv-float2(2,0)).rgb,1);
                 else
                 {
                     // Each atlas page occupies its own channel. Keep a single texture lookup.

@@ -346,6 +346,30 @@ namespace Tidebreak
             pipeline.renderScale=presentation!=null?1:budget.Scale;
         }
 
+        /// <summary>Draw only the native overlay. No water, mirror camera, temporal history or screen effects.</summary>
+        internal void MobileDisplay(bool idle)
+        {
+            if(!idle)
+            {
+                hud?.Enable(false,Vector2.zero);
+                SetQuality(options.Quality);
+                return;
+            }
+            StopPresentation();
+            optics.Detach();
+            drawMirror=mirror.enabled=false;
+            if(target) ReleaseMirror();
+            ReleaseBanks();
+            data.requiresColorTexture=data.requiresDepthTexture=false;
+            data.renderPostProcessing=data.renderShadows=sun.enabled=false;
+            data.antialiasing=AntialiasingMode.None;
+            GraphicsSupport.Select(pipeline,0);
+            pipeline.msaaSampleCount=1;
+            pipeline.renderScale=1;
+            hud?.Enable(true,OutputHdr?DisplayCurve(options):Vector2.zero);
+            camera.cullingMask=0;
+        }
+
         void StopPresentation()
         {
             if(presentation==null) return;

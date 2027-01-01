@@ -19,7 +19,7 @@ namespace Tidebreak
         internal LanRole NetworkRole {get;private set;}
         bool LanMenu(LanRole role)=>page==Page.Lan && NetworkRole==role && !Online;
         bool CanBrowse=>!Browser && LanMenu(LanRole.Join);
-        bool CanSelectAdapter=>CanBrowse || !Browser && LanMenu(LanRole.Host);
+        bool CanSelectAdapter=>CanBrowse || !Browser && (LanMenu(LanRole.Host) || LanMenu(LanRole.Mobile));
         Keyboard bound;
         string invite="",address="",problem="",adapter="";
         bool canCycle,inviteOnly,discoveryFailed;
@@ -45,7 +45,7 @@ namespace Tidebreak
         /// <summary>The chooser never enumerates adapters. Only the desktop join form opens a receiver.</summary>
         void OpenLan(LanRole role=LanRole.Choose)
         {
-            if(Online || Browser && role==LanRole.Host) return;
+            if(Online || Browser && (role==LanRole.Host || role==LanRole.Mobile)) return;
             UnbindKeyboard();
             StopDiscovery();
             if(role!=LanRole.Host || NetworkRole!=role) deck.LanFocus=Browser?1:0;
@@ -56,6 +56,7 @@ namespace Tidebreak
 #if !UNITY_WEBGL || UNITY_EDITOR
             adapters=null;
             if(role==LanRole.Choose) return;
+            if(role==LanRole.Mobile) BeginMobile();
             try { adapters=testing?new List<LanAdapter>{LanAdapter.Loopback}:LanAdapter.Available(); }
             catch(Exception error) when(LanAdapter.Unavailable(error))
             {
@@ -257,6 +258,7 @@ namespace Tidebreak
             NetworkRole=LanRole.Choose;
             discoveryFailed=false;
 #if !UNITY_WEBGL || UNITY_EDITOR
+            EndMobile();
             server?.Dispose();server=null;copied=0;
 #endif
             if(peer!=null)

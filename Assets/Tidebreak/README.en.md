@@ -98,6 +98,13 @@ The [course spline](Runtime/Core/Course.cs) drives the chart, timing lines, boat
 
 [Story](Runtime/Core/Story.cs) defines a yellow-sail passage on each classic course. Release throttle and boost close to the water for about a second. [Radio](Runtime/Radio.cs) lowers the ambience to reveal a sound. A transcript at the pier also lets the story continue when you miss the cue. The ending saves relative tap times in milliseconds. It never accesses a microphone.
 
+## Mobile solo
+
+- [MobileShare](Runtime/MobileShare.cs) starts listening only after an explicit start. Exit restores audio, rendering, pacing and background behavior. The idle page holds the last frame and polls input at 12 Hz in focus or 2 Hz in the background. Scene assets stay in memory.
+- [Harbour](Runtime/Net/Harbour.cs) binds one TCP port in 37691–37700 on the selected IPv4 adapter. It streams an index and four build files from the sibling `Web` directory without a race room, discovery or race sync. [LocalQr](Runtime/Interface/LocalQr.cs) generates the QR code locally.
+- [PhonePeer](Runtime/Net/PhonePeer.cs) accepts only a local `/?m` entry point. The phone requests pairing. Desktop approval precedes [settings](Runtime/Interface/MobileProfile.cs) exchange. [MobileChannel](Runtime/Net/MobileChannel.cs) holds one phone and expires after 15 seconds without a heartbeat. The computer has three separate backup slots. The phone accepts or rejects proposed changes.
+- [Preview](Runtime/MobilePreview.jslib) reads only the game canvas after pairing and activation. It allows one upload at a time, up to 4 frames per second, a 480-pixel long edge and 128 KiB per JPEG. The preview stays in memory and is released on disconnect. Use plain HTTP only on a trusted LAN.
+
 ## Local multiplayer
 
 - [Connection](Runtime/Connection.cs) manages discovery, hosting, joining and rematches. Opening the desktop LAN menu first shows a role choice. Only **JOIN A ROOM** listens on UDP port 37690 for listings from the selected IPv4 subnet and accepts pasted URLs. Changing adapters restarts the listener. Leaving the page closes it. **HOST A ROOM** configures the room. Broadcasts begin only after creating a visible room. Both pages lead back to the role choice. Browsers support joining only and connect automatically from a full invitation URL.

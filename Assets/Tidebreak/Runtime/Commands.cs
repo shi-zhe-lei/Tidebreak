@@ -16,15 +16,15 @@ namespace Tidebreak
 #endif
         }
 
-        /// <summary>Both card screens use the same two-stop keyboard and gamepad navigation.</summary>
+        /// <summary>A desktop can share the solo game as well as host or join a race.</summary>
         internal static Op LanCommand(LanRole role,bool browser,int direction,bool confirm,ref int focus)
         {
             if(role==LanRole.Join) return confirm?Op.Join:Op.None;
-            if(browser && role==LanRole.Host) return Op.None;
+            if(role==LanRole.Mobile || browser && role==LanRole.Host) return Op.None;
             if(browser) focus=1;
-            else if(direction!=0) focus=1-focus;
+            else if(direction!=0) focus=Cycle(focus,direction,role==LanRole.Choose?3:2);
             if(!confirm) return Op.None;
-            if(role==LanRole.Choose) return focus==0?Op.LanHost:Op.LanJoin;
+            if(role==LanRole.Choose) return focus==0?Op.LanHost:focus==1?Op.LanJoin:Op.Mobile;
             return focus==0?Op.HostDuel:Op.HostRelay;
         }
 
@@ -126,6 +126,7 @@ namespace Tidebreak
         {
             switch(page)
             {
+                case Page.Phone: page=Page.Home;break;
                 case Page.Atlas: page=Page.Home;break;
                 case Page.Home: if(!Browser) page=Page.Exit; break;
                 case Page.Race: page=Page.Pause;break;
@@ -135,6 +136,9 @@ namespace Tidebreak
                 case Page.Listening: reply=null; page=Page.Finish;break;
                 case Page.Lan:
                     if(NetworkRole==LanRole.Choose) {GoHome();break;}
+#if !UNITY_WEBGL || UNITY_EDITOR
+                    if(NetworkRole==LanRole.Mobile) {BackFromMobile();break;}
+#endif
                     if(peer!=null) Disconnect(true);
                     OpenLan();
                     break;
@@ -229,6 +233,9 @@ namespace Tidebreak
         /// <summary>One owner for transitions. Single-player records never pass through the LAN state machine.</summary>
         internal void Act(Op action,int value=0)
         {
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if(LanMenu(LanRole.Mobile) && MobileAction(action)) return;
+#endif
             switch(action)
             {
                 case Op.Back: Back();break;
@@ -312,7 +319,35 @@ namespace Tidebreak
                 case Op.Reply: reply=new Reply();page=Page.Listening;break;
                 case Op.LeaveBlank: SignOff("");break;
                 case Op.Confirm: ListenBack();break;
+                case Op.PhoneLink: if(phone!=null && page==Page.Home) page=Page.Phone;break;
+                case Op.PhonePair:
+                    if(page==Page.Phone && phone!=null && !phone.Active)
+                    {
+                        phone.Pair();
+                        StartCoroutine(phone.Transmit());
+                    }
+                    break;
+                case Op.PhoneEnd:
+                    if(phone!=null && phone.Active)
+                    {
+                        StartCoroutine(phone.Leave());
+                        if(page==Page.Phone) page=Page.Home;
+                    }
+                    break;
+                case Op.PhoneApply: case Op.PhoneDecline:
+                    if(page==Page.Phone && phone?.Offer!=null)
+                    {
+                        if(action==Op.PhoneApply)
+                        {
+                            phone.Apply(prefs);
+                            prefs.ApplyDisplay(world.Ocean,false);
+                            Save();
+                        }
+                        phone.Resolve(action==Op.PhoneApply);
+                    }
+                    break;
                 case Op.Local: if(page==Page.Home) OpenLan();break;
+                case Op.Mobile: if(!Browser && LanMenu(LanRole.Choose)) OpenLan(LanRole.Mobile);break;
                 case Op.LanHost: if(!Browser && LanMenu(LanRole.Choose)) OpenLan(LanRole.Host);break;
                 case Op.LanJoin: if(LanMenu(LanRole.Choose)) OpenLan(LanRole.Join);break;
                 case Op.HostDuel: Host(Mode.Versus);break;

@@ -5,8 +5,8 @@ using static Tidebreak.Canvas2D;
 
 namespace Tidebreak
 {
-    internal enum Page { Home, Race, Pause, Finish, Setting, Manual, Event, Hangar, Story, Listening, Finale, Lan, Lobby, Exit, Replay, Atlas }
-    internal enum LanRole { Choose, Host, Join }
+    internal enum Page { Home, Race, Pause, Finish, Setting, Manual, Event, Hangar, Story, Listening, Finale, Lan, Lobby, Exit, Replay, Atlas, Phone }
+    internal enum LanRole { Choose, Host, Join, Mobile }
     internal enum Op
     {
         None, Back, Home, Resume, Retry, Next, Start, PreviousCourse, NextCourse,
@@ -15,7 +15,9 @@ namespace Tidebreak
         General, Audio, Display, Tune, HostDuel, HostRelay, Join, Copy, BeginRoom, Leave, LanPrev, LanNext,
         LanHost, LanJoin, RefreshRooms, RoomPage, PickRoom, Visibility,
         Pause, Camera, Assist, Confirm, Watch, Freeze, Seek, Cut, Atlas, SelectCourse, Inspect, Ghost,
-        ToggleBot, MoveSeat, FillBots, ClearBots, BotSkill, EditCrews, Guide, Browse, CopyMetal
+        ToggleBot, MoveSeat, FillBots, ClearBots, BotSkill, EditCrews, Guide, Browse, CopyMetal, Mobile, ShareMobile,
+        AllowMobile, DropMobile, PreviewMobile, MobileSlot, SaveMobile, LoadMobile,
+        MobileQuality, MobileView, MobileMute, PhoneLink, PhonePair, PhoneEnd, PhoneApply, PhoneDecline
     }
 
     /// <summary>The deck draws from snapshots and posts one intent. Scene changes are owned by Regatta.</summary>
@@ -132,7 +134,7 @@ namespace Tidebreak
             for(int i=0;i<3;i++) ui.Rect(a+unit*i,y-line*.438f,unit*.77f,line*.877f,Lime,line*.204f);
         }
 
-        public void Home(Course track,float time,string best)
+        public void Home(Course track,float time,string best,PhonePeer phone=null)
         {
             ui.Fade(0,0,W*.65f,H,C(0x001733,209),C(0x001733,0));
             ui.Fade(0,0,W,H*.24f,C(0x03152f,54),C(0x03152f,0),true);
@@ -151,12 +153,20 @@ namespace Tidebreak
             float width=Tall?Min(430,W*.59f):Min(W*.319f,512);
             float x=Pad, y=Tall?H*.19f:H*.267f;
             Title(x-6,y,width);
-            float cta=Tall ? H-406 : H*.602f;
+            float cta=Tall ? H-(phone!=null?475:406) : H*.602f;
             float block=Tall ? W-2*Pad : Min(458,W*.315f);
             Button(x,cta,block,76,T("开始竞速","START RACE"),Mark.Race,Op.Start,true);
             float half=(block-15)*.5f;
             Button(x,cta+91,half,61,T("故事航线","STORY"),Mark.Book,Op.Story);
             Button(x+half+15,cta+91,half,61,T("局域网","LAN PLAY"),Mark.Crew,Op.Local);
+            if(phone!=null)
+            {
+                float h=Tall?40:54;
+                bool linked=phone.Linked;
+                string title=phone.Offer!=null?T("有新配置","REVIEW SETTINGS"):
+                    phone.Sharing?T("电脑预览中","PC PREVIEW LIVE"):linked?T("已连接电脑","PC CONNECTED"):T("连接电脑","CONNECT TO PC");
+                Button(x,cta+164,block,h,title,Mark.Pin,Op.PhoneLink);
+            }
             string mode=options.Event switch {1=>CupName(options.Course),2=>T("计时挑战","TIME TRIAL"),_=>T("单场竞速","QUICK RACE")};
             float navY=Tall ? H-202 : H-73;
             LabelButton(x+4,navY,mode,Mark.Cup,Op.Event,En?188:162);
