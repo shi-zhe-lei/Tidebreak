@@ -56,6 +56,7 @@ namespace Tidebreak
             else if(film!=null) yield return RecordPreview(film);
             else if(host!=null || client!=null) yield return NetworkCheck(host,client);
             else if(level!=null) yield return Benchmark(int.Parse(level));
+            else if(captureRoot!=null && Option("-tidegraphics")!=null) yield return GraphicsCheck();
             else if(captureRoot!=null && Option("-tidewater")!=null) yield return WaterCheck();
             else if(captureRoot!=null && Option("-tidecraft")!=null) yield return InspectCraft();
             else if(captureRoot!=null && Option("-tidevista")!=null) yield return LongViews();
@@ -250,7 +251,7 @@ namespace Tidebreak
             double duration=Now-start;
             var screenshot=ScreenCapture.CaptureScreenshotAsTexture();
             bool visible=false;
-            for(int i=1;i<=10;i++)
+            for(int i=1;screenshot && i<=10;i++)
                 visible|=screenshot.GetPixel(screenshot.width*i/11,screenshot.height/2).maxColorComponent>.05f;
             if(!visible)
             {
@@ -266,6 +267,51 @@ namespace Tidebreak
                 File.WriteAllBytes(Path.Combine(folder,"profile.png"),screenshot.EncodeToPNG());
             }
             Destroy(screenshot);
+        }
+
+        /// <summary>Use the same menu operations as the pilot, without loading or writing saved preferences.</summary>
+        IEnumerator GraphicsCheck()
+        {
+            hold=true;
+            AudioListener.pause=true;
+            Act(Op.Settings);
+            Act(Op.Display,3);
+            yield return Shot("advanced");
+            for(int row=0;row<(int)Effect.Count;row++)
+            {
+                var effect=(Effect)row;
+                bool initial=prefs.Enabled(effect);
+                deck.Row=row;
+                Act(Op.Tune,row+1);
+                yield return null;
+                if(initial==prefs.Enabled(effect) || !prefs.Pinned(effect))
+                    throw new InvalidOperationException($"Graphics toggle failed: {effect}");
+                if(effect==Effect.Reflection && prefs.Enabled(effect)!=(world.Ocean.MirrorWidth>0))
+                    throw new InvalidOperationException("Mirror allocation did not follow the switch");
+                Render();
+            }
+            yield return Shot("individual");
+            Act(Op.Display,0);
+            int choices=prefs.GraphicsValues;
+            for(int i=0;i<4;i++)
+            {
+                Act(Op.Tune,1);
+                yield return null;
+                if(prefs.GraphicsValues!=choices || prefs.GraphicsOverrides!=(1<<(int)Effect.Count)-1)
+                    throw new InvalidOperationException("Preset discarded an individual setting");
+                Render();
+            }
+            Act(Op.Display,3);
+            Act(Op.Tune,(int)Effect.Count+1);
+            yield return Shot("restored");
+            if(prefs.GraphicsOverrides!=0 || prefs.GraphicsValues!=0 ||
+                prefs.Enabled(Effect.Reflection)!=(world.Ocean.MirrorWidth>0))
+                throw new InvalidOperationException("Graphics reset failed");
+            Act(Op.Back);
+            Act(Op.Start);
+            Seek(5.15f);
+            yield return Shot("race");
+            Debug.Log($"TIDEBREAK_GRAPHICS toggles={(int)Effect.Count} presets=4 reset=ok course={Track.Id}");
         }
 
         IEnumerator Benchmark(int preset)

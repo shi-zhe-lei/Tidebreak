@@ -32,7 +32,7 @@ for face,source,letters,height in [
     (3,args.condensed,'0123456789',800),
 ]:
     font=ImageFont.truetype(str(source),height)
-    gap=6
+    gap=4 if face==2 else 6
     if height==360:
         x,y,row=6,y+row+gap,0
     if face==3:

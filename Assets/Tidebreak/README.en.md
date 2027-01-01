@@ -20,7 +20,17 @@ In 1.6.3, the large boat number at the top left of the [hangar](Runtime/Interfac
 
 [DesktopWindow](Runtime/Interface/DesktopWindow.cs) handles fullscreen requests from F11, the home screen and settings. Borderless fullscreen uses the desktop pixel dimensions of the current display. The game corrects size mismatches after system shortcuts and restores the previous window size on the same display where possible. The [WebGL canvas](../../Tools/web.html) resizes automatically with a device pixel ratio cap of 1.5.
 
-[Horizon](Runtime/Art/Horizon.cs) sizes water reflections to the window within the preset limit, including resizes that preserve the aspect ratio. The four render scales remain 70%, 87%, 100% and 115% across fullscreen transitions.
+[Horizon](Runtime/Art/Horizon.cs) sizes water reflections to the window within the preset limit, including resizes that preserve the aspect ratio. With dynamic resolution off, the four presets use fixed render scales of 70%, 87%, 100% and 115%.
+
+### Advanced graphics in 1.7.0
+
+The [fourth settings tab](Runtime/Interface/AdvancedPanel.cs) exposes 13 independent switches. Defaults depend on the preset and platform. [GraphicsOptions](Runtime/Interface/GraphicsOptions.cs) uses separate bit masks for individual choices and their values. Older saves follow the preset. Add new effects immediately before `Effect.Count` to preserve existing indices.
+
+Dynamic resolution defaults to on for Mac and Web. Windows players can enable it manually. `ResolutionBudget` sets a ceiling based on window size and quality, then adjusts the render scale using frame times. It aims for 60 FPS or the current frame target, whichever is lower. Window size, race logic and font atlases stay unchanged. The HUD shares a render target with the scene, so scaling can affect text sharpness.
+
+[Close-up fittings](Runtime/Art/ServiceDetail.cs) share one cached mesh per livery. With hull detail enabled, duct frames, wing actuators and exhaust bands appear as the camera approaches and disappear as it moves away. Fine materials independently control the [hull finish](Resources/Lacquer.shader).
+
+The [sea shader](Resources/Sea.shader) controls ripples and caustics, water clarity, sea foam and reflections independently. On desktop, either water clarity or foam requests the main camera depth texture. Web builds approximate the shallows and boost highlights in materials to avoid a fullscreen bloom pass.
 
 ## Solo ghosts
 
@@ -63,7 +73,7 @@ In 1.6.4, [WakePath](Runtime/Art/WakePath.cs) records recent water contact for e
 - [Connection](Runtime/Connection.cs) manages discovery, hosting, joining and rematches. Opening the desktop LAN menu first shows a role choice. Only **JOIN A ROOM** listens on UDP port 37690 for listings from the selected IPv4 subnet and accepts pasted URLs. Changing adapters restarts the listener. Leaving the page closes it. **HOST A ROOM** configures the room. Broadcasts begin only after creating a visible room. Both pages lead back to the role choice. Browsers support joining only and connect automatically from a full invitation URL.
 - [Discovery](Runtime/Net/Discovery.cs) broadcasts the room code, port, course, mode, occupied slots and bot count on the selected subnet about every 0.8 seconds. Hosts withdraw listings when a room fills, starts a race or closes. Invite-only rooms stay silent. Guests listen passively, validate the protocol and fields, and build the join URL from the packet's source address. The list groups entries by address and port, holds up to 48 rooms and drops entries after 3.2 seconds without an update.
 - [Harbour](Runtime/Net/Harbour.cs) serves an allowlist of Web files and `/sync` on the selected host address using the first free TCP port from 37691 through 37700. HTTP works independently of discovery, so guests can try an invitation URL if the network blocks broadcasts.
-- Windows and Mac builds from 1.6.0 through 1.6.5 interoperate over protocol v4. [Room](Runtime/Net/Room.cs) checks the protocol and course count before assigning a seat. Heat and packet sequence numbers filter stale input. Jump events have their own sequence. The host computes bot controls, finish times, stamps and crew links.
+- Windows and Mac builds from 1.6.0 through 1.7.0 interoperate over protocol v4. [Room](Runtime/Net/Room.cs) checks the protocol and course count before assigning a seat. Heat and packet sequence numbers filter stale input. Jump events have their own sequence. The host computes bot controls, finish times, stamps and crew links.
 - [Follower](Runtime/Net/Follower.cs) validates the grid, team counts and course bounds in each snapshot and rejects changes to seats or rules within a heat. A sustained disconnection ends the heat and returns the other pilots to the lobby. Rematches keep the grid and course event setting and reset progress. Guests receive stamps even with local markers hidden. LAN events never overwrite solo records.
 - After the finish, the host waits up to 1.5 seconds to generate a final response for each human guest before unlocking rematches and crew edits. The protocol has no separate acknowledgement of receipt.
 - When changing the wire format, update the host and client tests. Increment `Wire.Version` for incompatible changes, then rebuild desktop and Web players. Use a trusted shared IPv4 subnet.

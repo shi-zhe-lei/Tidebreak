@@ -71,7 +71,13 @@ namespace Tidebreak
                     break;
                 case Page.Setting:
                     int count=deck.Tab==0?(Horizon.HdrActive?8:6):deck.Tab==1?3:8;
-                    if(helm.Tab) deck.Choose(Op.Display,(deck.Tab+1)%3);
+                    if(helm.Tab) { deck.Choose(Op.Display,(deck.Tab+1)%4);break; }
+                    if(deck.Tab==3)
+                    {
+                        deck.Row=GraphicsRow(deck.Row,side,vertical);
+                        if(ok) deck.Choose(Op.Tune,deck.Row+1);
+                        break;
+                    }
                     if(vertical!=0) deck.Row=Cycle(deck.Row,vertical,count);
                     if(side!=0) deck.Choose(Op.Tune,side*(deck.Row+1));
                     if(ok) deck.Choose(Op.Back);
@@ -129,6 +135,12 @@ namespace Tidebreak
             }
         }
 
+        internal static int GraphicsRow(int row,int horizontal,int vertical)
+        {
+            if(horizontal!=0) row^=1;
+            return Cycle(row,2*vertical,(int)Effect.Count+1);
+        }
+
         void Tune(int change)
         {
             int step=change>0?1:-1;
@@ -152,6 +164,10 @@ namespace Tidebreak
                         case 7: if(Horizon.HdrActive) prefs.White=Cycle(prefs.White,step,Preferences.Whites.Length);break;
                     }
                     if(row<4) prefs.ApplyDisplay(world.Ocean,row==3);
+                    break;
+                case 3:
+                    prefs.ChangeEffect(row);
+                    world.Ocean.SetQuality(prefs.Quality);
                     break;
                 case 1:
                     if(row==0) prefs.Muted=!prefs.Muted;

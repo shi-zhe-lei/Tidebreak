@@ -64,6 +64,89 @@ namespace Tidebreak.Tests
             }
         }
 
+        [TestCase(0)] [TestCase(1)] [TestCase(2)]
+        [TestCase(3)] [TestCase(4)] [TestCase(5)]
+        public void ServiceLayerUsesOneMeshAndKeepsTheHullSilhouette(int skin)
+        {
+            var mesh=Foil.ServiceDetail(skin);
+            try
+            {
+                int faces=Validate(mesh);
+                Assert.AreEqual(1,mesh.subMeshCount);
+                Assert.Less(faces,3_200);
+                Assert.Less(mesh.vertexCount,6_600);
+                Assert.Less(mesh.bounds.size.x,5.4f);
+                Assert.Greater(mesh.bounds.min.z,-4);
+                Assert.Less(mesh.bounds.max.y,1.35f);
+                var paint=Geo.Ink(Livery.All[skin].Body,Geo.Coat);
+                var stripe=Geo.Ink(Livery.All[skin].Stripe,Geo.Coat);
+                var colors=mesh.colors32;
+                CollectionAssert.Contains(colors,paint);
+                CollectionAssert.Contains(colors,stripe);
+                var points=mesh.vertices;
+                int port=0;
+                foreach(var p in points) if(p.x<0) port++;
+                Assert.AreEqual(points.Length,2*port,"Both sponsons need the same fittings");
+                Debug.Log($"TB {skin} close fittings {faces} triangles, {mesh.vertexCount} vertices");
+            }
+            finally { Object.DestroyImmediate(mesh); }
+        }
+
+        [Test]
+        public void NearFittingsRespectTheToggleHysteresisAndLiveryCache()
+        {
+            var root=new GameObject("Detail test");
+            var finish=Geo.Material("Lacquer");
+            var eye=root.AddComponent<Camera>();
+            eye.enabled=false;
+            var craft=new GameObject("Shell").AddComponent<MeshRenderer>();
+            Mesh original=null;
+            try
+            {
+                using var rig=new FlightRig(root.transform,finish);
+                rig.Hull(0);
+                void Pose(float range,bool fine=true)
+                {
+                    eye.transform.position=Vector3.back*range;
+                    rig.Pose(craft,0,0,0,0,true,fine:fine,lens:eye);
+                }
+                Pose(5,false);
+                int ordinary=craft.GetComponentsInChildren<MeshRenderer>().Length;
+                Pose(30);
+                Assert.AreEqual(ordinary,craft.GetComponentsInChildren<MeshRenderer>().Length);
+                Pose(20);
+                var layers=craft.GetComponentsInChildren<MeshRenderer>();
+                Assert.AreEqual(ordinary+1,layers.Length);
+                var extra=System.Array.Find(layers,r=>r.name.EndsWith("/ service fittings"));
+                Assert.IsNotNull(extra);
+                Assert.AreSame(finish,extra.sharedMaterial);
+                var filter=extra.GetComponent<MeshFilter>();
+                original=filter.sharedMesh;
+                Pose(23);
+                Assert.IsTrue(extra.enabled);
+                Pose(26);
+                Assert.IsFalse(extra.enabled);
+                Pose(23);
+                Assert.IsFalse(extra.enabled);
+                rig.Hull(2); Pose(6);
+                Assert.AreNotSame(original,filter.sharedMesh);
+                rig.Hull(0); Pose(6);
+                Assert.AreSame(original,filter.sharedMesh);
+                Pose(6,false);
+                Assert.IsFalse(extra.enabled);
+                craft.enabled=false;
+                Pose(6);
+                Assert.IsFalse(extra.gameObject.activeInHierarchy);
+            }
+            finally
+            {
+                Object.DestroyImmediate(craft.gameObject);
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(finish);
+            }
+            Assert.IsTrue(original==null,"The pooled fittings must be released with the rig");
+        }
+
         [Test]
         public void CockpitGlazingFacesOutwardAndAllMovingPartsHaveArea()
         {

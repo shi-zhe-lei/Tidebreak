@@ -9,8 +9,61 @@ float4 _SurfaceTravel; // xy world-space drift, independent of current hull angl
 float4 _Hull;         // xz boat centre, zw boat forward
 float4 _Stern;        // x height, y speed, z engine glow, w current quality
 sampler2D _BreakNoise;
+float4 _Lighting;     // x directional light and bounce, y hull materials, z real shadows
+float4 _TideMirror;   // x planar target is valid independently of the base quality
 
-float3 toLight(float3 rgb) { return pow(max(rgb,0.0),2.2); }
+#if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+#endif
+
+// The reflection camera has no shadow pass. Fade the atlas edge before the distance fog.
+float tideShadow(float3 p)
+{
+    float shade=0;
+#if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
+    if (_Lighting.z>.5 && _WorldSpaceCameraPos.y>0)
+    {
+        float fade=GetMainLightShadowFade(p);
+        if(fade<1)
+            shade=(1-MainLightRealtimeShadow(TransformWorldToShadowCoord(p)))*(1-fade);
+    }
+#endif
+    return shade;
+}
+
+// Materials use paint-space colours. Tint the key and sky separately so shadowed faces
+// retain sea bounce and a readable silhouette before the final linear conversion.
+float3 tideLight(float3 rgb,float3 p,float3 n,float3 viewDir,float dist)
+{
+    float shadow=tideShadow(p);
+    if(_Lighting.x>.5)
+    {
+        float3 sun=_SunVector.xyz;
+        float facing=dot(n,sun);
+        float key=smoothstep(-.14,.88,facing);
+        float wet=1-smoothstep(.15,5.8,abs(p.y));
+        float edge=1-saturate(dot(n,viewDir));
+        float sky=saturate(.5+.5*n.y);
+        float3 fill=lerp(_SeaLight.rgb,_Horizon.rgb,sky);
+        float3 indirect=(.71+.17*sky)+fill*.095;
+        float3 direct=key*(.17+.21*_SunTint.rgb);
+        rgb*=indirect+direct*(1-shadow);
+        rgb+=wet*(1-sky)*.083*_SeaLight.rgb;
+        float back=saturate(dot(viewDir,-sun));
+        rgb+=edge*edge*(.035+.17*back*back)*_SunTint.rgb*
+             (1-shadow)*(1-smoothstep(36,190,dist));
+    }
+    return rgb*lerp(float3(1,1,1),float3(.55,.59,.65)+_Shade.rgb*.16,shadow);
+}
+
+float3 toLight(float3 rgb)
+{
+#if defined(SHADER_API_GLES3) || defined(SHADER_API_GLES)
+    // Local highlight roll-off for browser targets with no post-processing chain.
+    rgb+=_Lighting.w*.12*max(0,rgb-.72);
+#endif
+    return pow(max(rgb,0.0),2.2);
+}
 float3 toPaint(float3 rgb) { return pow(max(rgb,0.0),.45454545); }
 float3 skyColor(float3 ray)
 {

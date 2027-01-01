@@ -7,7 +7,7 @@ namespace Tidebreak
 {
     /// <summary>Only portable choices are persisted. Display availability is queried from the current screen.</summary>
     [Serializable]
-    internal sealed class Preferences
+    internal sealed partial class Preferences
     {
         const string Key="tb.options.v1";
         public static readonly int[] Limits={30,60,90,120,144,165,240,360};

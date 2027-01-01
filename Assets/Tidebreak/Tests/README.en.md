@@ -13,6 +13,18 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## Advanced graphics in 1.7.0
+
+Run the desktop player with `-batchmode -tidegraphics 1 -tidecapture <output-directory>` to toggle individual effects, cycle all four presets, restore defaults and capture a race frame. The check uses temporary settings and leaves saved preferences intact.
+
+[Graphics option checks](EditMode/GraphicsOptionsChecks.cs) cover platform defaults, older saves, preset changes, keyboard navigation and how dynamic resolution drops and recovers. [Graphics checks](EditMode/GraphicsChecks.cs) verify shader imports and hit areas in advanced settings.
+
+Run EditMode with graphics enabled. Set `TIDEBREAK_SAMPLE_GRAPHICS` to a full PNG output path for offscreen previews of all six courses and advanced settings. Optionally set `TIDEBREAK_SAMPLE_BOAT` to a different PNG path for [matching views of the craft, engine and duct](EditMode/BoatFinishChecks.cs). Unset the variables afterwards.
+
+- Exercise all 13 switches in **SETTINGS → ADVANCED** using clicks and arrow keys with confirm. Change presets, check the yellow dots and saved choices, then select **USE PRESET** and verify every setting.
+- On the same course, toggle water clarity, sea foam and reflections separately. Inspect the shore and water near the hull. [Airframe checks](EditMode/AirframeChecks.cs) cover distance thresholds and reuse of close-up parts.
+- On each target device, compare `SCREEN`, `RENDER` and frame times in F3 and check HUD legibility as the scale changes. Measure Mac performance on Mac hardware.
+
 ## Touch controls in 1.6.5
 
 [Gesture and layout checks](EditMode/TouchDriveChecks.cs) cover finger ownership, slider zones, steering and jump gestures. [Simulated touchscreen checks](EditMode/TouchInputChecks.cs) use an isolated input device to test simultaneous contacts, quick swipes and cancellation.
@@ -39,7 +51,7 @@ For a manual check, select each role with the arrow keys, press Enter and go bac
 
 EditMode covers [fullscreen sizing and window restoration](EditMode/FullscreenChecks.cs) and [reflection limits when resizing at a fixed aspect ratio](EditMode/ReflectionSizeChecks.cs). Use the following check on a desktop player.
 
-On a 1920 × 1080 desktop, resize the window to about 800 × 600. Choose **HIGH**, return to the home screen and open the detailed F3 overlay. Press F11 and let the display settle. Check that `SCREEN` reads 1920 × 1080, `RENDER` stays at 100% and the ring around the help icon remains circular. Press F11 again on the same display and check that the previous window size returns.
+On a 1920 × 1080 desktop, resize the window to about 800 × 600. Choose **HIGH**, turn off dynamic resolution, return to the home screen and open the detailed F3 overlay. Press F11 and let the display settle. Check that `SCREEN` reads 1920 × 1080, `RENDER` stays at 100% and the ring around the help icon remains circular. Press F11 again on the same display and check that the previous window size returns.
 
 ## Team pairs in 1.6.0
 

@@ -98,7 +98,7 @@ In LAN play, the host's setting at room creation applies to every heat, includin
 
 ## Invite a friend
 
-Versions 1.6.0 through 1.6.5 can play together over LAN protocol v4. Connect all devices to the same trusted LAN and allow local network access if prompted.
+Versions 1.6.0 through 1.7.0 can play together over LAN protocol v4. Connect all devices to the same trusted LAN and allow local network access if prompted.
 
 On Windows or Mac (1.6.2 or later), open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back from either page to choose again.
 
@@ -138,7 +138,22 @@ Switch among four quality levels in the home or pause settings. The desktop fram
 
 HDR on Windows and Mac requires a compatible display, system settings and graphics configuration. The game leaves system HDR settings unchanged. With HDR active, adjust peak brightness for highlights on water and paper white for text and ordinary white surfaces. Automatic values show the effective tone mapping parameters. When the reported peak falls below paper white, the game uses a conservative preset. You can also match the display manually. Browsers use SDR.
 
-Press **F3** to reach the detailed overlay. `SCREEN` shows the output dimensions in pixels. `RENDER` shows the internal render scale set by the quality preset. Choose **HIGH** (100%) to render at the output resolution. Toggling fullscreen keeps your preset.
+### Advanced graphics
+
+Starting in 1.7.0, open **SETTINGS** and select the fourth tab, **ADVANCED**, by clicking it or cycling with **Tab**. Tap a setting to toggle it, or select it with the arrow keys and press confirm. All four presets let you adjust these 13 options.
+
+- **Lighting** — bounce light, real-time shadows, bloom and anti-aliasing.
+- **Water** — ripples and caustics, water clarity, sea foam and reflections.
+- **Craft and scenery** — hull detail, fine materials, high clouds and weather.
+- **Performance** — dynamic resolution.
+
+Yellow dots mark individual choices that carry over when you switch quality levels. Select **USE PRESET** to clear all individual choices. Browsers approximate the shallows and simulate bloom through materials under **HIGHLIGHTS**.
+
+**Dynamic resolution** is on by default on Mac and in browsers. You can enable it on Windows too. It adjusts the internal render scale based on frame times and keeps the window size unchanged. The HUD may look softer at lower scales. It aims for 60 FPS or your frame target, whichever is lower. High-refresh displays can still run above 60 FPS.
+
+### Read the performance overlay
+
+Press **F3** to reach the detailed overlay. `SCREEN` shows the output dimensions in pixels. `RENDER` shows the current internal render scale. Choose **HIGH** (100%) and turn off dynamic resolution to keep the scene at output resolution. Toggling fullscreen keeps your preset.
 
 The overlay shows refresh and target frame rate under `HZ / CAP` and internal rendering and final display output under `URP / DISPLAY`. Windows adds the OS color mode and bits per channel. Further metrics include FPS, average and P99 frame times and API. Unavailable hardware timings appear as `--`.
 

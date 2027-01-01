@@ -16,8 +16,17 @@ namespace Tidebreak
         readonly Preferences options;
         readonly Material sea=Material("Sea"), sky=Material("Sky");
         readonly MeshRenderer dome,surface;
+        readonly MeshFilter waterFilter;
+        Mesh fineGrid,lightGrid;
         readonly Volume grade;
         readonly Bloom bloom;
+        readonly Light sun;
+        ResolutionBudget budget;
+        int mirrorLevel,viewWidth,viewHeight;
+        bool adaptive,bloomOn,preview;
+        Vector4 weather;
+        static readonly int OceanId=Shader.PropertyToID("_Ocean"),WeatherId=Shader.PropertyToID("_Weather"),
+            LightingId=Shader.PropertyToID("_Lighting"),ReflectionId=Shader.PropertyToID("_TideMirror");
         readonly Tonemapping tone;
         readonly UniversalAdditionalCameraData data;
         RenderTexture target;
@@ -47,12 +56,22 @@ namespace Tidebreak
             data=camera.GetUniversalAdditionalCameraData();
             data.renderShadows=false;data.allowHDROutput=true;
             data.requiresDepthTexture=false; data.requiresColorTexture=false;
+            sun=new GameObject("Course key").AddComponent<Light>();
+            sun.transform.SetParent(camera.transform.parent,false);
+            sun.type=LightType.Directional;
+            sun.cullingMask=1;
+            sun.shadows=LightShadows.Hard;
+            sun.shadowStrength=.80f;
+            sun.enabled=false;
             pipeline=(UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
             originalScale=pipeline.renderScale;
             originalMsaa=pipeline.msaaSampleCount;
             var sub=new GameObject("Planar reflection");
             sub.transform.SetParent(camera.transform.parent,false);
             mirror=sub.AddComponent<Camera>();
+#if UNITY_EDITOR
+            if(!Application.isPlaying) mirror.scene=camera.scene;
+#endif
             mirror.enabled=false; mirror.depth=camera.depth-5;
             mirror.useOcclusionCulling=false; mirror.allowMSAA=false; mirror.allowHDR=false;
             mirror.nearClipPlane=.15f; mirror.farClipPlane=2_300;
@@ -66,7 +85,8 @@ namespace Tidebreak
             g.Box(Vector3.zero,Vector3.one*2,Ink(0xffffff));
             dome=Attach(sub.transform.parent,g.Finish("Sky",false),sky);
             dome.GetComponent<MeshFilter>().sharedMesh.bounds=new Bounds(Vector3.zero,Vector3.one*20_000);
-            surface=Attach(sub.transform.parent,OceanGrid(),sea,Water);
+            surface=Attach(sub.transform.parent,Grid(preferences.Quality),sea,Water);
+            waterFilter=surface.GetComponent<MeshFilter>();
             grade=new GameObject("Sunlight").AddComponent<Volume>();
             grade.transform.SetParent(sub.transform.parent,false);
             grade.isGlobal=true; grade.priority=50;
@@ -79,16 +99,25 @@ namespace Tidebreak
         }
 
         /// <summary>Most vertices sit below the near field. Distant planar facets fade into haze.</summary>
-        static Mesh OceanGrid()
+        Mesh Grid(int level)
         {
-            const int half=116,n=2*half+1;
+            bool light=level<=1 || level==2 && (Preferences.Mac || Preferences.Web);
+            if(light) return lightGrid??=OceanGrid(76);
+            return fineGrid??=OceanGrid(116);
+        }
+
+        // Both meshes cover the same area and sample identical physical waves.
+        internal static Mesh OceanGrid(int half)
+        {
+            int n=2*half+1;
+            float spacing=116f/half;
             var vertices=new Vector3[n*n];
             var triangles=new int[(n-1)*(n-1)*6];
-            static float Distance(int k)=>k*(.43f+.000000095f*k*k*k*k);
+            static float Distance(float k)=>k*(.43f+.000000095f*k*k*k*k);
             for(int j=0,index=0;j<n;j++) for(int i=0;i<n;i++)
             {
                 int p=j*n+i;
-                vertices[p]=V(Distance(i-half),0,Distance(j-half));
+                vertices[p]=V(Distance((i-half)*spacing),0,Distance((j-half)*spacing));
                 if(i==n-1||j==n-1) continue;
                 triangles[index++]=p; triangles[index++]=p+n; triangles[index++]=p+1;
                 triangles[index++]=p+1; triangles[index++]=p+n; triangles[index++]=p+n+1;
@@ -149,6 +178,9 @@ namespace Tidebreak
                 ColorKey("_SeaLight",0x455da9); ColorKey("_SeaDeep",0x0b0b33);
                 Shader.SetGlobalVector("_SunVector",V(.124f,.296f,1).normalized);
             }
+            Vector3 direction=Shader.GetGlobalVector("_SunVector");
+            sun.transform.rotation=Quaternion.LookRotation(-direction);
+            sun.color=Shader.GetGlobalVector("_SunTint");
         }
 
         /// <summary>Render quality never changes simulation frequency or visibility of racing objects.</summary>
@@ -163,19 +195,67 @@ namespace Tidebreak
             camera.layerCullDistances=limits;
             limits[0]*=.77f;
             mirror.layerCullDistances=limits;
-            pipeline.renderScale=level switch {0=>.7f,1=>.87f,2=>1f,_=>1.15f};
-            pipeline.msaaSampleCount=level switch {0=>1,1=>2,_=>4};
-            data.renderPostProcessing=PostEffects(level,HdrActive);
-            bloom.intensity.Override(level==3 ? .25f : level==2 ? .19f : 0);
+            preview=false;
+            waterFilter.sharedMesh=Grid(level);
+            ApplyEffects();
+            adaptive=options.Enabled(Effect.Adaptive);
+            ResetBudget();
+            pipeline.msaaSampleCount=!options.Enabled(Effect.Antialias)?1:
+                level<2 || (Preferences.Mac || Preferences.Web) && level==2?2:4;
         }
 
-        static bool PostEffects(int level,bool hdr)
+        // Offscreen tests use the same material paths without modifying the project's render assets.
+        internal void PreviewQuality(int level,bool reflect=false)
+        {
+            preview=true;
+            quality=level;
+            ApplyEffects(reflect);
+        }
+
+        void ApplyEffects(bool reflect=true)
+        {
+            bool On(Effect e)=>options.Enabled(e);
+            float Flag(Effect e)=>On(e)?1:0;
+            int tier=Max(1,quality);
+            bool depth=!Preferences.Web && (On(Effect.Transparency) || On(Effect.Foam));
+            data.requiresDepthTexture=depth;
+            data.renderShadows=sun.enabled=On(Effect.Shadows);
+            bloomOn=On(Effect.Bloom);
+            bloom.active=bloomOn;
+            data.renderPostProcessing=PostEffects(HdrActive);
+            bloom.intensity.Override(quality==3?.25f:.19f);
+            int detail=Preferences.Mac && tier==2?1:tier;
+            mirrorLevel=!reflect || !On(Effect.Reflection)?0:detail;
+            if(mirrorLevel==0 && target) { mirror.enabled=false;ReleaseMirror(); }
+            Shader.SetGlobalVector(LightingId,new Vector4(Flag(Effect.Light),Flag(Effect.Finish),
+                Flag(Effect.Shadows),Preferences.Web && bloomOn?1:0));
+            Shader.SetGlobalVector(OceanId,new Vector4(Flag(Effect.Waves)*detail,depth?1:0,
+                Flag(Effect.Foam),Flag(Effect.Transparency)));
+            weather=new Vector4(Flag(Effect.Weather)*detail,1,Flag(Effect.Sky),0);
+        }
+
+        void ResetBudget()
+        {
+            viewWidth=camera.pixelWidth;viewHeight=camera.pixelHeight;
+            budget.Reset(ResolutionBudget.Maximum(quality,viewWidth,viewHeight,adaptive),viewWidth,viewHeight);
+            pipeline.renderScale=budget.Scale;
+        }
+
+        void AdjustResolution()
+        {
+            if(!adaptive || preview || !Application.isPlaying || !Application.isFocused || camera.targetTexture) return;
+            if(camera.pixelWidth<2 || camera.pixelHeight<2) return;
+            if(viewWidth!=camera.pixelWidth || viewHeight!=camera.pixelHeight) ResetBudget();
+            else if(budget.Observe(Time.unscaledDeltaTime,options.FrameCap)) pipeline.renderScale=budget.Scale;
+        }
+
+        bool PostEffects(bool hdr)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             // WebGL uses the glow already built into each material, with linear upscaling.
             return false;
 #else
-            return level>=2 || hdr;
+            return bloomOn || hdr;
 #endif
         }
 
@@ -249,17 +329,20 @@ namespace Tidebreak
         void ReleaseMirror()
         {
             mirror.targetTexture=null;
-            target.Release(); Object.Destroy(target); target=null;
+            target.Release();
+            if(Application.isPlaying) Object.Destroy(target);
+            else Object.DestroyImmediate(target);
+            target=null;
         }
 
         /// <summary>Keep the texture while minimized and limit reallocations during continuous window resizing.</summary>
         void UpdateMirror()
         {
-            var size=ReflectionSize(camera.pixelWidth,camera.pixelHeight,quality);
+            var size=ReflectionSize(camera.pixelWidth,camera.pixelHeight,mirrorLevel);
             if(size==default)
             {
                 if(mirror.enabled) mirror.enabled=false;
-                if(quality==0 && target) ReleaseMirror();
+                if(mirrorLevel==0 && target) ReleaseMirror();
                 return;
             }
             if(!mirror.enabled) mirror.enabled=true;
@@ -277,7 +360,11 @@ namespace Tidebreak
         /// <summary>Reflect position and view directions without reversing back-face culling or global render state.</summary>
         public void Frame(float t,Transform craft,float altitude,float speed,float power,Vector2 current=default,bool moored=false)
         {
+            AdjustResolution();
             UpdateMirror();
+            weather.y=options.LessMotion?.2f:1;
+            Shader.SetGlobalVector(WeatherId,weather);
+            Shader.SetGlobalVector(ReflectionId,mirror.enabled?Vector4.one:Vector4.zero);
             var lens=camera.transform;
             var eye=lens.position;
             surface.transform.position=V(Round(eye.x/4)*4,0,Round(eye.z/4)*4);
@@ -299,7 +386,7 @@ namespace Tidebreak
             var desired=active?TonemappingMode.Neutral:TonemappingMode.None;
             if(tone.mode.value!=desired) tone.mode.Override(desired);
             if(active) MapDisplay();
-            data.renderPostProcessing=PostEffects(quality,active);
+            data.renderPostProcessing=PostEffects(active);
         }
 
         public void Dispose()
@@ -307,9 +394,11 @@ namespace Tidebreak
             pipeline.renderScale=originalScale; pipeline.msaaSampleCount=originalMsaa;
             if(target) ReleaseMirror();
             if(dome) Object.Destroy(dome.GetComponent<MeshFilter>().sharedMesh);
-            if(surface) Object.Destroy(surface.GetComponent<MeshFilter>().sharedMesh);
+            if(fineGrid) Object.Destroy(fineGrid);
+            if(lightGrid) Object.Destroy(lightGrid);
             if(grade) Object.Destroy(grade.profile);
             Object.Destroy(sea); Object.Destroy(sky);
+            if(sun) Object.Destroy(sun.gameObject);
         }
     }
 }

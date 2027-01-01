@@ -9,6 +9,7 @@ Shader "Tidebreak/Enamel"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma target 3.0
             #include "../Shaders/Tide.hlsl"
             struct Input {float3 pos:POSITION; float3 n:NORMAL; float4 c:COLOR; float2 uv:TEXCOORD0;};
@@ -117,8 +118,32 @@ Shader "Tidebreak/Enamel"
                     // Rock strata and reflected light break up large planar faces.
                     col*=.92+.08*smoothstep(-.2,1.15,i.ws.y);
                 }
+                if(kind<.81) col=tideLight(col,i.ws,n,v,dist);
                 return float4(toLight(haze(col,v,dist,i.ws.y)),1);
             }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On ZTest LEqual ColorMask 0 Cull Off
+            HLSLPROGRAM
+            #pragma vertex castVertex
+            #pragma fragment castPixel
+            #pragma target 3.0
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+            float3 _LightDirection;
+            struct Caster { float3 p:POSITION; float3 n:NORMAL; };
+            float4 castVertex(Caster v):SV_POSITION
+            {
+                float3 normal=TransformObjectToWorldNormal(v.n);
+                float3 world=TransformObjectToWorld(v.p);
+                if(dot(normal,_LightDirection)<0) normal=-normal;
+                return ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(world,normal,_LightDirection)));
+            }
+            half4 castPixel():SV_Target { return 0; }
             ENDHLSL
         }
     }

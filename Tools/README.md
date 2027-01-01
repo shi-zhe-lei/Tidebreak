@@ -32,7 +32,7 @@ Mac 版同时包含 Intel 和 Apple 芯片代码。构建后写入局域网用�
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。1.6.0 至 1.6.5 共用协议 v4，可跨版本联机。请同步构建 Windows、Mac 和网页版本。桌面版可建房，网页版只能加入，用浏览器打开完整邀请网址即可自动连接。
+输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。1.6.0 至 1.7.0 共用协议 v4，可跨版本联机。请同步构建 Windows、Mac 和网页版本。桌面版可建房，网页版只能加入，用浏览器打开完整邀请网址即可自动连接。
 
 以下[回环联机示例](../Assets/Tidebreak/Tests/README.md)会启动两个桌面进程，检查两场三队比赛。
 
@@ -49,6 +49,8 @@ python Tools/web.py Builds/Web Builds/Windows/Web --offline Builds/Tidebreak-Off
 ```
 
 ## 画面检查与预览片
+
+1.7.0 可[离屏导出多条赛道与高级设置样张](../Assets/Tidebreak/Tests/README.md)。将 `TIDEBREAK_SAMPLE_GRAPHICS` 设为完整的 PNG 输出路径，启用图形设备运行 EditMode，完成后清除变量。对比固定比例时请先选择 **恢复预设**，再关闭动态分辨率，并记录 F3 中的 `SCREEN` 和 `RENDER`。
 
 从 1.6.5 起，可在编辑器中[导出触屏驾驶样张](../Assets/Tidebreak/Tests/README.md)。请在多点触控设备上另行检查竖向滑杆的手感，以及同时转向、跳跃时的响应。
 

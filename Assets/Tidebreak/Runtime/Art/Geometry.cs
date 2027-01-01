@@ -165,7 +165,10 @@ namespace Tidebreak
             obj.GetComponent<MeshFilter>().sharedMesh=mesh;
             var draw=obj.GetComponent<MeshRenderer>();
             draw.sharedMaterial=material;
-            draw.shadowCastingMode=ShadowCastingMode.Off; draw.receiveShadows=false;
+            // Only solid world geometry and racing shells supply a directional caster pass.
+            bool solid=material && (material.name=="Surface" || material.name=="Lacquer");
+            draw.shadowCastingMode=solid?ShadowCastingMode.On:ShadowCastingMode.Off;
+            draw.receiveShadows=solid;
             draw.lightProbeUsage=LightProbeUsage.Off; draw.reflectionProbeUsage=ReflectionProbeUsage.Off;
             draw.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
             return draw;

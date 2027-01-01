@@ -11,6 +11,10 @@ namespace Tidebreak
     {
         readonly Mesh[] airframes=new Mesh[Livery.All.Length];
         readonly Mesh[] helmets=new Mesh[Livery.All.Length];
+        readonly Mesh[] fittings=new Mesh[Livery.All.Length];
+        MeshRenderer service;
+        MeshFilter serviceMesh;
+        int selectedSkin;
         readonly Mesh[] parts=new Mesh[9];
         readonly Mesh[] digits=new Mesh[10];
         readonly MeshFilter[] speedometer=new MeshFilter[3];
@@ -66,17 +70,38 @@ namespace Tidebreak
         /// <summary>Cache interchangeable high-detail shells. No per-frame rebuilds or mesh copies.</summary>
         public Mesh Hull(int skin)
         {
+            selectedSkin=skin;
             var model=helmets[skin]??=Foil.Helmet(skin);
             if(helmet.sharedMesh!=model) helmet.sharedMesh=model;
             return airframes[skin]??=Foil.Build(skin,true);
         }
 
-        /// <summary>Seekable animation. First-person view hides the rig along with its parent mesh.</summary>
-        public void Pose(MeshRenderer parent,float t,float speed,float steer,float power,bool lessMotion,bool inside=false,float energy=40)
+        // A three-metre hysteresis band avoids switching geometry at the edge of the distant chase view.
+        void ServiceLayer(Camera lens,bool fine)
+        {
+            float range=service && service.enabled?25:22;
+            bool close=fine && lens && (group.position-lens.transform.position).sqrMagnitude<range*range;
+            if(close)
+            {
+                var mesh=fittings[selectedSkin]??=Foil.ServiceDetail(selectedSkin);
+                if(!service)
+                {
+                    service=Attach(group,mesh,head.sharedMaterial);
+                    serviceMesh=service.GetComponent<MeshFilter>();
+                }
+                else if(serviceMesh.sharedMesh!=mesh) serviceMesh.sharedMesh=mesh;
+            }
+            if(service && service.enabled!=close) service.enabled=close;
+        }
+
+        /// <summary>Seekable animation. Bow view hides the rig along with its parent mesh.</summary>
+        public void Pose(MeshRenderer parent,float t,float speed,float steer,float power,bool lessMotion,bool inside=false,
+                         float energy=40,bool fine=false,Camera lens=null)
         {
             if(group.parent!=parent.transform) group.SetParent(parent.transform,false);
             if(parent.enabled!=group.gameObject.activeSelf) group.gameObject.SetActive(parent.enabled);
             if(!parent.enabled) return;
+            ServiceLayer(lens,fine);
             head.enabled=!inside;
             head.transform.localRotation=Quaternion.Euler(0,steer*14,-steer*5);
             wheel.localRotation=Quaternion.Euler(0,0,-steer*23);
@@ -119,6 +144,7 @@ namespace Tidebreak
             foreach(var digit in digits) Release(digit);
             foreach(var hull in airframes) if(hull) Release(hull);
             foreach(var m in helmets) if(m) Release(m);
+            foreach(var m in fittings) if(m) Release(m);
             Release(glass);
             Release(group.gameObject);
         }

@@ -93,7 +93,7 @@ namespace Tidebreak.Tests
         {
             var globals=new Dictionary<string,Vector4>();
             foreach(string name in new[]{"_Horizon","_Zenith","_Shade","_SunTint","_SeaLight","_SeaDeep",
-                "_SunVector","_Hull","_Stern","_Motion","_SurfaceTravel"})
+                "_SunVector","_Hull","_Stern","_Motion","_SurfaceTravel","_Lighting","_TideMirror","_Weather","_Ocean"})
                 globals.Add(name,Shader.GetGlobalVector(name));
             int msaa=QualitySettings.antiAliasing;
             var noise=Shader.GetGlobalTexture("_BreakNoise");

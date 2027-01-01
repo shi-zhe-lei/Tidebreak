@@ -105,14 +105,14 @@ namespace Tidebreak
         public void Settings(Mode mode=Mode.Sprint)
         {
             Modal("SYSTEM",T("设置","SETTINGS"),826,734);
-            float w=(panelW-104)/3;
-            for(int i=0;i<3;i++)
+            float w=(panelW-112)/4;
+            for(int i=0;i<4;i++)
             {
                 float x=px+43+i*(w+8);
-                string label=i==0?T("画面","DISPLAY"):i==1?T("声音","SOUND"):T("驾驶","PILOT");
+                string label=i==0?T("画面","DISPLAY"):i==1?T("声音","SOUND"):i==2?T("驾驶","PILOT"):T("高级","ADVANCED");
                 bool active=i==Tab;
                 ui.Rect(x,py+169,w,49,active?Lime:ui.Hot(x,py+169,w,49)?Over:C(0x193954),6);
-                ui.Text(label,x+w*.5f+3,py+193,21,active?Ink:Milk,false,.5f,1.5f);
+                ui.Text(label,x+w*.5f+3,py+193,21,active?Ink:Milk,false,.5f,1.5f,w-12);
                 if(ui.Click(x,py+169,w,49)) Choose(Op.Display,i);
             }
             string line="";
@@ -156,6 +156,7 @@ namespace Tidebreak
                 }
                 else if(Row>5) Row=3;
             }
+            else if(Tab==3) line=GraphicsPanel();
             else if(Tab==1)
             {
                 ToggleRow(0,T("声音","SOUND"),Toggle(!options.Muted));

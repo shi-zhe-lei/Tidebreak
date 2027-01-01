@@ -216,7 +216,7 @@ namespace Tidebreak
             }
             else spray.Begin(t,settings.Quality);
             spray.End();
-            rig.Pose(ships[0],t,hangar?0:58,0,0,settings.LessMotion);
+            rig.Pose(ships[0],t,hangar?0:58,0,0,settings.LessMotion,fine:settings.Enabled(Effect.Hull),lens:lens);
             ocean.Frame(t,hull,0,hangar?0:58,0,displayCurrent,hangar);
         }
 
@@ -431,7 +431,7 @@ namespace Tidebreak
             }
             if(landing>0) spray.Splash(splashPoint,landing);
             spray.End();
-            rig.Pose(ships[p.Id],time,p.V,p.Steer,boost,settings.LessMotion,inside,p.Energy);
+            rig.Pose(ships[p.Id],time,p.V,p.Steer,boost,settings.LessMotion,inside,p.Energy,settings.Enabled(Effect.Hull),lens);
             ocean.Frame(time,ships[p.Id].transform,visualH[p.Id],p.V,boost);
             initial=false;
         }
