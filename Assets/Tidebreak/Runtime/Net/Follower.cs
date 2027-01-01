@@ -51,13 +51,16 @@ namespace Tidebreak.Net
             if(snap==null || snap.version!=Wire.Version || snap.seat<1 || snap.seat>=snap.slots ||
                snap.slots>6 || snap.course<0 || snap.course>=CourseSpec.Count || snap.skin<0 || snap.skin>5 ||
                snap.tick<0 || snap.heat<0 || !(snap.countdown>=0 && snap.countdown<=3) ||
+               (snap.challenges && snap.course==0) ||
                !(snap.mode==(int)Mode.Versus || snap.mode==(int)Mode.Relay && snap.slots==2)) return false;
-            if(!snap.started) return !snap.finished;
+            if(!snap.started) return !snap.finished && (snap.boats==null || snap.boats.Length==0);
             if(snap.boats==null || snap.boats.Length!=snap.slots) return false;
             for(int i=0;i<snap.slots;i++)
             {
                 var p=snap.boats[i];
                 if(p==null || p.Id!=i || p.Skin<0 || p.Skin>5 || !(p.S>=0 && p.S<=26_000) ||
+                    (uint)p.Stamps>=(1u<<CourseChallenge.Total) || !(p.ChallengeFill>=0 && p.ChallengeFill<=1) ||
+                    (!snap.challenges && (p.Stamps!=0 || p.ChallengeFill!=0)) ||
                     !(p.V>=0 && p.V<120) || !(Abs(p.X)<36) || !(Abs(p.Side)<256) ||
                     !(p.H>=0 && p.H<30) || !(Abs(p.Vy)<100) || p.Next<0 || p.Next>512 ||
                     !(p.Energy>=0 && p.Energy<=100)) return false;
@@ -65,7 +68,8 @@ namespace Tidebreak.Net
             return true;
         }
 
-        void Accept(string json,double now)
+        /// <summary>Apply the room's rules and authoritative per-seat progress regardless of local HUD choices.</summary>
+        internal void Accept(string json,double now)
         {
             Snapshot packet;
             try { packet=JsonUtility.FromJson<Snapshot>(json); }
@@ -73,6 +77,7 @@ namespace Tidebreak.Net
             if(packet!=null && !string.IsNullOrEmpty(packet.error)) { Error=packet.error;return; }
             if(!Valid(packet)) { Error="version";return; }
             if(packet.heat<heat) return;
+            if(Last!=null && Last.challenges!=packet.challenges) { Error="malformed";return; }
             int ms=RoundToInt((float)(now-sent)*1_000);
             Ping=Ping<0 ? ms : RoundToInt(Lerp(Ping,ms,.23f));
             received=now; command.join=false;
@@ -87,7 +92,8 @@ namespace Tidebreak.Net
             else
             {
                 if(heat!=packet.heat || Run==null)
-                    Run=new RegattaRun(new Race(Track,(Mode)packet.mode,packet.skin,1,packet.slots,packet.seat),false);
+                    Run=new RegattaRun(new Race(Track,(Mode)packet.mode,packet.skin,1,packet.slots,packet.seat,
+                        challenges:packet.challenges),false);
                 int before=CeilToInt(Run.Countdown);
                 Run.Countdown=packet.countdown;
                 if(before!=CeilToInt(Run.Countdown)) Run.Beep?.Invoke(CeilToInt(Run.Countdown));

@@ -55,6 +55,22 @@ Press **Tab** or the right shoulder button at the title screen, or click the cha
 
 All three long courses support quick races, time trials, versus and co-op. The minimap shows the current sector and distance left in the lap. Story mode keeps its original three stops.
 
+## Course events
+
+**SETTINGS → PILOT → COURSE EVENTS** is on by default. Collect stamps in quick races, time trials, both cups and LAN races. Azure Keys and story mode have no course events.
+
+| Course | Event | How to earn a stamp |
+| --- | --- | --- |
+| Ember Strait | SUN RUN | Boost for a total of 24 m in one orange zone. You can release boost between bursts. |
+| Polar Sound | STILL ICE | Glide steadily for 36 consecutive metres in the turquoise zone. Stay below 0.5 m above the water and keep sideways speed at or below 6 m/s. An impact or loss of control resets the streak. |
+| Harbour Works | PILOT LIGHTS | Follow the yellow lights. Cross the end line at least 1 m to the lit side of the channel centre. |
+| Jade Falls | RAINBOW | Take the ramp and stay at least 1.6 m above the water as you cross the rainbow. |
+| Neon Circuit | LIGHT CHAIN | Hit two consecutive lights out of three. If you miss the first, aim for the second and third. Keep the boat within 5 m of the light's centre line as you cross. |
+
+Each of the four sites awards one stamp per lap, up to eight over two laps. Stamps have no effect on standings, times or energy. Boost still uses energy as usual. Press **Tab** to see your best single-race count on each course. Runs with autopilot or with course events turned off at the results screen do not update your best.
+
+In LAN play, the host's setting at room creation applies to every heat, including rematches. You can hide the prompts and course markers locally. The lobby will show **HIDDEN HERE**. Rooms hosted by older versions have no course events.
+
 ## Invite a friend
 
 For automatic discovery, both players need version 1.2.0 or later on Windows or Mac. Connect to the same trusted LAN and allow local network access if prompted.

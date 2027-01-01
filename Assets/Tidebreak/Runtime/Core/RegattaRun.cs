@@ -40,7 +40,10 @@ namespace Tidebreak
         public readonly Replay Ghost;
         public float Countdown=3;
         public float Lead, Notice, Impact, Flash, SignalValue;
-        public bool Auto, Record, Posted;
+        public bool Auto, Record, Posted, NewStampBest;
+        public float StampNotice;
+        public Action Stamp;
+        int stampMask;
         public Signal Cue;
         public Action<Signal> Event;
         public Action<int> Beep;
@@ -89,6 +92,14 @@ namespace Tidebreak
         {
             Notice=Max(0,Notice-dt); Impact=Max(0,Impact-2.6f*dt);Flash=Max(0,Flash-2.81f*dt);
             Story?.Advance(dt);
+            StampNotice=Max(0,StampNotice-dt);
+            // Read the local seat's mask so LAN snapshots and local ticks share the same one-shot feedback.
+            if((Race.Me.Stamps&~stampMask)!=0)
+            {
+                StampNotice=1.3f;
+                Stamp?.Invoke();
+            }
+            stampMask=Race.Me.Stamps;
             while(Race.Events.Count!=0)
             {
                 var item=Race.Events.Dequeue(); Event?.Invoke(item.Type);

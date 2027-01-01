@@ -61,6 +61,7 @@ namespace Tidebreak
                     else ui.Fade(x,y+48,w,h-48,A(Ink,0),C(0x020f25,253),true);
                     ui.Rect(x,y,55,35,selected?Lime:Panel);
                     ui.Text(Index(id+1),x+27,y+17,23,selected?Ink:Milk,true,.5f,.8f);
+                    if(id!=0 && !options.ChallengesOff) VenueBadge(id,x+55,y,Min(photo-55,194));
                     float label=Tall?x+photo+11:x+17;
                     float available=x+w-label-(Tall?134:121);
                     float baseline=y+h-(Tall?63:60);

@@ -87,7 +87,8 @@ namespace Tidebreak
             deck.ResetTraffic();
             Track=run.Race.Track;
             page=Page.Race;flyby=0;
-            world.Open(Track,false,run.Story!=null);
+            world.Open(Track,false,run.Story!=null,run.Race.Challenges && !prefs.ChallengesOff);
+            run.Stamp=()=>{if(!prefs.ChallengesOff) radio.Stamp();};
             run.Event=kind=>{world.Feedback(kind);radio.Feedback(kind);};
             run.Beep=radio.Tick;
             run.Listen=radio.Clue;
@@ -98,7 +99,7 @@ namespace Tidebreak
 
         void Launch(Mode mode,int id)
         {
-            var race=new Race(Venue(id),mode,prefs.Skin,prefs.Class);
+            var race=new Race(Venue(id),mode,prefs.Skin,prefs.Class,challenges:!prefs.ChallengesOff);
             JoinRace(new RegattaRun(race,!testing));
         }
 
@@ -108,6 +109,8 @@ namespace Tidebreak
             page=Page.Finish;
             if(run.Story!=null && !run.Story.Heard) radio.Clue(run.Story.Chapter);
             var race=run.Race;
+            run.NewStampBest=prefs.RememberStamps(race);
+            if(run.NewStampBest) Save();
             Debug.Log($"TIDEBREAK_FINISH {race.Mode} course={Track.Id} seat={race.LocalId} time={race.Me.Finish:F3} gates={race.Me.Gates} links={race.Links} ticks={race.Ticks}");
         }
 

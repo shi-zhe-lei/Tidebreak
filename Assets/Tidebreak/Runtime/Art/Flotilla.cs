@@ -24,7 +24,7 @@ namespace Tidebreak
         readonly Horizon ocean;
         Course track;
         Coast coast;
-        bool home,story,initial;
+        bool home,story,initial,venueChallenges;
         float roll,boost,landing,menuTime,orbit,impact,manualHold;
         Vector2 displayCurrent;
         int local,inspection;
@@ -77,13 +77,22 @@ namespace Tidebreak
         }
 
         /// <summary>Replace only the venue. Resetting a run keeps the same coast and six cached craft.</summary>
-        public void Open(Course course,bool showroom,bool listening=false)
+        public void Open(Course course,bool showroom,bool listening=false,bool challenges=false)
         {
             initial=true; boost=landing=impact=roll=orbit=manualHold=0;
-            if(track==course && home==showroom && story==listening) return;
-            track=course; home=showroom; story=listening;
-            coast?.Dispose(); coast=new Coast(owner,course,paint,home,story);
+            challenges=challenges && !showroom && !listening && course.Id!=0;
+            if(track==course && home==showroom && story==listening) {SetChallenges(challenges);return;}
+            track=course; home=showroom; story=listening; venueChallenges=challenges;
+            coast?.Dispose(); coast=new Coast(owner,course,paint,home,story,venueChallenges);
             ocean.SetScene(track.Id);
+        }
+
+        /// <summary>Changing course events while paused must preserve the camera and the ongoing heat.</summary>
+        public void SetChallenges(bool enabled)
+        {
+            if(track==null || home || story || track.Id==0 || venueChallenges==enabled) return;
+            coast.SetChallenges(enabled);
+            venueChallenges=enabled;
         }
 
 #if UNITY_STANDALONE && !UNITY_EDITOR

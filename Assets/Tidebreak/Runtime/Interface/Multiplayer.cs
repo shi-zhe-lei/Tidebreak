@@ -172,13 +172,20 @@ namespace Tidebreak
         }
 
         public void Lobby(Course track,bool host,bool pair,int seats,int seat,string url,string problem,bool hasWeb,int ping,
-                          bool privateRoom=false,bool failed=false)
+                          bool privateRoom=false,bool failed=false,bool challenges=false)
         {
             Modal("LAN    /    "+T(track.Spec.Chinese,track.Spec.English.ToUpperInvariant()),pair?T("双人合作","TEAM UP"):T("竞速对战","VERSUS"),924,721);
             float x=px+47,w=panelW-94;
             string text=pair?T("两艇在四秒内穿过同一扇门，累计同步 ","Cross each gate together within 4 s. Target  ")+(6+track.Id*2)+T(" 次。"," links."):
                 T("和朋友赛两圈。最先过终点的艇获胜。","Two laps. First across the line wins.");
             ui.Text(text,x,py+195,23,Ice,false,0,.43f,w);
+            if(track.Challenges.Length!=0)
+            {
+                string rule=challenges?VenueName(track.Id):T("关闭","OFF");
+                if(challenges && options.ChallengesOff) rule+=T("  /  本机隐藏","  /  HIDDEN HERE");
+                ui.Text(T("海域特色  /  ","COURSE EVENTS  /  ")+rule,x,py+225,18,
+                    challenges?VenueInk(track.Id):Soft,false,0,.6f,w);
+            }
             int capacity=pair?2:6;
             for(int i=0;i<capacity;i++)
             {

@@ -305,6 +305,11 @@ namespace Tidebreak.Tests
         [UnityTest]
         public IEnumerator AllCoastsLeaveTheDrivingCorridorClear()
         {
+            app.Options.ChallengesOff=false;
+            app.Options.Event=0;
+            var venueLight=Resources.Load<Shader>("VenueLight");
+            Assert.IsNotNull(venueLight);
+            Assert.AreEqual("Tidebreak/Venue light",venueLight.name);
             for(int id=0;id<CourseSpec.Count;id++)
             {
                 app.Act(Op.SelectCourse,id);app.Act(Op.Start);
@@ -316,12 +321,21 @@ namespace Tidebreak.Tests
                 Vector2Int Cell(Vector3 v)=>new Vector2Int(Mathf.RoundToInt(v.x*.5f),Mathf.RoundToInt(v.z*.5f));
                 for(int s=0;s<track.Length;s++)
                     for(int x=-(int)track.Width+1;x<track.Width;x++) channel.Add(Cell(track.Frame(s,x).Pos));
-                int verts=0,faces=0,draws=0,hits=0;
+                int verts=0,faces=0,draws=0,hits=0,paths=0,signals=0;
                 string first="";
                 foreach(var part in root.GetComponentsInChildren<MeshFilter>())
                 {
                     var mesh=part.sharedMesh;
                     verts+=mesh.vertexCount;faces+=(int)mesh.GetIndexCount(0)/3;draws++;
+                    // These are non-solid light projections. All shoreline signal geometry is tested below.
+                    if(part.GetComponent<MeshRenderer>().sharedMaterial.shader==venueLight)
+                    {
+                        Assert.AreEqual(4,part.gameObject.layer);
+                        StringAssert.StartsWith("Light path ",part.name);
+                        paths++;
+                        continue;
+                    }
+                    if(part.name.StartsWith("Shore signals ")) signals++;
                     if(part.name.StartsWith("Buoys ") || part.name.StartsWith("Timing buoys") || part.name=="Arrival") continue;
                     var matrix=part.transform.localToWorldMatrix;
                     foreach(var pos in mesh.vertices)
@@ -333,9 +347,43 @@ namespace Tidebreak.Tests
                 }
                 Debug.Log($"COAST {id} vertices={verts} faces={faces} batches={draws} intrusions={hits} {first}");
                 Assert.Zero(hits,first);
+                int sites=id==0?0:CourseChallenge.PerLap;
+                Assert.AreEqual(id!=0,app.Current.Race.Challenges);
+                Assert.AreEqual(sites,paths);Assert.AreEqual(sites,signals);
                 app.Act(Op.Home);
                 yield return null;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator PausedEventToggleOnlyReplacesOptionalArt()
+        {
+            app.Options.ChallengesOff=false;
+            app.Options.Event=0;
+            app.Act(Op.SelectCourse,1);app.Act(Op.Start);
+            yield return null;
+            var coast=GameObject.Find("Course / "+app.Track.Spec.Code);
+            var race=app.Current.Race;
+            app.Act(Op.Pause);app.Act(Op.Settings);app.Act(Op.Display,2);
+            var eye=app.Lens.transform.position;
+            var aim=app.Lens.transform.rotation;
+            var ticks=race.Ticks;
+            Assert.IsNotNull(coast.transform.Find("Course signals"));
+            app.Act(Op.Tune,7);
+            Assert.IsTrue(app.Options.ChallengesOff);
+            Assert.IsNull(coast.transform.Find("Course signals"));
+            yield return null;
+            app.Act(Op.Tune,7);
+            Assert.IsFalse(app.Options.ChallengesOff);
+            var markers=coast.transform.Find("Course signals");
+            Assert.IsNotNull(markers);
+            Assert.AreEqual(2*CourseChallenge.PerLap,markers.GetComponentsInChildren<MeshFilter>().Length);
+            Assert.AreSame(coast,GameObject.Find("Course / "+app.Track.Spec.Code));
+            Assert.AreSame(race,app.Current.Race);
+            Assert.AreEqual(ticks,race.Ticks);
+            Assert.Less(Vector3.Distance(eye,app.Lens.transform.position),.001f);
+            Assert.Less(Quaternion.Angle(aim,app.Lens.transform.rotation),.1f);
+            app.Act(Op.Home);
         }
 
         [UnityTest]

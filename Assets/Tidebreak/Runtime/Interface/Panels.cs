@@ -63,8 +63,8 @@ namespace Tidebreak
         void ToggleRow(int row,string label,string value,bool enabled=true)
         {
             bool expanded=Tab==0 && Horizon.HdrActive;
-            float x=px+40,y=py+(expanded?246+row*46:261+row*60),w=panelW-80;
-            float half=expanded?22:28;
+            float x=px+40,y=py+(Tab==2?247+row*52:expanded?246+row*46:261+row*60),w=panelW-80;
+            float half=Tab==2?25:expanded?22:28;
             bool selected=Row==row && enabled;
             var color=enabled?Milk:A(Soft,138);
             if(enabled && ui.Hot(x,y-half,w,half*2)) ui.Rect(x,y-half+1,w,half*2-2,Over);
@@ -160,7 +160,10 @@ namespace Tidebreak
                 {
                     BearingMode.All=>T("全部","ALL"), BearingMode.Off=>Toggle(false), _=>T("智能","SMART")
                 });
-                line=Row==5?T("箭头指向艇的方位，距离为直线距离。智能模式合并同向提示。",
+                ToggleRow(6,T("海域特色","COURSE EVENTS"),Toggle(!options.ChallengesOff));
+                line=Row==6?T("顺路收集海域印记，不影响成绩。联机由房主建房时决定。",
+                    "Optional stamps do not affect results. The host sets the room rule at creation."):
+                    Row==5?T("箭头指向艇的方位，距离为直线距离。智能模式合并同向提示。",
                     "Arrows show bearing and direct distance. Smart groups nearby directions."):
                     T("对手难度从下一场单人比赛生效。","Rival skill takes effect in the next solo race.");
             }

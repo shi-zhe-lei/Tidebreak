@@ -178,6 +178,7 @@ namespace Tidebreak
                 Stat(4,trial?T("越障","DODGES"):T("最高速度","PEAK SPEED"),trial?p.Dodges.ToString():RoundToInt(p.Top*3.6f)+" KM/H");
                 Stat(5,T("得分","SCORE"),p.Score.ToString());
             }
+            if(race.Challenges && !options.ChallengesOff) VenueResult(game,x,py+605,w);
             bool toNext=tour&&!last;
             string again=toNext?T("下一站","NEXT RACE"):race.Network?
                 (host?T("再来一场","REMATCH"):T("等待房主","WAITING")):T("再来一场","RETRY");

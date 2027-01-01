@@ -13,6 +13,16 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## Course events in 1.4.0
+
+Verification for 1.4.0 excludes game launches and Play Mode. The hardware and multi-process steps below are for follow-up checks. Results from earlier versions apply only to those builds.
+
+- [HUD checks](EditMode/VenueHudChecks.cs) cover portrait, landscape and touch controls. To generate the [indicator sheet](../../../Media/Venues.png), set `TIDEBREAK_SAMPLE_VENUES` to an unused PNG path, run EditMode with graphics enabled, then unset the variable. It uses course chart backgrounds and sample progress.
+- [Paired trials](EditMode/CourseChallengeChecks.cs) cover the [event rules](../Runtime/Core/CourseChallenge.cs) for split boosts, interrupted glides, lit-side crossings, rainbow height and consecutive lights. The same site should award another stamp on lap two, up to eight per race. Compare progress along the course, energy and finish times with identical input and events on and off.
+- [Scenery checks](EditMode/VenueArtChecks.cs) inspect mesh budgets, light path height, the lit bank at Harbour Works and pad placement at Neon Circuit.
+- [Room checks](EditMode/RoomChecks.cs) cover host settings, the starting course, missing legacy fields, guest progress, rematch resets and invalid snapshots.
+- On hardware, check that the chart shows each course's best single-race count and that autopilot leaves it unchanged. Hide markers on a guest and verify that the host rules and other boats' progress stay intact.
+
 ## Multiple native players
 
 Build a desktop player. From the project root, start separate player processes over loopback and compare finish order, times, links and final simulation tick across every participant. Choose new log directories.

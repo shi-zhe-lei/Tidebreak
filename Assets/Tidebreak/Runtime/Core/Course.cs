@@ -179,6 +179,7 @@ namespace Tidebreak
         public readonly float Width;
         public readonly Vector3[] Path;
         public readonly Line[] Lines;
+        public readonly CourseChallenge[] Challenges;
         readonly Vector3[] tangent;
         readonly float[] bend;
 
@@ -219,6 +220,7 @@ namespace Tidebreak
             for(int i=0;i<Length;i++)
                 bend[i]=Vector3.Cross(tangent[(i+Length-5)%Length],tangent[(i+5)%Length]).y*.1f;
             Lines=Array.ConvertAll(Spec.Lines, spec=>new Line(spec,Length,Width));
+            Challenges=CourseChallenge.For(this);
         }
 
         /// <summary>Accept signed and multi-lap distances including the exact start/finish seam.</summary>

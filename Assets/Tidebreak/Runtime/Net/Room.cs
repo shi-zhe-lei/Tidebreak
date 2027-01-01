@@ -26,6 +26,7 @@ namespace Tidebreak.Net
         public string error;
         public int seat,course,skin,slots,heat,mode,links,tick;
         public bool started,finished;
+        public bool challenges; // Older v3 hosts omit this field. Guests then play without stamps.
         public Pilot[] boats;
         public float countdown;
     }
@@ -89,23 +90,26 @@ namespace Tidebreak.Net
         public readonly Mode Event;
         public readonly Course Course;
         public readonly int Skin;
+        public readonly bool Challenges;
         public int Seats=>guests.Count+1;
         public int MaxSeats=>Event==Mode.Relay?2:6;
         public int Heat {get;private set;}
         public RegattaRun Run {get;private set;}
         public string Alert {get;private set;}="";
 
-        public Room(string code,Mode mode,Course course,int skin)
+        /// <summary>Lock the host's optional challenge setting for the entire room, including rematches.</summary>
+        public Room(string code,Mode mode,Course course,int skin,bool challenges=true)
         {
             if(!Wire.IsCode(code) || (mode!=Mode.Relay && mode!=Mode.Versus)) throw new ArgumentException("Invalid room.");
             Code=code;Course=course;Skin=skin;Event=mode;
+            Challenges=challenges && course.Challenges.Length!=0;
         }
 
         /// <summary>Start or replay only with live humans. Epochs reject commands still in flight from the last heat.</summary>
         public bool Start()
         {
             if(Seats<2 || (Run!=null && !Run.Race.Finished)) return false;
-            Run=new RegattaRun(new Race(Course,Event,Skin,1,Seats,0),false);
+            Run=new RegattaRun(new Race(Course,Event,Skin,1,Seats,0,challenges:Challenges),false);
             Heat++;Alert="";
             Array.Clear(current,0,current.Length);
             foreach(var guest in guests) guest.Input=default;
@@ -171,7 +175,7 @@ namespace Tidebreak.Net
             var match=Run?.Race;
             return JsonUtility.ToJson(new Snapshot {
                 seat=at+1,course=Course.Id,skin=Skin,slots=Seats,heat=Heat,mode=(int)Event,
-                started=Run!=null,finished=match?.Finished??false,countdown=Run?.Countdown??3,
+                challenges=Challenges,started=Run!=null,finished=match?.Finished??false,countdown=Run?.Countdown??3,
                 boats=match?.Pilots,links=match?.Links??0,tick=match?.Ticks??0
             });
         }

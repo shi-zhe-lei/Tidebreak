@@ -123,6 +123,130 @@ namespace Tidebreak.Tests
             Assert.Greater(pilot.Steer,-.1f);
         }
 
+        [TestCase(Mode.Versus,0,true,false)]
+        [TestCase(Mode.Versus,1,true,true)]
+        [TestCase(Mode.Relay,5,true,true)]
+        [TestCase(Mode.Relay,5,false,false)]
+        public void RoomOwnsChallengesAcrossLobbyRaceAndRematch(Mode mode,int course,bool enabled,bool expected)
+        {
+            room=new Room(code,mode,new Course(course),0,challenges:enabled);
+            var guest=Guest();
+            // Older guests can still join a classic course without reporting a course count.
+            if(course>=3) guest.courseCount=CourseSpec.Count;
+            using var peer=new Follower("127.0.0.1:37691/"+code,0);
+            void Sync(int now)
+            {
+                guest.heat=room.Heat;
+                peer.Accept(room.Dispatch(JsonUtility.ToJson(guest),now),now);
+                Assert.IsNull(peer.Error);
+                Assert.AreEqual(expected,peer.Last.challenges);
+                guest.join=false;guest.serial++;
+            }
+
+            Sync(0);
+            Assert.IsNull(peer.Run);
+            Assert.IsTrue(room.Start());
+            var race=room.Run.Race;
+            Assert.AreEqual(expected,race.Challenges);
+            room.Run.Countdown=0;
+            if(expected)
+            {
+                race.Me.Stamps=1;
+                race.Pilots[1].Stamps=0x82;
+                race.Pilots[1].ChallengeFill=.75f;
+            }
+            Sync(1);
+            var first=peer.Run.Race;
+            first.SetChallenges(!expected); // Guest preferences must not rewrite the room's rules.
+            Assert.AreEqual(expected,first.Challenges);
+            Assert.AreEqual(race.Me.Stamps,first.Pilots[0].Stamps);
+            Assert.AreEqual(race.Pilots[1].Stamps,first.Me.Stamps);
+            Assert.AreEqual(race.Pilots[1].ChallengeFill,first.Me.ChallengeFill);
+
+            foreach(var boat in race.Pilots)
+            {
+                boat.Lap=Race.Laps;boat.Next=room.Course.Lines.Length*Race.Laps;
+                boat.S=race.Total-.1f;boat.V=54;
+            }
+            room.Update(2,Race.Step,default);
+            Sync(2);
+            Assert.IsTrue(first.Finished);
+            Assert.IsTrue(room.Start());
+            Sync(3);
+            Assert.AreNotSame(first,peer.Run.Race);
+            Assert.AreEqual(expected,peer.Run.Race.Challenges);
+            foreach(var boat in peer.Run.Race.Pilots)
+            {
+                Assert.AreEqual(0,boat.Stamps);
+                Assert.AreEqual(0f,boat.ChallengeFill);
+            }
+        }
+
+        [Test]
+        public void LegacyHostOmitsBothRoomAndPilotChallengeFields()
+        {
+            const string oldHeat="{\"version\":3,\"seat\":1,\"course\":1,\"slots\":2,\"mode\":3,"+
+                "\"heat\":1,\"started\":true,\"boats\":[{\"Id\":0},{\"Id\":1}]}";
+            using var peer=new Follower("127.0.0.1:37691/"+code,0);
+            peer.Accept(oldHeat,0);
+            Assert.IsNull(peer.Error);
+            Assert.IsFalse(peer.Last.challenges);
+            Assert.IsFalse(peer.Run.Race.Challenges);
+            Assert.AreEqual(0,peer.Run.Race.Me.Stamps);
+            Assert.AreEqual(0f,peer.Run.Race.Me.ChallengeFill);
+        }
+
+        [Test]
+        public void InconsistentRoomRuleDoesNotReplaceTheLastSnapshot()
+        {
+            room=new Room(code,Mode.Versus,new Course(1),0);
+            var guest=Guest();
+            using var peer=new Follower("127.0.0.1:37691/"+code,0);
+            peer.Accept(JsonUtility.ToJson(Send(guest)),0);
+            Assert.IsNull(peer.Error);
+            Assert.IsTrue(room.Start());
+            var changed=Send(guest);
+            changed.challenges=false;
+            Assert.IsTrue(Follower.Valid(changed));
+            peer.Accept(JsonUtility.ToJson(changed),1);
+            Assert.AreEqual("malformed",peer.Error);
+            Assert.IsTrue(peer.Last.challenges);
+            Assert.IsNull(peer.Run);
+        }
+
+        [Test]
+        public void RejectInvalidStampMasksFillAndDisabledProgress()
+        {
+            room=new Room(code,Mode.Versus,new Course(1),0);
+            var guest=Guest();
+            Assert.IsTrue(Send(guest).challenges);
+            Assert.IsTrue(room.Start());
+            var snap=Send(guest);
+            var boat=snap.boats[1];
+            boat.Stamps=255;boat.ChallengeFill=1;
+            Assert.IsTrue(Follower.Valid(snap));
+            foreach(int mask in new[]{-1,256,int.MaxValue})
+            {
+                boat.Stamps=mask;
+                Assert.IsFalse(Follower.Valid(snap));
+            }
+            boat.Stamps=0;
+            foreach(float fill in new[]{-.01f,1.01f,float.NaN,float.PositiveInfinity,float.NegativeInfinity})
+            {
+                boat.ChallengeFill=fill;
+                Assert.IsFalse(Follower.Valid(snap));
+            }
+            boat.ChallengeFill=0;
+            snap.course=0;
+            Assert.IsFalse(Follower.Valid(snap));
+            snap.course=1;snap.challenges=false;
+            Assert.IsTrue(Follower.Valid(snap));
+            boat.Stamps=1;
+            Assert.IsFalse(Follower.Valid(snap));
+            boat.Stamps=0;boat.ChallengeFill=.5f;
+            Assert.IsFalse(Follower.Valid(snap));
+        }
+
         [Test]
         public void IncomingSnapshotsHaveBoundedValues()
         {

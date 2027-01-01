@@ -31,6 +31,16 @@ Press **Tab** or click the [chart](Media/Chart.png) at the lower right of the ti
   <img src="Media/Arcade.png" width="49%" alt="An aerial gate in the light arcade">
 </p>
 
+## Course events
+
+Version 1.4.0 adds five optional [course events](Play.en.md#course-events). Boost into the sunset at Ember Strait, hold steady at Polar Sound and follow the lights at Harbour Works. Catch the rainbow in mid-air at Jade Falls or hit two consecutive lights at Neon Circuit.
+
+Four sites per lap offer up to eight stamps in a race. Press **Tab** to check your best single race on each course. Azure Keys and story mode stay unchanged. To turn events off, open **SETTINGS → PILOT → COURSE EVENTS**. Your best counts stay saved while hidden.
+
+![Five event sites with suggested lines](Media/Guide.en.png)
+
+[View the bilingual HUD samples](Media/Venues.png). Each diagram uses the first event site on its course. The dashed line suggests one way through.
+
 ## Inside the hangar
 
 Drag with a finger or mouse. The near side of the hull follows your movement. Use **Up / Down** or **Tab** to inspect the hull, cockpit, wings and jets. Six liveries share three tail profiles and identical handling. Press **C** during a race to take the pilot's seat and watch the yoke, speed readout and energy gauges respond.

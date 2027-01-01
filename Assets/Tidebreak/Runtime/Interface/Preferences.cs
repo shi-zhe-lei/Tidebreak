@@ -29,6 +29,8 @@ namespace Tidebreak
         // Only an explicit opt-out in a capable build should override the native display mode.
         public bool VSync,HdrDisabled,Muted,LessMotion,Hint=true,StoryDone;
         public int Peak,White;
+        public bool ChallengesOff;
+        public int[] BestStamps=new int[CourseSpec.Count];
         public BearingMode Bearings; // The zero value keeps older preference files on Smart.
         public string Reply="";
 
@@ -41,6 +43,8 @@ namespace Tidebreak
                 try { JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(Key),p); }
                 catch(ArgumentException) { Debug.LogWarning("Unreadable Tidebreak settings. Using defaults."); p=new Preferences(); }
             }
+            if(p.BestStamps==null || p.BestStamps.Length!=CourseSpec.Count) Array.Resize(ref p.BestStamps,CourseSpec.Count);
+            for(int i=0;i<p.BestStamps.Length;i++) p.BestStamps[i]=Clamp(p.BestStamps[i],0,CourseChallenge.Total);
             p.Limit=Clamp(p.Limit,0,FollowScreen); p.Quality=Clamp(p.Quality,0,3);
             p.Course=Clamp(p.Course,0,CourseSpec.Count-1); p.Class=Clamp(p.Class,0,2); p.Event=Clamp(p.Event,0,2);
             p.Skin=Clamp(p.Skin,0,5); p.Stats=Clamp(p.Stats,0,2); p.View=Clamp(p.View,0,3);
@@ -49,6 +53,16 @@ namespace Tidebreak
             if((uint)p.Bearings>2) p.Bearings=BearingMode.Smart;
             p.Peak=Clamp(p.Peak,0,Peaks.Length-1); p.White=Clamp(p.White,0,Whites.Length-1);
             return p;
+        }
+
+        /// <summary>Keep optional collections separate from lap records, cup points and ghost saves.</summary>
+        internal bool RememberStamps(Race race)
+        {
+            if(ChallengesOff || !race.Challenges || race.Assisted || !race.Finished || race.Me.Finish<=0) return false;
+            int id=race.Track.Id,earned=CourseChallenge.Count(race.Me.Stamps);
+            if(earned<=BestStamps[id]) return false;
+            BestStamps[id]=earned;
+            return true;
         }
 
         public void Save()

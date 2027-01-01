@@ -77,6 +77,7 @@ namespace Tidebreak
 
         public void Click()=>Hit("Click",.24f);
         public void Tick(int remaining)=>Hit(remaining==0?"Start":"Tick",.4f);
+        public void Stamp()=>Hit("Perfect",.15f);
         public void Cup()=>Hit("Cup",.62f);
         public void Clue(int part) { duck=2.5f; Hit("Clue"+part,.86f); }
 

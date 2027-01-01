@@ -12,6 +12,12 @@ Open [Regatta.unity](Regatta.unity). The scene stores one `Regatta` root and a c
 4. [Art](Runtime/Art) maps course positions into the 3D world. Reflections, spray, boats and coastlines manage their own rendering resources. [Resources](Resources) contains shaders, a bilingual glyph atlas and audio clips.
 5. [Interface](Runtime/Interface) draws the menus and instruments and handles hit testing. Settings persist locally. F3 measures rendered frames independently of the simulation clock. Opening a menu pauses solo races. Online heats keep running.
 
+## Course events
+
+[CourseChallenge](Runtime/Core/CourseChallenge.cs) defines event zones by distance along five courses. After each physics step, [Race](Runtime/Core/Race.cs) interpolates lateral position or height at crossings. Sun Run counts boosted distance, Still Ice requires a continuous glide, Pilot Lights and Rainbow check the end line, and Light Chain counts consecutive hits. [VenueArt](Runtime/Art/VenueArt.cs) uses the same zones for shore signals and water markers.
+
+The low four bits of `Pilot.Stamps` represent lap one and the next four represent lap two. `ChallengeFill` tracks the current zone from 0 to 1. Neither value affects handling, energy or timing. Azure Keys and story mode skip events. [Preferences](Runtime/Interface/Preferences.cs) stores the best single-race count per course. An assisted run or a local opt-out at the finish leaves that record unchanged.
+
 ## Bearings
 
 [Bearings](Runtime/Interface/Bearings.cs) takes the local boat as the origin and projects the camera's forward direction onto the horizontal plane to orient the arrows. Range is the straight-line distance between the boats in 3D. Smart mode groups markers by screen edge and prioritises the nearest boat, with a count of the others. It keeps the current marker when distances nearly match to prevent flicker. Co-op calls use cumulative progress along the course, so the two distances can differ sharply around bends.
@@ -40,7 +46,8 @@ Open [Regatta.unity](Regatta.unity). The scene stores one `Regatta` root and a c
 - Guests report the number of courses they support. A legacy guest without that field can race on the first three courses. New venues return a version message before assigning a seat. Snapshot bounds follow the actual lap length, lap count and number of marks. Include the second lap and finish in long-course tests.
 - [Room](Runtime/Net/Room.cs) processes input on Unity's main thread. Heat and packet sequence numbers filter stale input. Jump events have their own sequence. Only the host determines finish times, ranking and crew links.
 - [Follower](Runtime/Net/Follower.cs) receives snapshots. A sustained disconnection returns the crew to the lobby. LAN events never overwrite solo records.
-- When changing the wire format, update `Wire.Version` and the host and client tests, then rebuild desktop and Web players. Use a trusted shared IPv4 subnet.
+- The host locks the event setting at room creation. Rematches keep that setting and reset progress. The host computes stamps for every boat. Guests receive updates even with local markers hidden. Version 1.4.0 adds optional `Snapshot.challenges`, `Stamps` and `ChallengeFill` fields to protocol v3. An older host defaults to events off. Older guests ignore the new fields.
+- When changing the wire format, update the host and client tests. Increment `Wire.Version` for incompatible changes, then rebuild desktop and Web players. Use a trusted shared IPv4 subnet.
 
 ## Extending the game
 

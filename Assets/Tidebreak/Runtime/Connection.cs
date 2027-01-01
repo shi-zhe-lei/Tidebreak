@@ -155,7 +155,7 @@ namespace Tidebreak
             if(Online || adapters==null) return;
             problem="";
             int random=System.Security.Cryptography.RandomNumberGenerator.GetInt32(100_000,1_000_000);
-            var match=new Room(random.ToString(),mode,Track,prefs.Skin);
+            var match=new Room(random.ToString(),mode,Track,prefs.Skin,challenges:!prefs.ChallengesOff);
             try
             {
                 server=new Harbour(match,adapters[device],WebFolder());
@@ -274,13 +274,15 @@ namespace Tidebreak
             if(Hosting)
             {
 #if !UNITY_WEBGL || UNITY_EDITOR
-                deck.Lobby(Track,true,room.Event==Mode.Relay,room.Seats,0,server.Url,Now<copied?"copied":room.Alert,server.WebReady,0,inviteOnly,discoveryFailed);
+                deck.Lobby(Track,true,room.Event==Mode.Relay,room.Seats,0,server.Url,Now<copied?"copied":room.Alert,
+                    server.WebReady,0,inviteOnly,discoveryFailed,challenges:room.Challenges);
 #endif
             }
             else
             {
                 var msg=peer.Last;
-                deck.Lobby(Track,false,msg.mode==(int)Mode.Relay,msg.slots,msg.seat,peer.Url,problem,true,peer.Ping);
+                deck.Lobby(Track,false,msg.mode==(int)Mode.Relay,msg.slots,msg.seat,peer.Url,problem,true,peer.Ping,
+                    challenges:msg.challenges);
             }
         }
     }

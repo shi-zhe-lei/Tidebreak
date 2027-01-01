@@ -201,7 +201,7 @@ namespace Tidebreak
                 float u=start+28+i*11.3f;
                 ui.Rect(u,by+15,8.7f,23,p.Energy/100*16>i?(p.Boost?Lime:Sky):A(Milk,71),5);
             }
-            if(!passive) Prompts(game,touch);
+            if(!passive) { VenuePrompt(game,touch); Prompts(game,touch); }
         }
 
         static readonly string Adapter=AdapterLabel(SystemInfo.graphicsDeviceName);

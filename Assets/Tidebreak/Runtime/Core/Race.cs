@@ -26,6 +26,8 @@ namespace Tidebreak
     public sealed class Pilot
     {
         public int Id, Skin;
+        public int Stamps;
+        public float ChallengeFill;
         public float S, X, V, Side, Steer, H, Vy, Energy=40, Burst, Cooldown, Draft, Stun, Hit;
         public float Top, FirstLap, Finish, AirTime, BoostTime, WakeTime, Coast;
         public int Lap=1, Place, Chain, MaxChain, Score, Gates, Perfect, Jumps, Bumps, Next, Dodges;
@@ -67,15 +69,17 @@ namespace Tidebreak
         public bool Network=>Mode==Mode.Versus || Mode==Mode.Relay;
         public bool Finished { get; private set; }
         public bool Assisted { get; private set; }
+        public bool Challenges { get; private set; }
         public int Links { get; private set; }
         public int LinkTarget=>6+Track.Id*2;
         readonly float[] linkTimes;
         readonly int[] visitors;
 
         /// <summary>Offline uses a staggered grid. A LAN match starts human crews abreast.</summary>
-        public Race(Course track,Mode mode=Mode.Sprint,int skin=0,int difficulty=1,int humans=2,int local=0)
+        public Race(Course track,Mode mode=Mode.Sprint,int skin=0,int difficulty=1,int humans=2,int local=0,bool challenges=true)
         {
             Track=track; Mode=mode; Difficulty=Clamp(difficulty,0,2); LocalId=local;
+            Challenges=challenges && track.Challenges.Length>0 && mode!=Mode.Story;
             Pilots=new Pilot[Network ? (mode==Mode.Relay ? 2 : Clamp(humans,2,6)) : mode==Mode.TimeTrial || mode==Mode.Story ? 1 : 6];
             for(int i=0;i<Pilots.Length;i++)
             {
@@ -90,6 +94,14 @@ namespace Tidebreak
                 Recap=new FinishReplay(Pilots.Length,LocalId);
                 Recap.Record(this);
             }
+        }
+
+        /// <summary>Local pauses can hide optional events. A multiplayer heat takes its rules from the lobby.</summary>
+        internal void SetChallenges(bool enabled)
+        {
+            if(Network) return;
+            Challenges=enabled && Track.Challenges.Length>0 && Mode!=Mode.Story;
+            if(!Challenges) foreach(var p in Pilots) p.ChallengeFill=0;
         }
 
         /// <summary>Find the next encounter and its unwrapped distance across the lap seam.</summary>
@@ -307,6 +319,7 @@ namespace Tidebreak
                 Cross(p,row,Lerp(x0,p.X,f),Lerp(h0,p.H,f));
                 p.Next++;
             }
+            if(Challenges && (Network || p.Id==LocalId)) CourseChallenge.Observe(Track,p,start,x0,h0);
             if(p.S>=p.Lap*Track.Length)
             {
                 float time=Time-dt+dt*(p.Lap*Track.Length-start)/(p.S-start);

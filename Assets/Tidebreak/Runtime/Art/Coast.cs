@@ -16,6 +16,8 @@ namespace Tidebreak
         readonly int id;
         readonly Random random;
         readonly Material paint;
+        Transform signals;
+        Material venueLight;
         readonly List<Transform> rotors=new();
         readonly List<Transform> gulls=new();
         readonly List<Vector3> birdAnchors=new();
@@ -26,11 +28,11 @@ namespace Tidebreak
         readonly Color32 slate=Ink(0x203343),cream=Ink(0xfffbeb),scarlet=Ink(0xfe4522);
         readonly Color32 glass=Ink(0x193956,Glass),gold=Ink(0xffd341,Glow),aqua=Ink(0x5affff,Glow);
         readonly Color32 cliff,rock,grass,sand;
-        readonly bool story;
+        readonly bool story,hasChallenges;
         float R(float low=0,float high=1)=>Lerp(low,high,(float)random.NextDouble());
         Vector3 Compass(float a)=>V(Cos(a),0,Sin(a));
 
-        public Coast(Transform owner,Course track,Material material,bool showroom,bool listening=false)
+        public Coast(Transform owner,Course track,Material material,bool showroom,bool listening=false,bool challenges=false)
         {
             course=track; id=track.Id; paint=material; story=listening;
             root=new GameObject(showroom?"Home waters":"Course / "+track.Spec.Code).transform;
@@ -42,9 +44,31 @@ namespace Tidebreak
             if(id==4) rock=new Color32(rock.r,rock.g,rock.b,Limestone);
             grass=Ink(id switch {0=>0x85b82b,1=>0xe48b37,2=>0xdcffff,3=>0x94a949,4=>0x7cb735,_=>0x366f81});
             sand=Ink(id switch {0=>0xffdeb2,1=>0xeba765,2=>0x95deef,3=>0xf2c980,4=>0xd6d098,_=>0x8475ae});
+            hasChallenges=!showroom && !story && id!=0;
             if(!showroom && !story) sightline=new Sightline();
             if(showroom) Showcase(); else Raceway();
             Flush("Foreshore");
+            SetChallenges(challenges);
+        }
+
+        /// <summary>Attach only the optional race markers. The coast and its visibility data never need rebuilding.</summary>
+        internal void SetChallenges(bool enabled)
+        {
+            if(!hasChallenges || enabled==(signals!=null)) return;
+            if(enabled)
+            {
+                signals=new GameObject("Course signals").transform;
+                signals.SetParent(root,false);
+                venueLight=Material("VenueLight");
+                VenueArt.Create(signals,course,paint,venueLight);
+                return;
+            }
+            signals.gameObject.SetActive(false);
+            // The owner may also be torn down before deferred destruction at the end of this frame.
+            signals.SetParent(null,false);
+            foreach(var part in signals.GetComponentsInChildren<MeshFilter>(true)) Object.Destroy(part.sharedMesh);
+            Object.Destroy(signals.gameObject);Object.Destroy(venueLight);
+            signals=null;venueLight=null;
         }
 
         /// <summary>Check the coastline between the race camera and a rival. Showrooms and story scenes have no index.</summary>
@@ -321,6 +345,7 @@ namespace Tidebreak
         {
             root.gameObject.SetActive(false);
             if(mistMaterial) Object.Destroy(mistMaterial);
+            if(venueLight) Object.Destroy(venueLight);
             foreach(var f in root.GetComponentsInChildren<MeshFilter>(true)) Object.Destroy(f.sharedMesh);
             Object.Destroy(root.gameObject);
         }
