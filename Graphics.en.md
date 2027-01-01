@@ -1,4 +1,4 @@
-# Tidebreak 1.12.0 graphics guide
+# Tidebreak 1.12.1 graphics guide
 
 [简体中文](Graphics.md) · [Pilot guide](Play.en.md)
 

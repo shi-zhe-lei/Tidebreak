@@ -726,23 +726,43 @@ namespace Tidebreak
             yield return client.SampleFrame(jpeg);
             yield return WaitUntil(()=>lastPicture!=null);
             Capture("preview");
+            // Emulate a phone rotation after a successful first frame on the same texture.
+            var vertical=new Texture2D(225,400,TextureFormat.RGB24,false);
+            still=RenderTexture.GetTemporary(225,400,0,RenderTextureFormat.ARGB32);
+            prior=RenderTexture.active;
+            Graphics.Blit(Resources.Load<Texture2D>("Coasts"),still);
+            RenderTexture.active=still;
+            vertical.ReadPixels(new Rect(0,0,225,400),0,0);
+            RenderTexture.active=prior;RenderTexture.ReleaseTemporary(still);
+            var portrait=vertical.EncodeToJPG(64);
+            Destroy(vertical);
+            yield return client.SampleFrame(portrait);
+            yield return WaitUntil(()=>lastPicture && lastPicture.width==225 && lastPicture.height==400);
+            Capture("portrait");
             Act(Op.PreviewMobile);
             yield return WaitUntil(()=>!client.Sharing && !lastPicture);
-            Act(Op.MobileQuality);
-            yield return WaitUntil(()=>client.Offer!=null);
-            Check(options.Quality==1 && client.Offer.Quality==2,"approval required");
-            client.Apply(options);client.Resolve(true);
-            yield return WaitUntil(()=>sentChange==0 && profile.Quality==2);
-            Act(Op.MobileMute);
-            yield return WaitUntil(()=>client.Offer!=null);
-            client.Resolve(false);
-            yield return WaitUntil(()=>sentChange==0 && seenAck<0);
-            Check(!options.Muted,"rejected change");
+            string original=MobileProfile.Pack(options);
+            Act(Op.MobileQuality);Act(Op.MobileView);Act(Op.MobileMute);
+            yield return WaitUntil(()=>sentChange==0 && seenAck==3);
+            Check(options.Quality==2 && options.View==3 && options.Muted &&
+                profile.Quality==2 && profile.View==3 && profile.Muted,"automatic settings");
+            backup=original;
+            Act(Op.LoadMobile);
+            yield return WaitUntil(()=>sentChange==0 && seenAck==4);
+            Check(original==MobileProfile.Pack(options) && profile.Quality==1 && !profile.Muted,"automatic restore");
             yield return client.Leave();
             yield return null;yield return null;
-            Check(shownSession==0 && MobileServing,"phone left");
+            Check(shownSession==0 && MobileServing && problem=="phoneleft","phone left");
+            Capture("departed");
+            client.Pair();
+            yield return WaitUntil(()=>waiting && shownSession!=0);
+            Act(Op.AllowMobile);
+            yield return WaitUntil(()=>client.Linked && profile!=null);
+            Check(!watching && !lastPicture,"fresh pairing");
             Act(Op.Back);
             yield return null;
+            yield return WaitUntil(()=>!client.Active);
+            Check(client.Message=="closed","desktop stopped");
             CheckLanRole(LanRole.Choose);
             Check(!MobileServing && !mobileIdle && Lens.cullingMask==mask && Application.targetFrameRate==rate,"resume rendering");
             Act(Op.Back);Act(Op.Start);
@@ -864,7 +884,21 @@ namespace Tidebreak
             {
                 timer.Restart();
                 yield return null;
-                if(!Online) {Debug.LogError("TIDEBREAK_NET Left early "+problem); break;}
+                if(!Online)
+                {
+                    // Only accept a host closure after recording the final authoritative heat locally.
+                    if(host!=null || !ClosedResult || heat!=heats || finished<0 || page!=Page.Finish || !run.Race.Recap.Ready)
+                    { Debug.LogError("TIDEBREAK_NET Left early "+problem);break; }
+                    Capture("peer-closed");
+                    Act(Op.Watch);
+                    if(page!=Page.Replay) throw new InvalidOperationException("Lost replay after room closure.");
+                    Act(Op.Back);
+                    if(page!=Page.Finish || !ClosedResult) throw new InvalidOperationException("Lost posted result.");
+                    Act(Op.Home);
+                    if(page!=Page.Home) throw new InvalidOperationException("Unable to leave closed results.");
+                    Debug.Log("TIDEBREAK_NET Closed after final result, replay and home verified");
+                    yield break;
+                }
                 if(Hosting && room.Seats>=target && run==null)
                 {
                     if(joined<0) {joined=Now;Debug.Log("TIDEBREAK_NET waiting seats="+room.Seats);Capture("host-lobby");}

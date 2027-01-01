@@ -160,7 +160,7 @@ namespace Tidebreak
         }
 
         /// <summary>Closing this sheet leaves the feed running. Only the explicit stop action ends it.</summary>
-        internal void WatchShare(string adapter,bool cycle,string url,bool[,] qr,string problem,bool copied,bool webReady)
+        internal void WatchShare(string adapter,bool cycle,string url,bool[,] qr,string problem,bool copied,bool webReady,int viewers=0)
         {
             bool live=!string.IsNullOrEmpty(url),local=adapter=="127.0.0.1",stack=W<1_160;
             float h=live?(stack?865:661):568;
@@ -196,7 +196,8 @@ namespace Tidebreak
                 ui.Text(T("桌面版","DESKTOP"),center,box+art*.72f,25,Milk,En,.5f,.75f,art-27);
             }
             float u=stack?x:x+art+37,v=stack?box+art+31:box+21,span=right-u;
-            ui.Text(T("观战地址","SPECTATOR URL"),u,v,19,Sky,En,0,.95f,span);
+            ui.Text(T("观战地址","SPECTATOR URL"),u,v,19,Sky,En,0,.95f,span*.56f);
+            ui.Text(T("正在观看  ","VIEWERS  ")+viewers,right,v,19,Lime,En,1,.75f,span*.42f);
             ui.Text(url,u,v+48,28,Milk,false,0,.2f,span);
             string tip=local?T("地址仅本机可用。请先停止观战，再切换网卡。","Local test only. Stop sharing before switching networks."):
                 webReady?T("手机扫码，或在桌面版中输入完整地址。","Scan on a phone or use the full URL in the desktop app."):

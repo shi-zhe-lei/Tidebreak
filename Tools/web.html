@@ -2,38 +2,121 @@
 <html lang="zh-Hans">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="referrer" content="strict-origin">
 <meta name="theme-color" content="#081930">
 <title>破潮 · TIDEBREAK</title>
 <style>
 *{box-sizing:border-box}
-html,body,canvas{margin:0;width:100%;height:100%;overflow:hidden;background:#07182f}
-canvas{display:block;outline:0;touch-action:none}
-#boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:#f8fcff;background:radial-gradient(ellipse at 68% 110%,#0e8092 0,#0a4057 30%,#07182f 75%);font-family:system-ui,sans-serif;transition:opacity .35s}
-#panel{width:min(76vw,30rem)}
+html,body,canvas{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#07182f}
+body{font-family:system-ui,sans-serif;color:#f8fcff;-webkit-text-size-adjust:100%}
+#stage{position:absolute;left:0;top:0;width:100%;height:100%;height:100dvh;
+ padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#screen{position:relative;width:100%;height:100%;overflow:hidden}
+canvas{display:block;outline:0;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#boot{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;background:radial-gradient(ellipse at 68% 110%,#0e8092 0,#0a4057 30%,#07182f 75%);transition:opacity .35s}
+#panel{width:min(82%,30rem)}
 h1{font:italic 1000 clamp(40px,11vw,72px)/.85 Arial,sans-serif;letter-spacing:-.085em;transform:skew(-6deg);margin:0 0 2rem}
 i{display:inline-block;width:.34em;height:.73em;background:#e1ff41;transform:skew(-13deg);margin-left:.09em}
 b,small{font-weight:700;font-size:13px;letter-spacing:.18em}b{display:block;color:#e1ff41;margin-bottom:20px}
 #rail{height:4px;background:#ffffff25;margin-bottom:1em;transform:skew(-15deg)}
 #rail div{height:100%;background:#e1ff41;width:0;transition:width .18s}
 #value{float:right;letter-spacing:0}
-#fault{line-height:1.7;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+#sound{position:absolute;left:50%;top:18%;transform:translateX(-50%);pointer-events:none;background:#07182fe6;border-left:3px solid #e1ff41;padding:.5em 1em;font-size:13px;white-space:nowrap}
+#fault{position:absolute;inset:0;background:#07182ff5;padding:6%;line-height:1.6;overflow:auto;overflow-wrap:anywhere;font-size:14px}
+#retry{border:0;background:#e1ff41;color:#07182f;padding:.65em 2em;font:bold 15px system-ui,sans-serif}
+@media(max-height:440px){h1{font-size:min(11vw,19vh);margin-bottom:1rem}b{margin-bottom:12px}}
+@media(prefers-reduced-motion:reduce){#boot,#rail div{transition:none}}
 </style>
 </head>
 <body>
+<main id="stage"><div id="screen">
 <canvas id="game" width="1280" height="720" tabindex="0" aria-label="破潮 · TIDEBREAK"></canvas>
 <div id="boot"><div id="panel">
 <b>破潮 &nbsp; / &nbsp; HYDRO RACING</b>
 <h1>TIDE<i></i><i></i><i></i><br>BREAK</h1>
 <div id="rail"><div id="fill"></div></div>
 <small id="value">0%</small><small id="status">正在准备海域</small>
-<div id="fault" role="alert"></div>
 </div></div>
+<div id="sound" hidden></div>
+<section id="fault" role="alert" hidden><strong id="reason"></strong><p id="detail"></p><button id="retry" type="button"></button></section>
+</div></main>
 <script>
 'use strict';
 const el=id=>document.getElementById(id);
 const zh=navigator.language.toLowerCase().startsWith('zh');
 if(!zh)el('status').textContent='PREPARING THE COAST';
+const ua=navigator.userAgent||'';
+// iPad Safari can request desktop pages and identify as a Mac.
+const touchApple=/AppleWebKit/.test(ua)&&(/iPhone|iPad|iPod/.test(ua)||
+  (/Mac/.test(navigator.platform||ua)&&navigator.maxTouchPoints>1));
+const canvas=el('game');
+let unity,failed=false;
+
+// Unity reads the actual canvas bounds for drawing and input. Inset the container
+// so both share one origin even while the Safari toolbar changes height.
+function fitViewport(){
+  if(touchApple){
+    const v=window.visualViewport,style=el('stage').style;
+    const width=v?v.width:window.innerWidth,height=v?v.height:window.innerHeight;
+    if(width>0&&height>0){
+      style.left=Math.round(v&&v.pageLeft||0)+'px';
+      style.top=Math.round(v&&v.pageTop||0)+'px';
+      style.width=Math.floor(width)+'px';
+      style.height=Math.floor(height)+'px';
+    }
+  }
+  if(unity)unity.Module.devicePixelRatio=density();
+}
+function density(){
+  const native=window.devicePixelRatio||1;
+  if(!touchApple)return Math.min(native,1.5);
+  // Preserve phone text detail but limit the render target on large Retina iPads.
+  const area=canvas.clientWidth*canvas.clientHeight;
+  return Math.min(native,2,area>0?Math.sqrt(1350000/area):1);
+}
+let scheduled=false,soundTimer;
+function scheduleFit(){
+  if(!touchApple){fitViewport();return}
+  if(scheduled)return;
+  scheduled=true;
+  window.requestAnimationFrame(()=>{scheduled=false;fitViewport()});
+}
+window.addEventListener('resize',scheduleFit);
+document.addEventListener('fullscreenchange',scheduleFit);
+function foreground(){
+  if(document.hidden||failed)return;
+  scheduleFit();
+  if(!unity)return;
+  const hint=el('sound');
+  hint.textContent=zh?'轻触游戏可启用声音':'TAP THE GAME FOR SOUND';
+  hint.hidden=false;
+  clearTimeout(soundTimer);
+  soundTimer=setTimeout(dismissSound,2700);
+}
+function dismissSound(){el('sound').hidden=true}
+if(touchApple){
+  document.addEventListener('webkitfullscreenchange',scheduleFit);
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize',scheduleFit);
+    window.visualViewport.addEventListener('scroll',scheduleFit);
+  }
+  // A change in safe-area padding alone can resize the canvas without a window event.
+  if(window.ResizeObserver)new window.ResizeObserver(scheduleFit).observe(canvas);
+  window.addEventListener('orientationchange',()=>{
+    scheduleFit();
+    // Older Safari reports the previous orientation until the rotation animation ends.
+    setTimeout(scheduleFit,350);
+  });
+  for(const name of ['gesturestart','gesturechange','touchmove'])
+    canvas.addEventListener(name,event=>{if(event.cancelable)event.preventDefault()},{passive:false});
+  // Keep the real touch event available to Unity's AudioContext resume handler.
+  canvas.addEventListener('touchstart',dismissSound,{passive:true});
+  canvas.addEventListener('mousedown',dismissSound);
+  document.addEventListener('visibilitychange',foreground);
+  window.addEventListener('pageshow',foreground);
+}
+fitViewport();
 const payload=/*@PAYLOAD@*/null;
 const types=['application/javascript','application/javascript','application/wasm','application/octet-stream'];
 const files=['loader.js','framework.js','wasm','data'];
@@ -41,7 +124,9 @@ const urls=files.map((file,i)=>{
   if(!payload)return 'Build/Tidebreak.'+file;
   const parts=[],input=payload[i];
   for(let j=0;j<input.length;j+=262144) {
-    const text=atob(input.slice(j,j+262144));
+    const piece=input.slice(j,j+262144);
+    if(Uint8Array.fromBase64){parts.push(Uint8Array.fromBase64(piece));continue}
+    const text=atob(piece);
     const block=new Uint8Array(text.length);
     for(let k=0;k<text.length;k++)block[k]=text.charCodeAt(k);
     parts.push(block);
@@ -50,39 +135,49 @@ const urls=files.map((file,i)=>{
   return URL.createObjectURL(new Blob(parts,{type:types[i]}));
 });
 function fail(error) {
-  el('status').textContent=zh?'启动失败':'UNABLE TO START';
-  el('fault').textContent=String(error).slice(0,360);
+  if(failed)return;
+  failed=true;
+  el('reason').textContent=unity?(zh?'画面已中断':'DISPLAY INTERRUPTED'):(zh?'启动失败':'UNABLE TO START');
+  el('detail').textContent=String(error).slice(0,360);
+  el('retry').textContent=zh?'重新加载':'RELOAD';
+  el('retry').onclick=()=>window.location.reload();
+  el('fault').hidden=false;
   console.error(error);
 }
+// Do not reload a live race automatically when iOS reclaims graphics resources.
+canvas.addEventListener('webglcontextlost',()=>fail(zh?
+  '浏览器已释放游戏画面。请关闭不需要的标签页再重新加载。当前比赛会中断。':
+  'The browser released the graphics context. Close unused tabs and reload. This ends the current race.'));
 const loader=document.createElement('script');
 loader.src=urls[0];
 loader.onerror=()=>fail(zh?'未找到游戏资源。请重新解压完整文件。':'Game data unavailable. Extract the entire package again.');
 loader.onload=async()=>{
   try {
-    const canvas=el('game');
-    const density=()=>Math.min(window.devicePixelRatio||1,1.5);
-    const game=await createUnityInstance(canvas,{
+    const config={
       arguments:[],dataUrl:urls[3],frameworkUrl:urls[1],codeUrl:urls[2],
       streamingAssetsUrl:'StreamingAssets',companyName:'Tideline Team',
-      productName:'TIDEBREAK',productVersion:'1.12.0',
+      productName:'TIDEBREAK',productVersion:'1.12.1',
       matchWebGLToCanvasSize:true,devicePixelRatio:density(),
       showBanner:(message,kind)=>{if(kind==='error')fail(message);else console.warn(message)}
-    },p=>{
+    };
+    // WebKit can discard presented pixels before the mobile preview encoder runs.
+    // Only a mobile solo page can pair. Preserve Unity's default power preference.
+    if(touchApple&&window.location.search==='?m')
+      config.webglContextAttributes={preserveDrawingBuffer:true,powerPreference:2};
+    unity=await createUnityInstance(canvas,config,p=>{
       const percent=Math.round(p*100)+'%';
       el('value').textContent=percent;el('fill').style.width=percent;
     });
-    // The browser can move a full-screen canvas to a display with a different pixel density.
-    const syncDensity=()=>{game.Module.devicePixelRatio=density()};
-    window.addEventListener('resize',syncDensity);
-    document.addEventListener('fullscreenchange',syncDensity);
-    syncDensity();
+    if(failed)return;
+    fitViewport();
     canvas.focus({preventScroll:true});
     canvas.addEventListener('contextmenu',ev=>ev.preventDefault());
-    if(payload)urls.forEach(url=>URL.revokeObjectURL(url));
+    if(touchApple)foreground();
     el('boot').style.opacity=0;
     setTimeout(()=>el('boot').remove(),500);
     console.log('TIDEBREAK_WEB_STARTED');
   } catch(error){fail(error)}
+  finally{if(payload)urls.forEach(url=>URL.revokeObjectURL(url))}
 };
 document.head.appendChild(loader);
 </script>

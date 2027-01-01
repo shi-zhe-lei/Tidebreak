@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Globalization;
 using System.Text;
 using UnityEngine;
@@ -7,11 +8,12 @@ using static UnityEngine.Mathf;
 
 namespace Tidebreak.Net
 {
-    /// <summary>One read-only poll at a time. No local seat, control state, join or departure packets.</summary>
+    /// <summary>One read-only poll at a time. Viewer presence never reserves a racing seat.</summary>
     internal sealed class WatchFeed : IDisposable
     {
         readonly string endpoint;
-        readonly byte[] request;
+        byte[] request;
+        Departure departure;
         UnityWebRequest pending;
         double received,sent,next;
         bool disposed,busy;
@@ -60,7 +62,7 @@ namespace Tidebreak.Net
             if(packet.error=="busy") { busy=true;next=now+.36;return; }
             if(!string.IsNullOrEmpty(packet.error))
             {
-                Error=packet.error=="code" || packet.error=="version"?packet.error:"malformed";
+                Error=packet.error is "code" or "version" or "closed"?packet.error:"malformed";
                 return;
             }
             if(packet.version!=WatchSnapshot.Version || packet.layout!=Wire.Version) { Error="version";return; }
@@ -73,6 +75,13 @@ namespace Tidebreak.Net
             { Error="malformed";return; }
             var track=Track!=null && Track.Id==packet.course?Track:new Course(packet.course);
             if(!packet.Valid(track)) { Error="malformed";return; }
+            // Start with a legacy poll. Only a capable server receives presence and leave packets.
+            if(packet.presence && departure==null)
+            {
+                string session=Encoding.ASCII.GetString(request)+"|"+Guid.NewGuid().ToString("N");
+                request=Encoding.ASCII.GetBytes(session);
+                departure=new Departure(endpoint,session+"|bye");
+            }
             if(!packet.started) Race=null;
             else
             {
@@ -110,8 +119,18 @@ namespace Tidebreak.Net
             pending.SendWebRequest();
         }
 
+        internal IEnumerator Leave()
+        {
+            var notice=departure;
+            departure=null;
+            Dispose();
+            if(Error=="closed") notice?.Cancel();
+            return Departure.Finish(notice);
+        }
+
         public void Dispose()
         {
+            departure?.Cancel();departure=null;
             disposed=true;
             if(pending==null) return;
             pending.Abort();pending.Dispose();pending=null;

@@ -177,7 +177,7 @@ namespace Tidebreak
         }
 
         /// <summary>Keep the original single-pair target screen and use team standings only for multiple crews.</summary>
-        public void Result(RegattaRun game,Tour cup,bool host,bool waitingForResults=false)
+        public void Result(RegattaRun game,Tour cup,bool host,bool waitingForResults=false,bool roomClosed=false)
         {
             var race=game.Race;var p=race.Me;
             bool tour=race.Mode==Mode.Cup, last=tour && cup.Leg==2;
@@ -251,6 +251,12 @@ namespace Tidebreak
             bool toNext=tour&&!last;
             string again=toNext?T("下一站","NEXT RACE"):race.Network?T("等待房主","WAITING"):T("再来一场","RETRY");
             float half=(w-42)*.52f;
+            if(roomClosed)
+            {
+                ui.Text(T("房主已关闭房间。","The host closed the room."),x+12,py+674,23,Ice,false,0,.35f,half-12);
+                Button(x+half+25,py+642,w-half-37,65,T("主菜单","HOME"),Mark.Home,Op.Home,true);
+                return;
+            }
             if(!race.Network) Button(x,py+642,half,65,again,toNext?Mark.Next:Mark.Replay,toNext?Op.Next:Op.Retry,true);
             else ui.Text(again,x+17,py+677,23,Lime);
             Button(x+half+25,py+642,w-half-37,65,race.Network?T("离开房间","LEAVE ROOM"):T("主菜单","HOME"),Mark.Home,race.Network?Op.Leave:Op.Home);

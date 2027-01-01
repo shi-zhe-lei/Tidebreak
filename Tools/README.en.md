@@ -45,7 +45,7 @@ Use Python 3.10 or later. Point `--out` at a new or empty directory. Either desk
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Tidebreak versions 1.9.0 through 1.12.0 use v5 for discovery and racing to exclude incompatible layouts. Build matching Windows, Mac and Web players. Only desktop players can host. Browsers connect automatically through the host's full invitation URL.
+The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Tidebreak versions 1.9.0 through 1.12.1 use v5 for discovery and racing to exclude incompatible layouts. Build matching Windows, Mac and Web players. Only desktop players can host. Browsers connect automatically through the host's full invitation URL.
 
 This [loopback example](../Assets/Tidebreak/Tests/README.en.md) starts two desktop processes to check two heats with three crews.
 
@@ -111,6 +111,17 @@ python Tools/watch_test.py "Build/Tidebreak.exe" --logs Logs/watch-ice --course 
 The host fills all five spare team slots with bots. A viewer on a separate port checks the six cameras, boat selection, leader tracking and exit. Keep captures and logs local because the sharing screen includes the test link.
 
 For a desktop build, append `-tideshare 8` to a screenshot command. Keep `-batchmode`, a graphics device and the matching sibling `Web` folder. The server listens on loopback for eight seconds for download checks, then a simulated phone exercises pairing, settings, preview and race resumption. Look for `TIDEBREAK_SHARE Complete`. From the repository root, run `node Tools/mobile_preview_test.cjs` with Node.js 18 or newer for canvas, cancellation and background tests. Check real phone scanning and browser compatibility separately.
+
+Check layout, encoding retries and departure handling in Node.js. The last command requires Linux with WebGL 2 and WebKitGTK MiniBrowser. Supply the local executable. The loopback fixture validates actual same-origin headers, landscape and portrait JPEGs and a departure message. Test Apple devices separately.
+
+```sh
+node Tools/webkit_test.cjs
+node Tools/mobile_preview_test.cjs
+node Tools/leave_test.cjs
+xvfb-run -a python3 Tools/webkit_frames.py /path/to/MiniBrowser
+```
+
+For the 1.12.1 [phone pairing](../Play.en.md#mobile-solo-and-live-preview) check, verify that both sides agree before exchanging settings. On the computer, change quality, camera and mute individually, then restore a full backup. Check that the phone automatically applies and syncs the results without further prompts. Test the preview switch separately and disconnect from the phone. Solo play should continue.
 
 Append `-tidecraft 1` to a screenshot command to inspect all six liveries, details and four driving cameras. Use `-tidevista 1` for the Voyage Cup or `-tidevista classic` for the revised Ember Strait and Polar Sound. Use `-tidevista all` to capture all six races from grid to finish replay. The check fails on a collision or unfinished race. Choose `-tidecourse 0` through `-tidecourse 5` for the initial venue or the benchmark. Run `-tidecapture Builds/Cards -tidecards 1` at a 2:1 aspect ratio to regenerate six HUD-free postcards. Use `-tidecards survey` instead to include four extra views per venue for checking waterlines and silhouettes. Check `Coasts.png` for stray countdowns or instruments, then copy changed 512 × 256 tiles to the matching atlas under Resources, keeping the full 1024 × 768 resolution with mipmaps enabled and power-of-two resampling disabled.
 

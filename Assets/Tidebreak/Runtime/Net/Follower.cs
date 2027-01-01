@@ -13,6 +13,7 @@ namespace Tidebreak.Net
         readonly Request command;
         readonly string endpoint;
         UnityWebRequest pending;
+        Departure departure;
         double sent,received,next,joined;
         int heat=-1;
         public Snapshot Last {get;private set;}
@@ -35,6 +36,9 @@ namespace Tidebreak.Net
 
         UnityWebRequest Send()
         {
+            departure??=new Departure(endpoint,JsonUtility.ToJson(new Request {
+                peer=command.peer,code=command.code,leave=true
+            }));
             command.serial++;
             var message=Encoding.UTF8.GetBytes(JsonUtility.ToJson(command));
             var request=new UnityWebRequest(endpoint,"POST",new DownloadHandlerBuffer(),new UploadHandlerRaw(message));
@@ -141,7 +145,7 @@ namespace Tidebreak.Net
                 else next=now+.28;
                 pending.Dispose();pending=null;
             }
-            if(now-received>8 || (Last==null && now-joined>5)) Error="timeout";
+            if(Error==null && (now-received>8 || Last==null && now-joined>5)) Error="timeout";
             if(Error!=null) return;
             Run?.Capture(dt);
             if(pending!=null || now<next) return;
@@ -155,16 +159,17 @@ namespace Tidebreak.Net
         /// <summary>Cancel the outstanding poll, then send one best-effort departure.</summary>
         public IEnumerator Leave()
         {
+            var notice=departure;
+            departure=null;
             Dispose();
-            // A host can already have reserved the last seat before the first snapshot reaches us.
-            if(command==null || command.serial==0) yield break;
-            command.leave=true;command.join=false;
-            using var goodbye=Send();
-            while(!goodbye.isDone) yield return null;
+            // The host may have reserved a seat before the first reply arrived.
+            if(Error=="closed") notice?.Cancel();
+            return Departure.Finish(notice);
         }
 
         public void Dispose()
         {
+            departure?.Cancel();departure=null;
             if(pending==null) return;
             pending.Abort(); pending.Dispose(); pending=null;
         }

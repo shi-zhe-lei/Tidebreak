@@ -37,7 +37,8 @@ namespace Tidebreak
 
         void CloseFeed()
         {
-            audience?.Dispose();
+            if(audience!=null && isActiveAndEnabled) StartCoroutine(audience.Leave());
+            else audience?.Dispose();
             audience=null;
             cameraRace=null;
         }
@@ -195,7 +196,7 @@ namespace Tidebreak
 
         void StopBroadcast()
         {
-            broadcaster?.Dispose();
+            broadcaster?.Shutdown();
             broadcaster=null;
             watchQr=null;
             copiedWatch=0;
@@ -225,7 +226,7 @@ namespace Tidebreak
         void DrawShare()
         {
             deck.WatchShare(shareAdapters[shareDevice].Address.ToString(),shareAdapters.Count>1,
-                PublicWatchUrl,watchQr,shareIssue,Now<copiedWatch,broadcaster?.WebReady??true);
+                PublicWatchUrl,watchQr,shareIssue,Now<copiedWatch,broadcaster?.WebReady??true,broadcaster?.Viewers??0);
         }
 
         void ShareCommand(Op action)

@@ -16,6 +16,7 @@ namespace Tidebreak
         Follower peer;
         bool Online=>Hosting || peer!=null;
         bool Hosting=>room!=null;
+        internal bool ClosedResult=>!Online && problem=="closed" && run?.Posted==true && run.Race.Network && run.Race.Finished;
         internal LanRole NetworkRole {get;private set;}
         bool LanMenu(LanRole role)=>page==Page.Lan && NetworkRole==role && !Online;
         bool CanBrowse=>!Browser && LanMenu(LanRole.Join);
@@ -287,7 +288,7 @@ namespace Tidebreak
 #if !UNITY_WEBGL || UNITY_EDITOR
             StopBroadcast();
             EndMobile();
-            server?.Dispose();server=null;copied=0;
+            server?.Shutdown();server=null;copied=0;
 #endif
             if(peer!=null)
             {
@@ -327,6 +328,14 @@ namespace Tidebreak
             else
             {
                 peer.Poll(now,dt,input);
+                // A posted result and its replay belong to the pilot even after the host leaves.
+                if(peer.Error=="closed" && run?.Posted==true && run.Race.Finished && peer.Run==run && peer.Last?.finished==true)
+                {
+                    Disconnect(false);
+                    problem="closed";
+                    if(page!=Page.Replay) page=Page.Finish;
+                    return;
+                }
                 if(peer.Error!=null) { LeaveLobby(peer.Error);return; }
                 if(!peer.Connected) return;
                 active=peer.Run;
@@ -361,7 +370,7 @@ namespace Tidebreak
             else
             {
                 var msg=peer.Last;
-                deck.Lobby(Track,false,msg.mode==(int)Mode.Relay,msg.Grid,msg.seat,msg.difficulty,peer.Url,problem,true,peer.Ping,
+                deck.Lobby(Track,false,msg.mode==(int)Mode.Relay,msg.Grid,msg.seat,msg.difficulty,peer.Url,msg.departed?"departed":problem,true,peer.Ping,
                     challenges:msg.challenges,share:!Browser,streaming:SharingRace);
             }
         }

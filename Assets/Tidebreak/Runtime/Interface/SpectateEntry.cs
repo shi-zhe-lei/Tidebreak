@@ -24,6 +24,7 @@ namespace Tidebreak
                 x+17,py+318,23,typed==""?Soft:Milk,false,0,.18f,w-34);
             string tip=pending?T("正在连接比赛……","CONNECTING..."):problem switch {
                 "code" or "address"=>T("请使用有效的观战网址，参赛邀请不能用于观战。","Please paste a valid spectator link."),
+                "closed"=>T("对方已停止分享比赛。","The pilot stopped sharing the race."),
                 "timeout" or "expired"=>T("观战已断开。请确认对方还在分享。","Connection lost. Check that the pilot is still sharing."),
                 "busy"=>T("观战连接已满，请稍后再试。","Spectator service busy. Try again shortly."),
                 "" or null=>T("手机可直接扫描电脑上的观战二维码。","On a phone, scan the spectator code on the computer."),

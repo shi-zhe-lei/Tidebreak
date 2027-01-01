@@ -1,6 +1,6 @@
 # TIDEBREAK · 破潮
 
-[中文](README.md) · [Pilot guide](Play.en.md) · [Graphics guide](Graphics.en.md) · [Test results](Assets/Tidebreak/Tests/README.en.md#1120-verification-results) · [Unity project](Assets/Tidebreak/README.en.md) · [Build and package](Tools/README.en.md)
+[中文](README.md) · [Pilot guide](Play.en.md) · [Graphics guide](Graphics.en.md) · [Test results](Assets/Tidebreak/Tests/README.en.md#1121-verification-results) · [Unity project](Assets/Tidebreak/README.en.md) · [Build and package](Tools/README.en.md)
 
 ![A hydrofoil on the Azure Keys title screen](Media/Dock.png)
 
@@ -9,6 +9,12 @@ Six seconds are missing from the first island race tape. The timekeeper sends a 
 > Don't fix it. Go listen at the cape.
 
 Tidebreak is an independent hydrofoil racer. Catch a gate just above the waves, charge your jets in a rival's wake, or ease off at the yellow sails to hear an island conversation.
+
+## Mobile connections and preview in 1.12.1
+
+On iPhone and iPad, the game and touch targets follow the toolbar, safe area and orientation. Reopen the sharing URL after updating the computer so the phone loads the new pairing flow. See the [preview guide](Play.en.md#preview-on-iphone-and-ipad).
+
+After both devices agree to pair, the computer can adjust quality, camera and mute or restore a backup directly. Gameplay preview has a separate switch. Closing a room, ending a broadcast and disconnecting a phone now notify the other side. A completed result and its replay stay available after the host leaves.
 
 ## Multi-camera spectating in 1.12.0
 
@@ -20,7 +26,7 @@ Join mid-race even with all seats filled. Pick a boat and one of six cameras, or
 
 Choose **LAN PLAY → MOBILE SOLO → START SHARING** on Windows or Mac. Scan the code on a phone on the same network and race in the browser. The computer suspends 3D rendering and audio. Once the phone reaches the main menu, you can stop sharing.
 
-Pair only if you want to save up to three sets of phone settings or watch the race. The phone approves restores and individual quality, camera or mute changes. Preview starts off and shows just the game at up to 4 frames per second. [Connection steps and privacy](Play.en.md#mobile-solo-and-live-preview)
+Pair to manage up to three backups of phone settings or watch the race. From 1.12.1, once both sides agree to pair, the phone automatically applies and syncs full restores and changes to quality, camera or mute. You can disconnect on the phone at any time. Preview starts off and shows just the game at up to 4 frames per second. [Connection steps and privacy](Play.en.md#mobile-solo-and-live-preview)
 
 ## Six courses, two cups
 
@@ -165,7 +171,7 @@ Starting with 1.6.2, desktop players can open **LAN PLAY** and choose **HOST A R
 - **HOST A ROOM** — Pick a course on the home screen first. Choose an adapter and visibility, then select **VERSUS** or **TEAM PAIRS** to create the room. A **VISIBLE ON LAN** room starts broadcasting only after creation. Choose **INVITE ONLY** to keep it off the list.
 - **JOIN A ROOM** — Automatic discovery starts on this page. Choose your adapter, then select a room under **NEARBY ROOMS** or paste the host's full invitation URL.
 
-Windows and Mac players can host or join. Browsers can race with a join link or watch with a spectator link. Versions 1.9.0 through 1.12.0 share LAN racing protocol v5. Earlier clients cannot join. Update hosts and players together and reopen the invitation from the updated host on mobile.
+Windows and Mac players can host or join. Browsers can race with a join link or watch with a spectator link. Versions 1.9.0 through 1.12.1 share LAN racing protocol v5. Earlier clients cannot join. Update hosts and players together and reopen the invitation from the updated host on mobile.
 
 ![Team pairs lobby with a column for each of crews A, B and C](Media/Crews.png)
 

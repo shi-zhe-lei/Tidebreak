@@ -98,6 +98,14 @@ The [course spline](Runtime/Core/Course.cs) drives the chart, timing lines, boat
 
 [Story](Runtime/Core/Story.cs) defines a yellow-sail passage on each classic course. Release throttle and boost close to the water for about a second. [Radio](Runtime/Radio.cs) lowers the ambience to reveal a sound. A transcript at the pier also lets the story continue when you miss the cue. The ending saves relative tap times in milliseconds. It never accesses a microphone.
 
+## Ending a session and adapting the web player
+
+[Departure](Runtime/Net/Departure.cs) sends one session-specific leave message for a phone, racer or spectator. The [page hook](Runtime/Departure.jslib) also tries on `pagehide`. Brief backgrounding suspends preview uploads. The server remembers recent departures to prevent a late request from reclaiming a seat or pairing.
+
+- On shutdown the [listener](Runtime/Net/Harbour.cs) stops accepting input. Active connections can still receive a terminal reply for up to 1.25 seconds. A normal app quit allows up to 1.65 seconds without blocking the main thread. Timeouts still handle broken connections.
+- Spectators use a compatible initial poll and enable a separate viewing identity only when the server advertises `presence`. The count excludes older anonymous clients.
+- The [web template](../../Tools/web.html) sizes the game within the safe visible area. On touch Apple devices, the `?m` solo entry reserves a persistent WebGL drawing buffer at startup. This uses additional GPU memory. Encoding and uploading still require pairing and enabling preview. Uploads retain the same origin without sharing invitation queries.
+
 ## Multi-camera spectating
 
 The [spectator lifecycle](Runtime/Spectating.cs) handles desktop broadcasts, independent viewers and post-finish viewing. External viewers have no racing seat. Camera choices stay separate from driving preferences and results.
@@ -110,7 +118,7 @@ The [spectator lifecycle](Runtime/Spectating.cs) handles desktop broadcasts, ind
 
 - [MobileShare](Runtime/MobileShare.cs) starts listening only after an explicit start. Exit restores audio, rendering, pacing and background behavior. The idle page holds the last frame and polls input at 12 Hz in focus or 2 Hz in the background. Scene assets stay in memory.
 - [Harbour](Runtime/Net/Harbour.cs) binds one TCP port in 37691–37700 on the selected IPv4 adapter. It streams an index and four build files from the sibling `Web` directory without a race room, discovery or race sync. [LocalQr](Runtime/Interface/LocalQr.cs) generates the QR code locally.
-- [PhonePeer](Runtime/Net/PhonePeer.cs) accepts only a local `/?m` entry point. The phone requests pairing. Desktop approval precedes [settings](Runtime/Interface/MobileProfile.cs) exchange. [MobileChannel](Runtime/Net/MobileChannel.cs) holds one phone and expires after 15 seconds without a heartbeat. The computer has three separate backup slots. The phone accepts or rejects proposed changes.
+- [PhonePeer](Runtime/Net/PhonePeer.cs) accepts only a local `/?m` entry point. Both devices must agree to pair before exchanging [settings](Runtime/Interface/MobileProfile.cs). [MobileChannel](Runtime/Net/MobileChannel.cs) holds one phone and expires after 15 seconds without a heartbeat. The computer has three backup slots. From 1.12.1, a paired phone automatically applies full restores or changes to quality, camera or mute and syncs the result. The phone can end the pairing at any time.
 - [Preview](Runtime/MobilePreview.jslib) reads only the game canvas after pairing and activation. It allows one upload at a time, up to 4 frames per second, a 480-pixel long edge and 128 KiB per JPEG. The preview stays in memory and is released on disconnect. Use plain HTTP only on a trusted LAN.
 
 ## Local multiplayer

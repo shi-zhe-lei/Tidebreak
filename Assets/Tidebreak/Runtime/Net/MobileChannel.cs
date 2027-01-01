@@ -13,9 +13,10 @@ namespace Tidebreak.Net
         const string Gone="gone|0|0|", Busy="busy|0|0|", Waiting="pending|0|0|";
         static int nextEpoch;
         readonly object gate=new();
+        readonly Departures departures=new();
         readonly Func<double> clock;
         string token,code="",settings="",outgoing="";
-        int epoch,presented,sequence,ack;
+        int epoch,presented,sequence,ack,departedEpoch;
         bool connected,preview,closed;
         byte[] frame;
         double deadline;
@@ -26,6 +27,8 @@ namespace Tidebreak.Net
         }
 
         internal int Epoch { get { lock(gate) return epoch; } }
+        /// <summary>Matches the last phone that explicitly said goodbye, excluding local revocation and timeouts.</summary>
+        internal int DepartedEpoch { get { lock(gate) return departedEpoch; } }
         internal string Code { get { lock(gate) { presented=epoch;return code; } } }
         internal bool Pending { get { lock(gate) return token!=null && !connected; } }
         internal bool Connected { get { lock(gate) return connected; } }
@@ -53,12 +56,13 @@ namespace Tidebreak.Net
 
         internal void Expire() { lock(gate) ExpireLocked(); }
         internal void Close() { lock(gate) { closed=true;Reset(); } }
-        internal void Drop() { lock(gate) Reset(); }
+        internal void Drop() { lock(gate) Drop(epoch); }
         internal bool Drop(int expected)
         {
             lock(gate)
             {
                 if(token==null || epoch!=expected) return false;
+                departures.Record(token,clock());
                 Reset();
                 return true;
             }
@@ -113,19 +117,11 @@ namespace Tidebreak.Net
             return true;
         }
 
-        static bool ValidToken(string id)
-        {
-            if(id.Length!=32) return false;
-            foreach(char c in id)
-                if(!(c>='0' && c<='9' || c>='a' && c<='f')) return false;
-            return true;
-        }
-
         /// <summary>Only an explicit hello creates a request. Polls never reclaim a rejected or expired link.</summary>
         internal string Exchange(string packet)
         {
             var fields=packet.Split('|');
-            if(fields.Length!=5 || !ValidToken(fields[0]) || !Wire.IsCode(fields[1]) ||
+            if(fields.Length!=5 || !Departures.Token(fields[0]) || !Wire.IsCode(fields[1]) ||
                !ValidSettings(fields[4]) || fields[3].StartsWith("+",StringComparison.Ordinal) ||
                !int.TryParse(fields[3],NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out int reply) ||
                fields[3]!=reply.ToString(CultureInfo.InvariantCulture)) return Gone;
@@ -135,14 +131,22 @@ namespace Tidebreak.Net
             {
                 ExpireLocked();
                 if(closed) return Gone;
+                if(op=="bye")
+                {
+                    if(token==null || fields[0]==token && fields[1]==code)
+                    {
+                        departures.Record(fields[0],clock());
+                        if(token!=null) { departedEpoch=epoch;Reset(); }
+                    }
+                    return Gone;
+                }
                 if(token==null)
                 {
-                    if(op!="hello") return Gone;
+                    if(op!="hello" || departures.Recent(fields[0],clock())) return Gone;
                     token=fields[0];code=fields[1];
                     epoch=Interlocked.Increment(ref nextEpoch);
                 }
                 else if(fields[0]!=token || fields[1]!=code) return op=="hello"?Busy:Gone;
-                if(op=="bye") { Reset();return Gone; }
                 deadline=clock()+15;
                 settings=fields[4];
                 if(!connected) return Waiting;

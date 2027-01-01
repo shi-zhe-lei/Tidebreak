@@ -12,10 +12,16 @@ namespace Tidebreak.Net
     internal sealed class WatchServer
     {
         static readonly byte[] Busy=Failure("busy"),WrongCode=Failure("code"),Old=Failure("version"),
-            Bad=Failure("malformed");
+            Bad=Failure("malformed"),Left=Failure("left"),Closed=Failure("closed");
         static byte[] Failure(string error)=>Encoding.ASCII.GetBytes(Wire.Fail(error));
         readonly object gate=new();
         readonly Window[] sources=new Window[32];
+        readonly string[] viewers=new string[32];
+        readonly double[] expiry=new double[32];
+        readonly Departures departures=new();
+        readonly Func<double> clock;
+        double anonymousUntil;
+        bool closed;
         Window total;
         readonly string request;
         internal readonly string Code;
@@ -26,11 +32,41 @@ namespace Tidebreak.Net
         float countdown;
         double next,idle;
 
-        internal WatchServer(string code)
+        internal WatchServer(string code,Func<double> seconds=null)
         {
             if(!Wire.IsCode(code)) throw new ArgumentException("Expected a six-digit viewing code.",nameof(code));
             Code=code;
             request=WatchSnapshot.Request(code);
+            clock=seconds??(()=>Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency);
+        }
+
+        /// <summary>Each viewer gets its own random identity, even when several share one IP address.</summary>
+        internal int Viewers
+        {
+            get
+            {
+                lock(gate)
+                {
+                    double now=clock();
+                    int count=0;
+                    for(int i=0;i<viewers.Length;i++)
+                        if(viewers[i]!=null && expiry[i]>now) count++;
+                    return count;
+                }
+            }
+        }
+
+        /// <summary>Older viewers have no identity. They still need time to receive a terminal reply.</summary>
+        internal bool Close()
+        {
+            lock(gate)
+            {
+                bool linger=anonymousUntil>clock() || Viewers>0;
+                closed=true;
+                Array.Clear(viewers,0,viewers.Length);
+                current=Closed;
+                return linger;
+            }
         }
 
         /// <summary>Keep the per-source budget bounded even when many phones come and go.</summary>
@@ -61,18 +97,42 @@ namespace Tidebreak.Net
             return sources[index].Admit(now,48) && total.Admit(now,160);
         }
 
-        /// <summary>The poll contains only a version and a code. There is no join, seat or input message.</summary>
+        /// <summary>Version 1 allows the original anonymous poll or a presence token with an optional bye.
+        /// No endpoint here can reserve a seat or forward control input.</summary>
         internal byte[] Read(IPAddress address,string body)
         {
             lock(gate)
             {
+                if(closed) return Closed;
                 long now=Stopwatch.GetTimestamp();
                 if(!Admit(address,now)) return Busy;
-                if(body!=request)
+                double seconds=clock();
+                if(body==request) anonymousUntil=seconds+8;
+                else
                 {
-                    int bar=body.IndexOf('|');
-                    if(bar<1 || !Wire.IsCode(body.Substring(bar+1))) return Bad;
-                    return body.EndsWith("|"+Code,StringComparison.Ordinal)?Old:WrongCode;
+                    string[] fields=body.Split('|');
+                    if(fields.Length<2 || fields.Length>4 || fields[0].Length==0 ||
+                        !Wire.IsCode(fields[1]) || fields.Length>=3 && !Departures.Token(fields[2]) ||
+                        fields.Length==4 && fields[3]!="bye") return Bad;
+                    if(fields[1]!=Code) return WrongCode;
+                    if(fields.Length==2 || !body.StartsWith(request+"|",StringComparison.Ordinal)) return Old;
+                    string id=fields[2];
+                    int index=Array.IndexOf(viewers,id);
+                    if(fields.Length==4)
+                    {
+                        departures.Record(id,seconds);
+                        if(index>=0) viewers[index]=null;
+                        return Left;
+                    }
+                    if(index<0)
+                    {
+                        if(departures.Recent(id,seconds)) return Left;
+                        for(int i=0;i<viewers.Length;i++)
+                            if(viewers[i]==null || expiry[i]<=seconds) { index=i;break; }
+                        if(index<0) return Busy;
+                        viewers[index]=id;
+                    }
+                    expiry[index]=seconds+8;
                 }
                 Interlocked.Exchange(ref demand,now+Stopwatch.Frequency);
                 return current;

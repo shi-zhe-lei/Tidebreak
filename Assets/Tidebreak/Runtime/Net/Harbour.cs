@@ -103,7 +103,9 @@ namespace Tidebreak.Net
         readonly object gate=new();
         readonly HashSet<TcpClient> active=new();
         readonly string host;
-        volatile bool closing;
+        volatile bool draining,closing;
+        static int shutdowns;
+        Timer shutdownTimer;
         volatile Exception fault;
         long bytesSent;
         int transfers,completed;
@@ -114,6 +116,9 @@ namespace Tidebreak.Net
         public bool WebReady=>files.ContainsKey("/");
         public string Url=>"http://"+host+"/"+(watch!=null?"?watch="+watch.Code:Match==null?"?m":"?join="+Match.Code);
         public Exception Fault=>fault;
+        /// <summary>The application can defer quitting while former peers make their final poll.</summary>
+        internal static bool Draining=>Volatile.Read(ref shutdowns)>0;
+        internal int Viewers=>watch?.Viewers??0;
         /// <summary>File GETs in progress. A browser normally requests several files in parallel.</summary>
         public int Transfers=>Volatile.Read(ref transfers);
         /// <summary>File bytes written to client sockets since startup, including partial transfers.</summary>
@@ -246,7 +251,7 @@ namespace Tidebreak.Net
                 if(!hasHost) return;
                 if(watch!=null && route=="/watch" && start[0]=="POST")
                 {
-                    if(size<=0 || size>32 || end+size>data.Length || !ReadThrough(stream,data,length,end+size)) return;
+                    if(size<=0 || size>45 || end+size>data.Length || !ReadThrough(stream,data,length,end+size)) return;
                     if(peer.Client?.RemoteEndPoint is not IPEndPoint remote) return;
                     var response=watch.Read(remote.Address,Encoding.ASCII.GetString(data,end,size));
                     Header(stream,200,"application/json",response.Length);
@@ -261,6 +266,7 @@ namespace Tidebreak.Net
                 {
                     if(size<=0 || end+size>data.Length || !ReadThrough(stream,data,length,end+size)) return;
                     var reply=Channel.Exchange(Encoding.ASCII.GetString(data,end,size));
+                    if(draining) reply="closed|0|0|";
                     var answer=Encoding.ASCII.GetBytes(reply);
                     Header(stream,200,"text/plain",answer.Length);
                     stream.Write(answer,0,answer.Length);
@@ -274,14 +280,19 @@ namespace Tidebreak.Net
                     var job=new Message { Input=Encoding.UTF8.GetString(data,end,size) };
                     lock(job)
                     {
-                        inbox.Enqueue(job);
-                        if(!Monitor.Wait(job,2_600)) { job.Expired=true;return; }
+                        // Serialize admission with Shutdown so the last job cannot miss the wake-up.
+                        lock(gate)
+                        {
+                            if(draining || closing) job.Output=Wire.Fail("closed");
+                            else inbox.Enqueue(job);
+                        }
+                        if(job.Output==null && !Monitor.Wait(job,2_600)) { job.Expired=true;return; }
                     }
                     byte[] answer=Encoding.UTF8.GetBytes(job.Output??Wire.Fail("expired"));
                     Header(stream,200,"application/json",answer.Length);
                     stream.Write(answer,0,answer.Length);
                 }
-                else if((start[0]=="GET" || start[0]=="HEAD") && files.TryGetValue(route,out var file))
+                else if(!draining && (start[0]=="GET" || start[0]=="HEAD") && files.TryGetValue(route,out var file))
                 {
                     using var output=File.OpenRead(file.Path);
                     Header(stream,200,file.Mime,output.Length);
@@ -350,14 +361,14 @@ namespace Tidebreak.Net
             string header="HTTP/1.1 "+(status==200?"200 OK":"404 Not Found")+"\r\n"+
                 "Content-Type: "+mime+"\r\nContent-Length: "+length+"\r\nConnection: close\r\n"+
                 "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n"+
-                "Cross-Origin-Resource-Policy: same-origin\r\nReferrer-Policy: no-referrer\r\n\r\n";
+                "Cross-Origin-Resource-Policy: same-origin\r\nReferrer-Policy: strict-origin\r\n\r\n";
             byte[] raw=Encoding.ASCII.GetBytes(header);stream.Write(raw,0,raw.Length);
         }
 
         /// <summary>At most 24 control messages are admitted per frame.</summary>
         public void Pump(double now)
         {
-            if(inbox==null) return;
+            if(inbox==null || draining || closing) return;
             for(int j=0;j<24 && inbox.TryDequeue(out var msg);j++)
             {
                 lock(msg)
@@ -369,13 +380,65 @@ namespace Tidebreak.Net
             }
         }
 
-        public void Dispose()
+        /// <summary>Stop admitting players and serving assets immediately. Existing clients poll every
+        /// 25–750 ms, so retain only terminal replies for a short interval without blocking the game.</summary>
+        internal void Shutdown()
         {
-            if(closing) return;
-            closing=true;Channel?.Close();listener.Stop();
-            lock(gate) foreach(var peer in active) peer.Close();
-            if(inbox!=null) while(inbox.TryDequeue(out var msg)) lock(msg) Monitor.Pulse(msg);
-            if(accept.IsAlive) accept.Join(300);
+            bool linger;
+            lock(gate)
+            {
+                if(closing || draining) return;
+                draining=true;
+                linger=watch?.Close()??false;
+                linger|=active.Count>0 || Match?.HasGuests==true || (Channel?.Epoch??0)!=0;
+                Channel?.Close();
+                if(linger)
+                {
+                    Interlocked.Increment(ref shutdowns);
+                    shutdownTimer=new Timer(_=>Dispose(),null,1_250,Timeout.Infinite);
+                }
+            }
+            if(linger) WakeRequests();
+            else Stop(false);
+        }
+
+        void WakeRequests()
+        {
+            if(inbox==null) return;
+            while(inbox.TryDequeue(out var msg))
+                lock(msg)
+                {
+                    msg.Output=Wire.Fail("closed");
+                    Monitor.Pulse(msg);
+                }
+        }
+
+        /// <summary>Immediate disposal is still available to clean up tests and failed initializations.</summary>
+        public void Dispose()=>Stop(true);
+
+        void Stop(bool join)
+        {
+            Timer timer;
+            lock(gate)
+            {
+                if(closing) return;
+                closing=true;
+                timer=shutdownTimer;
+                shutdownTimer=null;
+            }
+            try
+            {
+                timer?.Dispose();
+                Channel?.Close();
+                listener.Stop();
+                lock(gate) foreach(var peer in active) peer.Close();
+                WakeRequests();
+                if(join && accept.IsAlive) accept.Join(300);
+            }
+            finally
+            {
+                if(timer!=null) Interlocked.Decrement(ref shutdowns);
+            }
         }
     }
 }

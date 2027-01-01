@@ -80,7 +80,9 @@ namespace Tidebreak
                     MobileStep(4,u,v+142+3*gap,span,T("配对和预览时，请保持服务开启。","Keep sharing while paired or previewing."));
                 }
                 float info=v+137+4.15f*gap;
-                ui.Text(T("传输中","TRANSFERS")+"   "+transfers,u,info,21,accent,En,0,.65f,span*.44f);
+                string transferState=problem=="phoneleft" && transfers==0?T("手机已断开","PHONE LEFT"):
+                    T("传输中","TRANSFERS")+"   "+transfers;
+                ui.Text(transferState,u,info,21,accent,En,0,.65f,span*.44f);
                 ui.Text(T("已发送","SENT")+"   "+(bytes/1_000_000d).ToString("F1")+" MB",
                     right,info,21,Ice,En,1,.65f,span*.53f);
             }
@@ -97,7 +99,7 @@ namespace Tidebreak
 
         /// <summary>Keep pairing and remote control mutually exclusive. Only a confirmed device supplies frames.</summary>
         public void CompanionPanel(string url,string code,bool pending,bool preview,Texture2D frame,
-                                   int slot,bool saved,int quality,int view,bool muted,string notice)
+                                   int slot,bool saved,int quality,int view,bool muted,string notice,bool slow=false)
         {
             bool stack=W<1_160;
             float w=Min(W-2*Pad,pending?1_040:1_824);
@@ -135,6 +137,8 @@ namespace Tidebreak
                     marks.Flagship(cx-32,cy-51,48,preview?Sky:A(Ice,82));
                     ui.Text(preview?T("等待手机画面","WAITING FOR VIDEO"):T("预览已关闭","PREVIEW OFF"),
                         cx,cy+36,26,Ice,En,.5f,1,screenW-36);
+                    if(preview && slow) ui.Text(T("请让手机游戏保持在前台，正在重试。","Keep the game visible on the phone. Retrying…"),
+                        cx,cy+82,20,Lime,false,.5f,.25f,screenW-40);
                 }
                 CompanionControls(right-panel,stack?bottom-247:top,panel,stack,slot,saved,quality,view,muted);
             }
@@ -165,18 +169,18 @@ namespace Tidebreak
             }
             ui.Text(T("请确认这是你的手机，且两端号码相同。","Only accept if this is your phone and both codes match."),
                 M,y+308,23,Milk,false,.5f,.32f,width-50);
-            ui.Text(T("配对后电脑可保存手机游戏设置，修改或恢复需手机确认。","The PC can save game settings. Changes and restores require approval on the phone."),
+            ui.Text(T("配对后可保存手机游戏设置，修改和恢复将直接生效。","The PC can save phone settings. Changes and restores apply automatically."),
                 M,y+353,20,Ice,false,.5f,.2f,width-50);
             float cell=Min(334,(width-116)*.5f);
             Button(M-cell-26,y+405,cell,67,T("拒绝","DECLINE"),Mark.Close,Op.DropMobile);
             if(valid) Button(M+13,y+405,cell,67,T("同意配对","PAIR"),Mark.Next,Op.AllowMobile,true);
         }
 
-        /// <summary>Show current phone values. Actions request approval on the phone, never change desktop preferences.</summary>
+        /// <summary>Show current phone values. Only update settings on the paired phone.</summary>
         void CompanionControls(float x,float y,float w,bool stack,int slot,bool saved,int quality,int view,bool muted)
         {
             string camera=view switch {0=>T("追尾","CHASE"),1=>T("艇首","BOW"),2=>T("远景","WIDE"),_=>T("座舱","COCKPIT")};
-            ui.Text(T("手机设置   /   修改需手机确认","PHONE SETTINGS   /   APPROVAL REQUIRED"),
+            ui.Text(T("手机设置   /   自动同步","PHONE SETTINGS   /   AUTO SYNC"),
                 x,y+23,En?23:21,Sky,En,0,.46f,w);
             float tile=stack?(w-24)/3:w;
             void Setting(int index,string label,string value,Op op)

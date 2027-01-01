@@ -17,11 +17,13 @@ namespace Tidebreak
         bool first;
         double next;
         UnityWebRequest poll;
+        Departure departure;
+        double unavailableSince=-1;
         internal bool Active=>token!=null;
         internal bool Linked {get;private set;}
         internal bool Sharing {get;private set;}
-        internal char Change {get;private set;}
-        internal MobileProfile Offer {get;private set;}
+        internal Action<char> Applied;
+        internal int Acknowledgement=>answer;
         internal string Code {get;private set;}
         internal string Message {get;private set;}="";
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -46,6 +48,8 @@ namespace Tidebreak
             token=id.ToString("N");
             Code=((uint)id.GetHashCode()%1_000_000).ToString("D6",CultureInfo.InvariantCulture);
             requestId=answer=0;first=true;next=0;Message="";
+            unavailableSince=-1;
+            departure=new Departure(origin+"/mobile",token+"|"+Code+"|bye|0|");
         }
 
         UnityWebRequest Post(string op,string profile)
@@ -68,8 +72,15 @@ namespace Tidebreak
                 string result=poll.result==UnityWebRequest.Result.Success && poll.downloadedBytes<=640?
                     poll.downloadHandler.text:"";
                 poll.Dispose();poll=null;
-                Receive(result);
+                // A radio handover should not destroy a healthy pairing on the first lost request.
+                if(result=="")
+                {
+                    if(unavailableSince<0) unavailableSince=now;
+                    if(now-unavailableSince<5) {next=now+.45;return;}
+                }
+                else unavailableSince=-1;
                 next=now+.75;
+                Receive(result,prefs);
                 return;
             }
             if(now<next) return;
@@ -78,7 +89,8 @@ namespace Tidebreak
             first=false;
         }
 
-        internal void Receive(string reply)
+        /// <summary>A paired computer may update portable settings. Apply a valid sequence once and echo it promptly.</summary>
+        internal void Receive(string reply,Preferences prefs)
         {
             if(!Active) return;
             var fields=reply.Split('|');
@@ -86,31 +98,32 @@ namespace Tidebreak
                 !int.TryParse(fields[2],NumberStyles.None,CultureInfo.InvariantCulture,out int seq))
             { Close("offline");return; }
             if(fields[0]=="pending" && !Linked) return;
-            if(fields[0]!="ok") {Close(fields[0]=="busy"?"busy":"gone");return;}
+            if(fields[0]!="ok")
+            {
+                Close(fields[0] switch { "closed"=>"closed", "busy"=>"busy", _=>"gone" });
+                return;
+            }
             Linked=true;
             if(Sharing && fields[1]=="0") StopFrames();
             Sharing=fields[1]=="1";
             if(seq<=0 || seq<=requestId) return;
             requestId=seq;
-            Change=fields[3].Length>0?fields[3][0]:' ';
-            if("QVMP".IndexOf(Change)<0 || !MobileProfile.TryRead(fields[3].Substring(1),out var accepted)) {answer=-seq;Offer=null;return;}
-            Offer=accepted;
-        }
-
-        internal void Apply(Preferences prefs)
-        {
-            if(!Linked || Offer==null) return;
-            if(Change=='Q') prefs.Quality=Offer.Quality;
-            else if(Change=='V') prefs.View=Offer.View;
-            else if(Change=='M') prefs.Muted=Offer.Muted;
-            else Offer.Apply(prefs);
-        }
-
-        internal void Resolve(bool accept)
-        {
-            if(!Linked || Offer==null) return;
-            answer=accept?requestId:-requestId;
-            Offer=null;next=0;
+            char change=fields[3].Length>0?fields[3][0]:' ';
+            next=0;
+            if("QVMP".IndexOf(change)<0 || !MobileProfile.TryRead(fields[3].Substring(1),out var settings))
+            {
+                answer=-seq;
+                return;
+            }
+            switch(change)
+            {
+                case 'Q': prefs.Quality=settings.Quality;break;
+                case 'V': prefs.View=settings.View;break;
+                case 'M': prefs.Muted=settings.Muted;break;
+                case 'P': settings.Apply(prefs);break;
+            }
+            Applied?.Invoke(change);
+            answer=seq;
         }
 
         /// <summary>Read the drawn game canvas before the browser composites the frame. Never request screen access.</summary>
@@ -124,7 +137,7 @@ namespace Tidebreak
             {
                 yield return end;
                 double now=Time.realtimeSinceStartupAsDouble;
-                if(!Sharing || token!=session || !Application.isFocused || now<nextFrame) continue;
+                if(!Sharing || token!=session || now<nextFrame) continue;
                 TideMobileFrame(token);
                 nextFrame=now+.25;
             }
@@ -157,16 +170,17 @@ namespace Tidebreak
         void Close(string reason)
         {
             StopFrames();
+            departure?.Cancel();departure=null;
             if(poll!=null) {poll.Abort();poll.Dispose();poll=null;}
-            token=null;Linked=false;Code="";Message=reason;Offer=null;
+            token=null;Linked=false;Code="";Message=reason;
         }
 
         internal IEnumerator Leave()
         {
-            if(!Active) yield break;
-            using var bye=Post("bye","");
+            var notice=departure;
+            departure=null;
             Close("");
-            while(!bye.isDone) yield return null;
+            return Departure.Finish(notice);
         }
         public void Dispose()=>Close("");
     }

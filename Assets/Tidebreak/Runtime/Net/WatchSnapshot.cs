@@ -10,7 +10,7 @@ namespace Tidebreak.Net
     {
         internal const int Version=1;
         public int version,layout,course,heat,mode,source,tick,filled,bots,difficulty;
-        public bool started,paused,finished,challenges;
+        public bool started,paused,finished,challenges,presence;
         public float countdown;
         public int[] teamLinks;
         public Boat[] boats;
@@ -59,7 +59,7 @@ namespace Tidebreak.Net
 
         internal static WatchSnapshot Capture(RegattaRun run,int course,int heat,bool pause)
         {
-            var packet=new WatchSnapshot {version=Version,layout=Wire.Version,course=course,heat=heat};
+            var packet=new WatchSnapshot {presence=true,version=Version,layout=Wire.Version,course=course,heat=heat};
             if(run==null) return packet;
             var race=run.Race;
             packet.started=true;packet.paused=pause;packet.finished=race.Finished;

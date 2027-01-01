@@ -26,7 +26,7 @@ namespace Tidebreak.Net
         public int seat,course,skin,slots,heat,mode,links,tick;
         public int filled,bots,difficulty;
         public int[] teamLinks;
-        public bool started,finished,challenges,aborted;
+        public bool started,finished,challenges,aborted,departed;
         public SeatGrid Grid=>new(filled,bots);
         public Pilot[] boats;
         public float countdown;
@@ -74,6 +74,37 @@ namespace Tidebreak.Net
         public static string Fail(string reason)=>"{\"error\":\""+reason+"\"}";
     }
 
+    /// <summary>A leave can outrun a cancelled join on another socket. Identities are random per attempt.
+    /// Keep only a small, short-lived ring per service under its existing synchronization.</summary>
+    internal sealed class Departures
+    {
+        readonly string[] ids=new string[32];
+        readonly double[] until=new double[32];
+        int cursor;
+
+        internal void Record(string id,double now)
+        {
+            ids[cursor]=id;
+            until[cursor]=now+8;
+            cursor=(cursor+1)%ids.Length;
+        }
+
+        internal bool Recent(string id,double now)
+        {
+            for(int i=0;i<ids.Length;i++)
+                if(until[i]>now && ids[i]==id) return true;
+            return false;
+        }
+
+        internal static bool Token(string id)
+        {
+            if(id.Length!=32) return false;
+            foreach(char c in id)
+                if(!(c>='0' && c<='9' || c>='a' && c<='f')) return false;
+            return true;
+        }
+    }
+
     /// <summary>Single-threaded match coordinator, called on the host's Unity update thread.</summary>
     public sealed class Room
     {
@@ -90,9 +121,10 @@ namespace Tidebreak.Net
         // The physical slot follows the guest across lobby updates. Only simulation arrays use dense ids.
         readonly Guest[] guests=new Guest[SeatGrid.Capacity];
         readonly Controls[] current=new Controls[SeatGrid.Capacity];
+        readonly Departures departures=new();
         int bots;
         int pendingResults;
-        double resultDeadline;
+        double resultDeadline,noticeUntil;
         public readonly string Code;
         public readonly Mode Event;
         public readonly Course Course;
@@ -110,6 +142,7 @@ namespace Tidebreak.Net
             }
         }
         public int Seats=>Grid.Count;
+        internal bool HasGuests=>(Grid.Filled&~(bots|1))!=0;
         public int MaxSeats=>guests.Length;
         /// <summary>Keep a terminal snapshot available to each guest before changing heats.</summary>
         public bool CanReconfigure=>Run!=null && Run.Race.Finished && pendingResults==0;
@@ -203,6 +236,7 @@ namespace Tidebreak.Net
         /// <summary>Only humans time out. The fixed-step host simulation generates all computer inputs.</summary>
         public void Update(double now,float dt,Controls input)
         {
+            if(Alert=="departed" && now>=noticeUntil) Alert="";
             for(int i=1;i<MaxSeats;i++)
                 if(guests[i]!=null && now-guests[i].Seen>Timeout) Depart(i);
             if(Run==null) return;
@@ -238,11 +272,17 @@ namespace Tidebreak.Net
             int at=Array.FindIndex(guests,g=>g!=null && g.Key==packet.peer);
             if(packet.leave)
             {
-                if(at>=0) Depart(at);
+                departures.Record(packet.peer,now);
+                if(at>=0)
+                {
+                    if(Run==null) { Alert="departed";noticeUntil=now+3; }
+                    Depart(at);
+                }
                 return Wire.Fail("left");
             }
             if(at<0)
             {
+                if(departures.Recent(packet.peer,now)) return Wire.Fail("left");
                 if(!packet.join) return Wire.Fail("expired");
                 // An unreported course count only covers the original three courses.
                 if(Course.Id>=(packet.courseCount==0 ? 3 : packet.courseCount)) return Wire.Fail("version");
@@ -267,7 +307,7 @@ namespace Tidebreak.Net
             int seat=grid.Index(at);
             string reply=JsonUtility.ToJson(new Snapshot {
                 seat=seat,course=Course.Id,skin=Skin,slots=grid.Count,heat=Heat,mode=(int)Event,
-                filled=grid.Filled,bots=grid.Bots,difficulty=Difficulty,aborted=Alert=="left",
+                filled=grid.Filled,bots=grid.Bots,difficulty=Difficulty,aborted=Alert=="left",departed=Alert=="departed",
                 challenges=Challenges,started=Run!=null,finished=match?.Finished??false,countdown=Run?.Countdown??3,
                 boats=match?.Pilots,teamLinks=match?.TeamLinks,tick=match?.Ticks??0,
                 links=match!=null && Event==Mode.Relay?match.TeamLinks[match.TeamOf(seat)]:0

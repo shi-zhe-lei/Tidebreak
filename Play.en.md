@@ -105,7 +105,7 @@ In LAN play, the host's setting at room creation applies to every heat, includin
 
 ## Share or watch a race
 
-**Sharing from a computer**　Use 1.12.0 on a trusted LAN shared with the audience.
+**Sharing from a computer**　Use 1.12.1 on a trusted LAN shared with the audience.
 
 1. Open the share option in the pause menu during a solo race or in the LAN lobby. A desktop host or a desktop guest can share. Press **F8** during a race to open sharing directly. Opening it pauses solo racing. Network racing continues.
 2. Select the adapter on the audience's network and press **START SHARING**. Share the QR code or the full URL with its port and six digits after `/?watch=`. Racing, mobile solo and spectating have separate links. If you see **THIS DEVICE**, switch adapters.
@@ -130,15 +130,24 @@ The viewing device draws the scene from race data. Each viewer controls their ow
 
 1. Connect the computer and phone to the same trusted LAN. On the computer, choose **LAN PLAY → MOBILE SOLO**, select the network adapter facing the phone and press **START SHARING**. Allow access on your trusted private network if prompted.
 2. Scan the code or type the full address in the phone browser, including the port and `/?m`. Once the main menu appears, play solo without pairing. You can stop sharing and keep playing in that tab. Restart sharing and check the address before reloading or reopening.
-3. For backups or preview, keep sharing. On the phone menu, select **CONNECT TO PC → PAIR**. Check that the six digits match before accepting on the computer. Only one phone can pair at a time.
-4. Select one of three PC backup slots and press **SAVE**. Overwriting a backup requires confirmation. Restores and individual quality, camera or mute changes take effect only after approval in the phone menu. Backups contain game settings only and exclude results and ghosts.
+3. Keep sharing to manage settings or preview gameplay. On the phone menu, select **CONNECT TO PC → AGREE & PAIR**. Check that the six digits match before selecting **PAIR** on the computer. Only one phone can pair at a time.
+4. After pairing, change quality, camera or mute on the computer, or choose **RESTORE** for a full settings backup. From 1.12.1, the phone applies and syncs these settings automatically without another prompt. To save current settings, choose one of three PC slots and press **SAVE**. Replacing a different backup still requires confirmation on the computer. Backups exclude results and ghosts.
 5. Select **SHOW PREVIEW** to receive the game image at up to 4 frames per second with a 480-pixel maximum long edge. Other apps, the camera and audio are never captured. Sending pauses in the background. Disconnect from the phone at any time and keep playing.
 
 Unpaired play uses the fewest desktop resources. Pairing exchanges settings and live preview adds work on both devices. The service uses plain HTTP. Devices on the subnet can download the game. Keep it off the public internet.
 
+### Preview on iPhone and iPad
+
+Reopen the current sharing URL in Safari after updating the PC. Existing tabs keep their original game code. Tap the game for sound. The canvas and controls follow the visible area during rotation and browser toolbar changes. After pairing, press **SHOW PREVIEW** on the computer. Only gameplay is sent.
+
+- If the PC is waiting, keep the phone awake with the game tab visible. Uploads retry automatically. To switch phones, disconnect the first one on either side, then pair the new phone and compare codes.
+- If the browser releases the graphics context, use the reload prompt. Reloading ends the current race and requires a fresh pairing.
+- A phone can keep playing after the PC ends the link or stops serving. Leaving a stream updates the viewer count. Closing a room notifies its racers. Use 1.12.1 at both ends.
+- Prefer the in-game exit controls. A tab close also attempts to notify the other side. Backgrounding pauses image uploads. A prolonged suspension, forced quit or lost network can still require a timeout. Older spectators are not counted.
+
 ## Invite a friend
 
-Versions 1.9.0 through 1.12.0 share LAN protocol v5 for racing. Earlier clients cannot join. Update all clients and reopen mobile invitations from the new host. The host checks the protocol and course support. If a version warning appears, use the same game version on all devices. Connect all devices to the same trusted LAN and allow local network access if prompted.
+Versions 1.9.0 through 1.12.1 share LAN protocol v5 for racing. Earlier clients cannot join. Update all clients and reopen mobile invitations from the new host. The host checks the protocol and course support. If a version warning appears, use the same game version on all devices. Connect all devices to the same trusted LAN and allow local network access if prompted.
 
 On Windows or Mac (1.6.2 or later), open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back from either page to choose again.
 
@@ -180,7 +189,7 @@ HDR on Windows and Mac requires a compatible display, system settings and graphi
 
 ### Advanced graphics
 
-In 1.12.0, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
+In 1.12.1, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
 
 Click a setting name or press **I** or **Y** on a controller to see what it does. Inside the guide, use **← →** to change the value and **↑ ↓** or **Previous / Next** to browse. Use Back to return.
 

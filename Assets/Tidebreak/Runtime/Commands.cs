@@ -113,6 +113,7 @@ namespace Tidebreak
                 case Page.Finish:
                     if(helm.Replay && run.Race.Recap?.Ready==true) {deck.Choose(Op.Watch);break;}
                     if(!ok) break;
+                    if(ClosedResult) {deck.Choose(Op.Home);break;}
                     if(run.Story!=null) deck.Choose(run.Story.Chapter==2?Op.Reply:Op.Next);
                     else if(run.Race.Mode==Mode.Cup && cup.Leg<2) deck.Choose(Op.Next);
                     else if(!Online || Hosting && room.CanStart) deck.Choose(Op.Retry);
@@ -249,6 +250,7 @@ namespace Tidebreak
 
         void Retry()
         {
+            if(ClosedResult) return;
             if(Online) {StartRoom();return;}
             var mode=run.Race.Mode;
             if(mode==Mode.Cup && run.Posted) cup.Start(cup.First);
@@ -361,18 +363,6 @@ namespace Tidebreak
                     {
                         StartCoroutine(phone.Leave());
                         if(page==Page.Phone) page=Page.Home;
-                    }
-                    break;
-                case Op.PhoneApply: case Op.PhoneDecline:
-                    if(page==Page.Phone && phone?.Offer!=null)
-                    {
-                        if(action==Op.PhoneApply)
-                        {
-                            phone.Apply(prefs);
-                            prefs.ApplyDisplay(world.Ocean,false);
-                            Save();
-                        }
-                        phone.Resolve(action==Op.PhoneApply);
                     }
                     break;
                 case Op.Local:

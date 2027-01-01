@@ -98,6 +98,14 @@
 
 [Story](Runtime/Core/Story.cs) 为经典杯的每个海域设置一段黄帆航道。艇贴近水面且玩家松开油门与冲刺，累计满约一秒时，[Radio](Runtime/Radio.cs) 压低环境声，播放线索。靠岸时有对应文字，漏听可继续。在结尾留下的节奏只存相对毫秒数，不调用麦克风。
 
+## 连接结束与网页适配
+
+[退出消息](Runtime/Net/Departure.cs)只发送当前会话的退出指令。手机、参赛者和观众点击离开时直接发送，网页另由[退出脚本](Runtime/Departure.jslib)在 `pagehide` 尝试补发。短暂失焦只暂停传图。服务端会暂存已离开的会话标识，防止迟到的请求重新占位。
+
+- 关闭服务时，[局域网监听器](Runtime/Net/Harbour.cs)停止接收游戏操作。存在活跃连接时，最多再保留 1.25 秒回答结束消息。正常退出应用时主线程继续处理事件，最多等 1.65 秒。超时仍能清理异常断线。
+- 新观众先发兼容请求，再根据服务端的 `presence` 标志启用独立身份。分享页按会话计数。旧观众保持匿名。
+- [网页模板](../../Tools/web.html)按可见区域和安全边距布局。触控 Apple 设备的 `?m` 单机入口会在创建 WebGL 上下文时保留帧缓冲，耗用额外显存。实际编码和上传仍需配对并开启预览。上传保留同源请求头，来源地址不带邀请参数。
+
 ## 多视角观战
 
 [观战流程](Runtime/Spectating.cs)管理电脑分享、独立观众和提前完赛后的留场观战。独立观众没有驾驶席，观看时使用独立的目标和机位，不写驾驶视角偏好或成绩。
@@ -110,7 +118,7 @@
 
 - [服务页面](Runtime/MobileShare.cs)在点开启前不监听。退出时恢复声音、场景、帧率与后台策略。页面静止时保留上一帧，前台每秒检查 12 次输入，后台 2 次。场景仍留在内存。
 - [Harbour](Runtime/Net/Harbour.cs) 在所选 IPv4 网卡的 37691–37700 中选择一个 TCP 端口。从同级 `Web` 目录流式提供网页与四个构建文件，不开比赛房间、发现广播或比赛同步。二维码使用 [LocalQr](Runtime/Interface/LocalQr.cs) 本地生成。
-- [PhonePeer](Runtime/Net/PhonePeer.cs) 只接受本地 `/?m` 入口。手机发起配对，电脑确认后才交换 [配置](Runtime/Interface/MobileProfile.cs)。[MobileChannel](Runtime/Net/MobileChannel.cs) 只维护一台手机，15 秒无心跳后释放。电脑保存三份独立设置，提议由手机决定是否应用。
+- [PhonePeer](Runtime/Net/PhonePeer.cs) 只接受本地 `/?m` 入口。手机同意配对，电脑核对配对码并允许后才交换[配置](Runtime/Interface/MobileProfile.cs)。[MobileChannel](Runtime/Net/MobileChannel.cs) 只维护一台手机，15 秒无心跳后释放。电脑有三个备份槽位。从 1.12.1 起，手机在配对期间自动应用电脑发来的整套恢复或画质、视角、静音调整，并同步结果。手机可主动断开。
 - [预览](Runtime/MobilePreview.jslib) 仅在配对并开启预览后从游戏画布取帧，限制为 480 像素长边、每秒 4 帧、每张 JPEG 128 KiB。一次只发一张。预览只在内存里更新，断开时释放。明文 HTTP 仅适合可信局域网。
 
 ## 局域网

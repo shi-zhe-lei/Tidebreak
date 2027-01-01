@@ -11,6 +11,8 @@ namespace Tidebreak
         string Explain(string error)=>error switch
         {
             "code"=>T("房间码不对，请重新复制邀请地址。","Wrong room code. Copy the new invite."),
+            "closed"=>T("房主已关闭房间。","The host closed the room."),
+            "departed"=>T("有船员已离开房间。","A pilot left the room."),
             "expired" or "timeout"=>T("连接中断。请确认在同一局域网，房间仍然开放。","Connection lost. Check the LAN and that the room is open."),
             "full"=>T("这个房间已经满员。","That room is full."),
             "version" or "malformed"=>T("无法识别房间，请使用相同的游戏版本。","Use the same game version as the host."),

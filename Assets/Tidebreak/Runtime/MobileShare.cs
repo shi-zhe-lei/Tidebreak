@@ -50,7 +50,7 @@ namespace Tidebreak
         void CloseShare()
         {
             ForgetPhone();
-            mobile?.Dispose();
+            mobile?.Shutdown();
             mobile=null;
             mobileQr=null;
             mobileUrl="";

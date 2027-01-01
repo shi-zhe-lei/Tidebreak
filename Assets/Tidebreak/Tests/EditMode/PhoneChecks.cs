@@ -20,41 +20,47 @@ namespace Tidebreak.Tests
         }
 
         [Test]
-        public void AProposalWaitsForApprovalAndDoesNotRollbackUnrelatedPhoneChanges()
+        public void PairedChangesApplyOnceAndPreserveUnrelatedPhoneSettings()
         {
             using var client=PhonePeer.From(Origin+"?m");
+            var prefs=new Preferences{Quality=1,View=2,Music=1,Class=1,Course=3};
+            string changes="";
+            client.Applied=key=>changes+=key;
             client.Pair();
             Assert.IsTrue(Net.Wire.IsCode(client.Code));
-            client.Receive("pending|0|0|");
+            client.Receive("pending|0|0|",prefs);
             Assert.IsFalse(client.Linked);
-            var prefs=new Preferences{Quality=1,View=2,Music=1,Class=1,Course=3};
-            var text=MobileProfile.Pack(new Preferences{Quality=3,View=1,Class=2,Music=9,Course=0});
-            client.Receive("ok|1|1|Q"+text);
+            var text=MobileProfile.Pack(new Preferences{Quality=3,View=1,Muted=true,Class=2,Music=9,Course=0});
+            client.Receive("ok|1|1|Q"+text,prefs);
             Assert.IsTrue(client.Linked && client.Sharing);
-            Assert.AreEqual(1,prefs.Quality);
-            client.Apply(prefs);client.Resolve(true);
             Assert.AreEqual(3,prefs.Quality);
             Assert.AreEqual(2,prefs.View);
-            Assert.AreEqual(1,prefs.Music);
-            client.Receive("ok|0|1|Q"+text);
-            Assert.IsNull(client.Offer);
+            Assert.IsFalse(prefs.Muted);
+            prefs.Quality=0;
+            client.Receive("ok|0|1|Q"+text,prefs);
+            Assert.AreEqual(0,prefs.Quality);
             Assert.IsFalse(client.Sharing);
-            client.Receive("ok|0|2|P"+text);
-            client.Resolve(false);
-            client.Apply(prefs);
+            client.Receive("ok|0|2|V"+text,prefs);
+            client.Receive("ok|0|3|M"+text,prefs);
+            Assert.AreEqual(1,prefs.View);
+            Assert.IsTrue(prefs.Muted);
             Assert.AreEqual(1,prefs.Music);
-            client.Receive("ok|0|3|P"+text);
-            client.Apply(prefs);client.Resolve(true);
+            client.Receive("ok|0|4|P"+text,prefs);
             Assert.AreEqual(9,prefs.Music);
             Assert.AreEqual(3,prefs.Course);
-            client.Receive("gone|0|0|");
+            Assert.AreEqual(4,client.Acknowledgement);
+            client.Receive("ok|0|5|Pbroken",prefs);
+            Assert.AreEqual(-5,client.Acknowledgement);
+            client.Receive("closed|0|0|",prefs);
             Assert.IsFalse(client.Active);
+            client.Receive("ok|0|6|P"+text,prefs);
+            Assert.AreEqual("QVMP",changes);
         }
 
         [TestCase(1_260,900,0)]
         [TestCase(700,1_350,0)]
         [TestCase(1_850,900,1)]
-        public void PhoneOffersStayInTheMenuUntilTheUserAccepts(int width,int height,int language)
+        public void PairingExplainsControlOnceAndLeavesADisconnectButton(int width,int height,int language)
         {
             var owner=new GameObject("Phone settings");
             var ui=new Canvas2D(owner.transform);
@@ -75,10 +81,9 @@ namespace Tidebreak.Tests
                 }
                 Draw("ask");Assert.AreEqual(Op.PhonePair,Draw("",1));
                 peer.Pair();Draw("check");
-                peer.Receive("ok|1|1|P"+MobileProfile.Pack(new Preferences()));
-                Draw("review");Assert.AreEqual(Op.PhoneDecline,Draw("",-1));
-                Assert.AreEqual(Op.PhoneApply,Draw("",1));
-                peer.Resolve(false);
+                peer.Receive("ok|1|1|P"+MobileProfile.Pack(new Preferences()),new Preferences());
+                Assert.AreEqual(1,peer.Acknowledgement);
+                Assert.AreEqual(Op.Back,Draw("",1));
                 Draw("linked");Assert.AreEqual(Op.PhoneEnd,Draw("",-1));
             }
             finally {Object.DestroyImmediate(ui.InkMaterial);Object.DestroyImmediate(ui.Batch);Object.DestroyImmediate(owner);}

@@ -13,6 +13,16 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## 1.12.1 verification results
+
+All 529 EditMode and 46 PlayMode tests passed with Unity 6000.6.3f1 on Windows. Coverage includes orderly departures, stale joins, viewer counts, connection expiry, paired settings sync and rejecting malformed settings.
+
+- Two final Windows players recorded identical times and order at the same simulation tick. After the host closed the room, the guest opened the replay, returned to the results and went home.
+- The Windows `-tideshare` fixture received landscape and portrait JPEGs from a simulated phone. It queued quality, camera and mute changes, checked the acknowledgements and restored a full profile. Phone departure, fresh pairing and notification of a PC shutdown passed.
+- The [WebKit fixture](../../../Tools/webkit_frames.py) received eight distinct WebGL JPEGs and a departure under Linux WebKitGTK 2.52.6. An empty `referrer` reproduced `Origin: null` on this engine. Keeping the default referrer with `strict-origin` passed the listener's origin checks.
+- WebKitGTK with a simulated iPhone user agent loaded Unity WebGL. A separate temporary test build sent 24 different JPEGs from the menu and a six-boat race, plus a departure, to a simulated PC. That browser run preceded the switch to automatic settings. The Windows and Unity tests above covered the new pairing flow. Three Node tests covered viewport handling, encoder fallback, cancellation and departures.
+- All network checks used loopback. Physical iPhone, iPad, Mac, cross-device Wi-Fi, Apple audio output, lock-screen recovery and forced termination remain unverified.
+
 ## 1.12.0 verification results
 
 All 523 EditMode and 44 PlayMode checks passed in Unity 6000.6.3f1 on Windows. Coverage includes viewing codes, isolated listeners, rematches, solo pause, early finishers, spectator layouts and all six cameras.

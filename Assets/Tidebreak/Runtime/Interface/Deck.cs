@@ -17,7 +17,7 @@ namespace Tidebreak
         Pause, Camera, Assist, Confirm, Watch, Freeze, Seek, Cut, Atlas, SelectCourse, Inspect, Ghost,
         ToggleBot, MoveSeat, FillBots, ClearBots, BotSkill, EditCrews, Guide, Browse, CopyMetal, Mobile, ShareMobile,
         AllowMobile, DropMobile, PreviewMobile, MobileSlot, SaveMobile, LoadMobile,
-        MobileQuality, MobileView, MobileMute, PhoneLink, PhonePair, PhoneEnd, PhoneApply, PhoneDecline,
+        MobileQuality, MobileView, MobileMute, PhoneLink, PhonePair, PhoneEnd,
         Spectate, WatchOpen, WatchStart, WatchStop, WatchConnect, WatchView, WatchPilot, WatchLead, WatchCrew
     }
 
@@ -164,8 +164,7 @@ namespace Tidebreak
             {
                 float h=Tall?40:54;
                 bool linked=phone.Linked;
-                string title=phone.Offer!=null?T("有新配置","REVIEW SETTINGS"):
-                    phone.Sharing?T("电脑预览中","PC PREVIEW LIVE"):linked?T("已连接电脑","PC CONNECTED"):T("连接电脑","CONNECT TO PC");
+                string title=phone.Sharing?T("电脑预览中","PC PREVIEW LIVE"):linked?T("已连接电脑","PC CONNECTED"):T("连接电脑","CONNECT TO PC");
                 Button(x,cta+164,block,h,title,Mark.Pin,Op.PhoneLink);
             }
             string mode=options.Event switch {1=>CupName(options.Course),2=>T("计时挑战","TIME TRIAL"),_=>T("单场竞速","QUICK RACE")};

@@ -24,6 +24,23 @@ namespace Tidebreak
         readonly HangarPhoto photo=new();
 #endif
         PhonePeer phone;
+        double phoneNoticeUntil;
+#if UNITY_STANDALONE && !UNITY_EDITOR
+        bool leaving;
+        double quitDeadline;
+
+        /// <summary>Let the game loop deliver final LAN replies on a normal window close, without blocking it.</summary>
+        bool PrepareQuit()
+        {
+            if(leaving) return Now>=quitDeadline || !Net.Harbour.Draining && Net.Departure.Sending==0;
+            Disconnect(true);
+            if(!Net.Harbour.Draining && Net.Departure.Sending==0) return true;
+            leaving=true;
+            quitDeadline=Now+1.65;
+            Application.runInBackground=true;
+            return false;
+        }
+#endif
         Flotilla world;
         Deck deck;
         Radio radio;
@@ -60,7 +77,18 @@ namespace Tidebreak
             prefs.ApplyDisplay(world.Ocean,loadSettings);
             GoHome();
             InitializeNetwork();
-            if(Browser) phone=PhonePeer.From(Application.absoluteURL);
+#if UNITY_STANDALONE && !UNITY_EDITOR
+            Application.wantsToQuit+=PrepareQuit;
+#endif
+            if(Browser)
+            {
+                phone=PhonePeer.From(Application.absoluteURL);
+                if(phone!=null) phone.Applied=change=>
+                {
+                    if(change=='Q' || change=='P') prefs.ApplyDisplay(world.Ocean,false);
+                    Save();
+                };
+            }
             stats.Reset();
             Debug.Log($"TIDEBREAK_BOOT {Track.Spec.Code} {Track.Length}m {SystemInfo.graphicsDeviceName} hdr={Horizon.HdrAvailable}");
         }
@@ -225,7 +253,7 @@ namespace Tidebreak
                 case Page.Replay: deck.ShowReplay(clip,run.Race);break;
                 case Page.Finish:
                     if(run.Story!=null) deck.Briefing(run.Story.Chapter,run);
-                    else deck.Result(run,cup,Hosting,Hosting && !room.CanReconfigure);
+                    else deck.Result(run,cup,Hosting,Hosting && !room.CanReconfigure,ClosedResult);
                     break;
                 case Page.Hangar:
                     deck.Garage();
@@ -246,6 +274,8 @@ namespace Tidebreak
                 deck.Stats(stats,world.Ocean,peer?.Ping??(Hosting?0:-1),page==Page.Race);
             if(phone!=null && page!=Page.Phone && page!=Page.Home && phone.Active)
                 deck.PhoneStatus(phone);
+            if(phone!=null && !phone.Active && page!=Page.Phone && Now<phoneNoticeUntil)
+                deck.PhoneEnded(phone.Message);
             if(helm.PadCursor) deck.CursorMark();
             deck.End();
             radio.Mix(dt,run,page==Page.Race && run!=null || clip!=null && !clip.Paused,
@@ -256,6 +286,11 @@ namespace Tidebreak
         {
             float dt=Min(.2f,Time.unscaledDeltaTime);
 #if UNITY_STANDALONE && !UNITY_EDITOR
+            if(leaving)
+            {
+                if(PrepareQuit()) Application.Quit();
+                return;
+            }
             if(!testing && Application.isFocused) desktop.Observe(Now);
             photo.Poll();
             if(!testing && page==Page.Hangar && UnityEngine.InputSystem.Keyboard.current?.f9Key.wasPressedThisFrame==true)
@@ -274,7 +309,11 @@ namespace Tidebreak
             if(helm.Touch && page==Page.Race && !CanWatchCrew) deck.ReadTouch(ref input);
             else deck.Drive.Reset();
             if(diagnostic) TestInput(ref input,ref dt);
-            phone?.Tick(Now,prefs);
+            if(phone?.Active==true)
+            {
+                phone.Tick(Now,prefs);
+                if(!phone.Active) phoneNoticeUntil=Now+4;
+            }
             HandleAddress();
             if(audience!=null) ReadView();
             else Simulate(dt,input);
@@ -302,6 +341,9 @@ namespace Tidebreak
 
         void OnDestroy()
         {
+#if UNITY_STANDALONE && !UNITY_EDITOR
+            Application.wantsToQuit-=PrepareQuit;
+#endif
             phone?.Dispose();
             Disconnect(false);
             UnbindKeyboard();

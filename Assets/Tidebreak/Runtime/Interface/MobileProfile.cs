@@ -80,7 +80,7 @@ namespace Tidebreak
             return true;
         }
 
-        /// <summary>Apply only on the receiving phone after confirmation. Preserve other device and race data.</summary>
+        /// <summary>Apply only on the receiving phone after pairing. Preserve other device and race data.</summary>
         internal void Apply(Preferences p)
         {
             p.Quality=Quality;p.View=View;p.Muted=Muted;

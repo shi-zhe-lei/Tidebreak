@@ -146,6 +146,7 @@ namespace Tidebreak.Tests
             WaitFor(0);
             Assert.IsTrue(room.ClearBots());
             command.leave=false;
+            command.peer=Guid.NewGuid().ToString("N"); // A fresh connection has its own identity.
             room.Dispatch(JsonUtility.ToJson(command),0);
             host.Announce(room,harbour.Port,0);
             WaitFor(2);

@@ -299,6 +299,51 @@ namespace Tidebreak.Tests
         }
 
         [UnityTest]
+        public IEnumerator ViewingEndsImmediatelyOnEitherSideWithoutChangingTheGrid()
+        {
+            double Clock()=>Time.realtimeSinceStartupAsDouble;
+            using var host=Net.Harbour.ServeWatch(Net.LanAdapter.Loopback,null,"937561");
+            host.Publish(null,app.Track,1,false,Clock());
+            using var first=new Net.WatchFeed(host.Url,Clock());
+            double deadline=Clock()+4;
+            while(host.Viewers==0 && Clock()<deadline) { first.Poll(Clock());yield return null; }
+            Assert.AreEqual(1,host.Viewers);
+            yield return first.Leave();
+            Assert.AreEqual(0,host.Viewers);
+            using var second=new Net.WatchFeed(host.Url,Clock());
+            deadline=Clock()+4;
+            while(host.Viewers==0 && Clock()<deadline) { second.Poll(Clock());yield return null; }
+            Assert.AreEqual(1,host.Viewers);
+            host.Shutdown();
+            deadline=Clock()+2;
+            while(second.Error==null && Clock()<deadline) {second.Poll(Clock());yield return null;}
+            Assert.AreEqual("closed",second.Error);
+            Assert.IsNull(host.Match);
+            Assert.AreEqual(Page.Home,app.ScreenPage);
+        }
+
+        [UnityTest]
+        public IEnumerator HostShutdownNotifiesTheGuestWithoutAConnectionTimeout()
+        {
+            var room=new Net.Room("779922",Mode.Versus,app.Track,0);
+            using var host=new Net.Harbour(room,Net.LanAdapter.Loopback,null);
+            double Clock()=>Time.realtimeSinceStartupAsDouble;
+            using var guest=new Net.Follower(host.Url,Clock());
+            double deadline=Clock()+4;
+            while(!guest.Connected && Clock()<deadline)
+            {
+                host.Pump(Clock());
+                guest.Poll(Clock(),0,default);
+                yield return null;
+            }
+            Assert.IsTrue(guest.Connected);
+            host.Shutdown();
+            deadline=Clock()+2;
+            while(guest.Error==null && Clock()<deadline) {guest.Poll(Clock(),0,default);yield return null;}
+            Assert.AreEqual("closed",guest.Error);
+        }
+
+        [UnityTest]
         public IEnumerator CancellingBeforeTheFirstReplyReleasesTheLastSeat()
         {
             var room=new Net.Room("341506",Mode.Relay,app.Track,0);
