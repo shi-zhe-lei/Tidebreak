@@ -30,7 +30,7 @@ namespace Tidebreak
             if(!connected) Button(x,py+262,w,62,T("重新开始","RESTART"),Mark.Replay,Op.Retry);
             Button(x,py+(connected?261:340),w,62,T("设置","SETTINGS"),Mark.Settings,Op.Settings);
             if(ghost) GhostSwitch(x,py+416,w,game.Race.Mode,game);
-            Button(x,py+(connected?339:ghost?494:418),w,62,connected?T("离开房间","LEAVE ROOM"):T("返回主菜单","MAIN MENU"),Mark.Home,Op.Home);
+            Button(x,py+(connected?339:ghost?494:418),w,62,connected?T("离开房间","LEAVE ROOM"):T("返回主菜单","MAIN MENU"),Mark.Home,connected?Op.Leave:Op.Home);
         }
 
         public void ExitPrompt()

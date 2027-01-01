@@ -23,15 +23,16 @@ namespace Tidebreak
             _=>T("暂时无法加入，请重试。","Could not join. Try again.")
         };
 
-        /// <summary>Desktop room browser with direct invitations retained on both platforms.</summary>
+        /// <summary>Choosing a role is local. Adapters, discovery and network input live in the selected branch.</summary>
         public void Local(Course track,string adapter,bool canCycle,string typed,string problem,bool pending,string invite,
-                          IReadOnlyList<Listing> rooms,bool privateRoom,bool failed,bool searching)
+                          IReadOnlyList<Listing> rooms,bool privateRoom,bool failed,bool searching,LanRole role)
         {
             bool browser=Application.platform==RuntimePlatform.WebGLPlayer;
-            Modal("LAN    /    "+T(track.Spec.Chinese,track.Spec.English.ToUpperInvariant()),T("局域网","LAN PLAY"),browser?904:1_020,browser?537:849);
-            float x=px+45,w=panelW-90;
+            if(role==LanRole.Choose) { RoleMenu(browser);return; }
             if(browser)
             {
+                Modal("LAN    /    WEB",T("加入房间","JOIN A ROOM"),904,537);
+                float x=px+45,w=panelW-90;
                 ui.Text(T("在同一网络下，打开房主发来的完整网址。","On the same LAN, open the host's invite URL."),x,py+213,25,Milk,false,0,.32f,w);
                 ui.Text(T("桌面版可以创建房间，浏览器可以加入。","Host from the desktop edition. Join from a browser."),x,py+270,21,Ice,false,0,.32f,w);
                 ui.Text(pending?T("正在连接……","CONNECTING..."):Explain(problem),x,py+359,21,Lime,false,0,.3f,w);
@@ -39,25 +40,147 @@ namespace Tidebreak
                     Button(x,py+430,w-11,64,invite==""?T("返回","BACK"):T("重新加入","REJOIN"),Mark.Next,invite==""?Op.Back:Op.Join,true);
                 return;
             }
+            if(role==LanRole.Host) HostMenu(track,adapter,canCycle,privateRoom,problem);
+            else JoinMenu(adapter,canCycle,typed,problem,pending,rooms,failed,searching);
+        }
 
-            float header=py+189;
+        // A radio beacon and a receiver distinguish the two paths without using real room data.
+        void RoleMark(float x,float y,bool host,Color32 ink)
+        {
+            ui.Shade(x,y,114,79,A(ink,41));
+            if(host)
+            {
+                for(int i=0;i<3;i++)
+                {
+                    float radius=23+i*15;
+                    ui.Arc(x,y-11,radius,4,-40,40,ink);
+                    ui.Arc(x,y-11,radius,4,140,220,ink);
+                }
+                ui.Dot(x,y-11,9,ink);
+                ui.Line(P(x,y),P(x-17,y+41),4,ink);
+                ui.Line(P(x,y),P(x+17,y+41),4,ink);
+                ui.Line(P(x-11,y+27),P(x+11,y+27),4,ink);
+                ui.Line(P(x-32,y+42),P(x+32,y+42),3,ink);
+            }
+            else
+            {
+                for(int i=1;i<=3;i++) ui.Arc(x,y,i*17,2,0,360,A(ink,65+i*45),56);
+                ui.Rect(x-61,y-1,122,2,A(ink,81));
+                ui.Rect(x-1,y-61,2,122,A(ink,81));
+                for(int i=0;i<18;i++) ui.Arc(x,y,49,48,-39-i*4,-35-i*4,A(ink,107-i*6),2);
+                ui.Line(P(x,y),P(x+42,y-32),3,ink);
+                ui.Dot(x,y,4,ink);ui.Dot(x+26,y-24,6,Milk);ui.Dot(x-23,y+12,5,ink);
+            }
+        }
+
+        void RoleMenu(bool browser)
+        {
+            bool stack=W<840;
+            Modal("TIDEBREAK   /   LAN",T("局域网","LAN PLAY"),1_020,stack?684:592);
+            float x=px+45,w=panelW-90,cell=stack?w:(w-24)/2,h=stack?183:297;
+            for(int i=0;i<2;i++)
+            {
+                bool host=i==0,enabled=!browser || !host;
+                float u=x+(stack?0:(cell+24)*i),v=py+183+(stack?(h+18)*i:0);
+                bool hot=enabled && ui.Hot(u,v,cell,h);
+                bool focus=enabled && (hot || LanFocus==i);
+                var ink=!enabled?Soft:host?Lime:Sky;
+                ui.Rect(u,v,cell,h,hot?Over:focus?C(0x143651):C(0x0d2a45));
+                ui.Fade(u,v,cell,h,A(ink,hot?34:15),A(ink,0),true);
+                ui.Rect(u,v,cell,focus?4:2,focus?ink:A(ink,130));
+                ui.Text(host?"01   /   HOST":"02   /   JOIN",u+23,v+30,16,ink,true,0,1.7f);
+                RoleMark(u+(stack?86:cell*.5f),v+(stack?105:109),host,ink);
+                float left=u+(stack?167:25),ty=v+(stack?82:208);
+                ui.Text(host?T("我是房主","HOST A ROOM"):T("加入房间","JOIN A ROOM"),left,ty,
+                    En?41:34,enabled?Milk:Soft,En,0,.85f,u+cell-left-80);
+                string tip=host?browser?T("请使用桌面版创建房间","Hosting needs the desktop app"):
+                    T("选择赛制，邀请朋友或添加电脑","Pick a mode, invite friends or add AI"):
+                    browser?T("打开房主分享的邀请网址","Open your host's invite URL"):
+                    T("搜索附近房间或粘贴邀请网址","Find nearby rooms or paste an invite URL");
+                ui.Text(tip,left,ty+48,20,Ice,false,0,.4f,u+cell-left-18);
+                if(!enabled) continue;
+                marks.Draw(Mark.Arrows,u+cell-40,ty,33,ink);
+                if(focus) ui.Rect(u,v+h-4,cell,4,ink);
+                if(ui.Click(u,v,cell,h)) Choose(host?Op.LanHost:Op.LanJoin);
+            }
+            float footer=py+(stack?628:536);
+            LabelButton(x+8,footer,T("返回","BACK"),Mark.Back,Op.Back,118);
+            ui.Text(T("方向键选择   /   回车确认","ARROWS   /   ENTER TO SELECT"),x+w,footer,17,Soft,false,1,.65f,w-138);
+        }
+
+        void AdapterPicker(string adapter,bool canCycle,float right,float y)
+        {
             string ip=adapter=="127.0.0.1"?T("仅本机","THIS DEVICE"):adapter;
+            float mid=right-173;
+            ui.Text(ip,mid,y,20,Milk,false,.5f,.4f,153);
+            if(canCycle)
+                for(int d=-1;d<=1;d+=2)
+                {
+                    float at=mid+d*98;
+                    ui.Chevron(at,y,15,d,Milk,3);
+                    if(ui.Click(at-21,y-22,42,44)) Choose(d==1?Op.LanNext:Op.LanPrev);
+                }
+            IconButton(right-22,y,Mark.Replay,Op.RefreshRooms,44);
+        }
+
+        string NetworkHint(bool canCycle)=>canCycle?
+            T("仅本机测试。与朋友联机请切换网卡。","Local test only. Switch adapters to play with friends."):
+            T("未找到局域网网卡。联网后请点刷新。","No LAN adapter. Connect to a network and refresh.");
+
+        void HostMenu(Course track,string adapter,bool canCycle,bool privateRoom,string problem)
+        {
+            Modal("LAN    /    HOST",T("创建房间","HOST A ROOM"),1_020,759);
+            float x=px+45,w=panelW-90;
+            float art=Min(w*.39f,232);
+            ui.Postcard(track.Id,x,py+176,art,116);
+            ui.Rect(x+art,py+176,4,116,Lime);
+            ui.Text(T("当前海域","COURSE"),x+art+26,py+203,18,Soft,false,0,.86f);
+            ui.Text(T(track.Spec.Chinese,track.Spec.English.ToUpperInvariant()),x+art+25,py+255,En?40:33,Milk,En,0,1,w-art-30);
+            ui.Text(T("联机地址","NETWORK"),x,py+339,22,Milk,false,0,.5f,w-326);
+            AdapterPicker(adapter,canCycle,x+w,py+339);
+            ui.Rect(x,py+376,w,1,A(Ice,75));
+            ui.Text(T("房间可见性","VISIBILITY"),x,py+412,22,Milk,false,0,.5f,w-263);
+            float tx=x+w-53;
+            ui.Text(privateRoom?T("仅邀请","INVITE ONLY"):T("同网可见","VISIBLE ON LAN"),tx-15,py+412,19,
+                privateRoom?Ice:Sky,false,1,.6f,169);
+            ui.Rect(tx,py+401,49,22,privateRoom?Over:Sky,3);
+            ui.Rect(tx+(privateRoom?5:30),py+405,16,14,privateRoom?Milk:Ink,2);
+            if(ui.Click(x,py+387,w,50)) Choose(Op.Visibility);
+            string tip=privateRoom?T("仅邀请的房间不会出现在列表中。","Invite-only rooms stay off the list."):
+                T("同一网络的玩家可以看到并加入你的房间。","Anyone on this network can see and join your room.");
+            ui.Text(tip,x,py+459,19,Ice,false,0,.25f,w);
+            ui.Text(T("选择赛制创建房间","CHOOSE A MODE TO HOST"),x,py+508,19,Lime,false,0,.7f,w);
+            float col=(w-27)*.5f;
+            for(int i=0;i<2;i++)
+            {
+                bool pair=i==1;
+                float u=x+i*(col+19),y=py+537;
+                bool hot=ui.Hot(u,y,col,99);
+                var accent=pair?Sky:Lime;
+                ui.Rect(u,y,col,99,hot?Over:C(0x133452),8);
+                ui.Rect(u+8,y,col,LanFocus==i?4:1,accent);
+                marks.Draw(pair?Mark.Crew:Mark.Race,u+36,y+35,31,accent);
+                ui.Text(pair?T("双艇组队","TEAM PAIRS"):T("竞速对战","VERSUS"),u+65,y+35,En?30:24,Milk,En,0,1,col-88);
+                ui.Text(pair?T("1–3 队   /   可加电脑","1–3 PAIRS   /   AI optional"):T("2–6 艘   /   可加电脑","2–6 BOATS   /   AI optional"),
+                    u+22,y+72,18,Ice,false,0,.2f,col-42);
+                if(ui.Click(u,y,col,99)) Choose(pair?Op.HostRelay:Op.HostDuel);
+            }
+            LabelButton(x+8,py+697,T("返回","BACK"),Mark.Back,Op.Back,118);
+            string note=Explain(problem);
+            if(note=="" && adapter=="127.0.0.1") note=NetworkHint(canCycle);
+            ui.Text(note,x+w,py+697,18,Lime,false,1,.21f,w-147);
+        }
+
+        void JoinMenu(string adapter,bool canCycle,string typed,string problem,bool pending,
+            IReadOnlyList<Listing> rooms,bool failed,bool searching)
+        {
+            Modal("LAN    /    JOIN",T("加入房间","JOIN A ROOM"),1_020,849);
+            float x=px+45,w=panelW-90;
+            float header=py+189;
             ui.Text(T("附近房间","NEARBY ROOMS"),x,header,23,Lime,false,0,.75f,w-326);
             int pages=Max(1,(rooms.Count+2)/3);
             RoomPage=Clamp(RoomPage,0,pages-1);
-            if(!pending)
-            {
-                float ax=x+w-173;
-                ui.Text(ip,ax,header,20,Milk,false,.5f,.4f,153);
-                if(canCycle)
-                    for(int d=-1;d<=1;d+=2)
-                    {
-                        float at=ax+d*98;
-                        ui.Chevron(at,header,15,d,Milk,3);
-                        if(ui.Click(at-21,header-22,42,44)) Choose(d==1?Op.LanNext:Op.LanPrev);
-                    }
-                IconButton(x+w-22,header,Mark.Replay,Op.RefreshRooms,44);
-            }
+            if(!pending) AdapterPicker(adapter,canCycle,x+w,header);
 
             if(pending || rooms.Count==0)
                 EmptyRooms(x,py+225,w,pending,failed,searching,adapter=="127.0.0.1");
@@ -85,42 +208,22 @@ namespace Tidebreak
                 }
             }
             ui.Rect(x,py+525,w,1.4f,A(Ice,69));
-            ui.Text(T("创建房间","HOST"),x,py+565,23,Lime,false,0,1);
-            float tx=x+w-53;
-            ui.Text(privateRoom?T("仅邀请","INVITE ONLY"):T("同网可见","VISIBLE ON LAN"),tx-15,py+565,19,
-                privateRoom?Ice:Sky,false,1,.6f,169);
-            ui.Rect(tx,py+554,49,22,privateRoom?Over:Sky,3);
-            ui.Rect(tx+(privateRoom?5:30),py+558,16,14,privateRoom?Milk:Ink,2);
-            if(!pending && ui.Click(tx-183,py+540,239,48)) Choose(Op.Visibility);
-
-            float col=(w-27)*.5f;
-            void Card(float u,bool pair)
+            ui.Text(T("邀请网址","INVITE URL"),x,py+566,22,Milk,false,0,.7f,w);
+            if(!pending)
             {
-                float y=py+601;
-                bool hot=!pending && ui.Hot(u,y,col,95);
-                var accent=pair?Sky:Lime;
-                ui.Rect(u,y,col,95,hot?Over:C(0x133452),8);
-                ui.Rect(u+8,y,col,2,accent);
-                marks.Draw(pair?Mark.Crew:Mark.Race,u+36,y+32,31,accent);
-                ui.Text(pair?T("双艇组队","TEAM PAIRS"):T("竞速对战","VERSUS"),u+65,y+32,En?30:24,Milk,En,0,1,col-88);
-                ui.Text(pair?T("1–3 队   /   两艇协作，可加电脑","1–3 PAIRS   /   Bots welcome"):T("2–6 艘   /   可加电脑","2–6 BOATS   /   Bots welcome"),
-                    u+22,y+69,18,Ice,false,0,.2f,col-42);
-                if(!pending && ui.Click(u,y,col,95)) Choose(pair?Op.HostRelay:Op.HostDuel);
+                float entry=w-169;
+                ui.Rect(x,py+597,entry,60,C(0x142f4a));
+                ui.Rect(x,py+655,entry,2,Sky);
+                string hint=T("粘贴邀请网址","Paste invite URL")+(Application.platform==RuntimePlatform.OSXPlayer?"  /  Cmd + V":"  /  Ctrl + V");
+                string cursor=Repeat(Time.unscaledTime,1)<.58f?"|":"";
+                ui.Text(typed==""?hint:typed+cursor,x+18,py+627,21,typed==""?Soft:Milk,false,0,0,entry-36);
+                Button(x+entry+13,py+597,145,60,T("加入","JOIN"),Mark.Next,Op.Join);
             }
-            Card(x,false);Card(x+col+19,true);
-            float entry=w-169;
-            ui.Rect(x,py+721,entry,60,C(0x142f4a));
-            ui.Rect(x,py+779,entry,2,Sky);
-            string hint=T("粘贴邀请网址","Paste invite URL")+(Application.platform==RuntimePlatform.OSXPlayer?"  /  Cmd + V":"  /  Ctrl + V");
-            string cursor=Repeat(Time.unscaledTime,1)<.58f?"|":"";
-            ui.Text(typed==""?hint:typed+cursor,x+18,py+751,21,typed==""?Soft:Milk,false,0,0,entry-36);
-            if(!pending) Button(x+entry+13,py+721,145,60,T("加入","JOIN"),Mark.Next,Op.Join);
-            string tip=privateRoom?T("仅邀请的房间不会出现在列表中。","Invite-only rooms stay off the list."):
-                T("同一网络的玩家可以看到并加入你的房间。","Anyone on this network can see and join your room.");
-            if(adapter=="127.0.0.1")
-                tip=canCycle?T("仅本机测试。与朋友联机请切换网卡。","Local test only. Switch adapters to play with friends."):
-                    T("未找到局域网网卡。联网后请点右上角刷新。","No LAN adapter found. Connect to a network and refresh.");
-            ui.Text(string.IsNullOrEmpty(problem)?tip:Explain(problem),x,py+814,18,string.IsNullOrEmpty(problem)?Soft:Lime,false,0,.21f,w);
+            string tip=adapter=="127.0.0.1"?NetworkHint(canCycle):
+                T("仅邀请的房间不会出现在列表中。","Invite-only rooms stay off the list.");
+            ui.Text(pending?typed:string.IsNullOrEmpty(problem)?tip:Explain(problem),x,py+(pending?624:699),19,
+                string.IsNullOrEmpty(problem)?Soft:Lime,false,0,.21f,w);
+            LabelButton(x+8,py+782,pending?T("取消","CANCEL"):T("返回","BACK"),Mark.Back,Op.Back,160);
         }
 
         /// <summary>Animated sonar and a next step for each empty state, including a machine with no LAN interface.</summary>
@@ -141,7 +244,7 @@ namespace Tidebreak
                 searching?T("正在搜索附近房间","LOOKING FOR ROOMS"):T("暂时没有可加入的房间","NO OPEN ROOMS YET");
             string hint=pending?T("正在等待房主回应","Waiting for the host"):failed?T("请刷新或粘贴邀请网址。","Refresh or paste an invite URL."):
                 local?T("当前仅限本机，联机请选择局域网地址。","Local only. Select a LAN address to play with friends."):
-                T("请确认在同一网络，或创建房间等朋友加入。","Check your network or host a room for friends.");
+                T("请确认与房主在同一网络，或粘贴邀请网址。","Check your network or paste an invite URL.");
             ui.Text(title,cx,y+161,En?31:26,Milk,En,.5f,.9f,w-40);
             ui.Text(hint,cx,y+205,20,Ice,false,.5f,.25f,w-40);
         }

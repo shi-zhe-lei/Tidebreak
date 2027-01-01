@@ -16,6 +16,10 @@ namespace Tidebreak
         Follower peer;
         bool Online=>Hosting || peer!=null;
         bool Hosting=>room!=null;
+        internal LanRole NetworkRole {get;private set;}
+        bool LanMenu(LanRole role)=>page==Page.Lan && NetworkRole==role && !Online;
+        bool CanBrowse=>!Browser && LanMenu(LanRole.Join);
+        bool CanSelectAdapter=>CanBrowse || !Browser && LanMenu(LanRole.Host);
         Keyboard bound;
         string invite="",address="",problem="",adapter="";
         bool canCycle,inviteOnly,discoveryFailed;
@@ -35,17 +39,28 @@ namespace Tidebreak
         {
             if(!Browser || !Wire.Address(Application.absoluteURL,out _,out _)) return;
             invite=Application.absoluteURL;
-            OpenLan();Connect(invite);
+            OpenLan(LanRole.Join);Connect(invite);
         }
 
-        void OpenLan()
+        /// <summary>The chooser never enumerates adapters. Only the desktop join form opens a receiver.</summary>
+        void OpenLan(LanRole role=LanRole.Choose)
         {
+            if(Online || Browser && role==LanRole.Host) return;
+            UnbindKeyboard();
+            StopDiscovery();
+            if(role!=LanRole.Host || NetworkRole!=role) deck.LanFocus=Browser?1:0;
+            NetworkRole=role;
             problem="";page=Page.Lan;
+            deck.RoomPage=0;
+            canCycle=discoveryFailed=false;
 #if !UNITY_WEBGL || UNITY_EDITOR
+            adapters=null;
+            if(role==LanRole.Choose) return;
             try { adapters=testing?new List<LanAdapter>{LanAdapter.Loopback}:LanAdapter.Available(); }
             catch(Exception error) when(LanAdapter.Unavailable(error))
             {
-                adapters=new List<LanAdapter>{LanAdapter.Loopback}; problem="host";
+                adapters=new List<LanAdapter>{LanAdapter.Loopback};
+                if(role==LanRole.Host) problem="host";
             }
             canCycle=adapters.Count>1;
             // Refresh should recover after Wi-Fi comes up, unless the player deliberately selected local play.
@@ -57,11 +72,11 @@ namespace Tidebreak
         void CycleAdapter(int step)
         {
 #if !UNITY_WEBGL || UNITY_EDITOR
-            if(adapters==null) return;
+            if(!CanSelectAdapter || adapters==null) return;
             device=Cycle(device,step,adapters.Count);
             adapter=adapters[device].Address.ToString();
-            if(step!=0) explicitLoopback=adapter=="127.0.0.1";
-            StartDiscovery(false);
+            if(step!=0) { explicitLoopback=adapter=="127.0.0.1";problem=""; }
+            if(CanBrowse) StartDiscovery(false);
 #endif
         }
 
@@ -104,6 +119,7 @@ namespace Tidebreak
 
         void UpdateDiscovery()
         {
+            if(!Hosting && !CanBrowse) return;
             // A permission prompt or brief loss of connectivity must not make a room invisible forever.
             if(discoveryFailed && Now>=retryDiscovery && (!Hosting || !inviteOnly && room.Run==null && room.Seats<room.MaxSeats))
                 StartDiscovery(Hosting);
@@ -125,13 +141,13 @@ namespace Tidebreak
 
         void AddressKey(char key)
         {
-            if(page!=Page.Lan || peer!=null || Browser) return;
+            if(!CanBrowse) return;
             if(address.Length<96 && ("0123456789.:/?=htpjoin".IndexOf(key)>=0)) address+=key;
         }
 
         void HandleAddress()
         {
-            if(Browser || page!=Page.Lan || peer!=null) {if(bound!=null) UnbindKeyboard();return;}
+            if(!CanBrowse) {if(bound!=null) UnbindKeyboard();return;}
             if(bound!=Keyboard.current)
             {
                 UnbindKeyboard();bound=Keyboard.current;
@@ -152,7 +168,7 @@ namespace Tidebreak
         void Host(Mode mode)
         {
 #if !UNITY_WEBGL || UNITY_EDITOR
-            if(Online || adapters==null) return;
+            if(!LanMenu(LanRole.Host) || adapters==null) return;
             problem="";
             int random=System.Security.Cryptography.RandomNumberGenerator.GetInt32(100_000,1_000_000);
             var match=new Room(random.ToString(),mode,Track,prefs.Skin,challenges:!prefs.ChallengesOff);
@@ -226,7 +242,9 @@ namespace Tidebreak
 
         void Connect(string link)
         {
-            if(Online || string.IsNullOrEmpty(link) && Browser) return;
+            if(!LanMenu(LanRole.Join) || Browser && (string.IsNullOrEmpty(invite) || link!=invite)) return;
+            if(!Wire.Address(link,out _,out _)) { problem="address";return; }
+            UnbindKeyboard();
             StopDiscovery();
             peer=new Follower(link,Now);
             problem="";
@@ -234,7 +252,10 @@ namespace Tidebreak
 
         void Disconnect(bool send)
         {
+            UnbindKeyboard();
             StopDiscovery();
+            NetworkRole=LanRole.Choose;
+            discoveryFailed=false;
 #if !UNITY_WEBGL || UNITY_EDITOR
             server?.Dispose();server=null;copied=0;
 #endif
@@ -248,9 +269,12 @@ namespace Tidebreak
 
         void LeaveLobby(string warning="")
         {
+            if(!Online) return;
+            var role=NetworkRole;
             Disconnect(true);
             run=null;ShowCourse(prefs.Course);
-            OpenLan();problem=warning;
+            OpenLan(role);
+            if(!string.IsNullOrEmpty(warning)) problem=warning;
         }
 
         /// <summary>Bind each heat to one local view, even when a client joins between two rendered frames.</summary>
@@ -291,10 +315,10 @@ namespace Tidebreak
             if(page==Page.Lan)
             {
 #if !UNITY_WEBGL || UNITY_EDITOR
-                if(!Online) UpdateDiscovery();
+                if(CanBrowse) UpdateDiscovery();
 #endif
                 deck.Local(Track,adapter,canCycle,address,problem,peer!=null,invite,
-                    nearby,inviteOnly,discoveryFailed,Now-searchStart<1.8);
+                    nearby,inviteOnly,discoveryFailed,CanBrowse && Now-searchStart<1.8,NetworkRole);
                 return;
             }
             if(Hosting)

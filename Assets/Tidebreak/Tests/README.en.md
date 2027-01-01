@@ -13,6 +13,12 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## LAN menu in 1.6.2
+
+[Menu checks](EditMode/LanMenuChecks.cs) cover the host and join choices. [Flow checks](PlayMode/FlowChecks.cs) verify back navigation and the role choice on re-entry. To export the [role selection preview](../../../Media/Lan.png), set `TIDEBREAK_SAMPLE_LAN` to the target PNG path before running the EditMode check with graphics enabled. Clear the variable afterwards.
+
+For a manual check, select each role with the arrow keys, press Enter and go back from each page. Only the join page should list nearby rooms and accept pasted URLs. Opening a full invitation URL in a browser should connect automatically.
+
 ## Fullscreen in 1.6.1
 
 EditMode covers [fullscreen sizing and window restoration](EditMode/FullscreenChecks.cs) and [reflection limits when resizing at a fixed aspect ratio](EditMode/ReflectionSizeChecks.cs). Use the following check on a desktop player.
@@ -71,7 +77,7 @@ Loopback uses unicast. Check subnet broadcasts, client isolation and operating s
 
 Cycle through all four cameras on wide and narrow screens. Check left and right for boats approaching from behind. Enable full F3 stats and touch controls to check for overlap. Switch between SMART, ALL and OFF with several boats on one side and check the count and visible boat labels. In co-op, compare the straight-line range to a teammate across a bend with the gap along the course.
 
-1. Select adapters on the same subnet on two devices. Check that a visible room appears automatically, stays unique after a refresh and opens when clicked. On another device, check that it disappears when full, racing or closed. After an unexpected host exit, the entry should expire in about 3.2 seconds.
+1. On two desktops, choose **HOST A ROOM** and **JOIN A ROOM** respectively and select adapters on the same subnet. Check that no new listing appears during host setup. Create a visible room and check that it appears automatically, stays unique after a refresh and opens when clicked. Verify that it disappears when full, racing or closed. After an unexpected host exit, the entry should expire in about 3.2 seconds.
 2. Check that an invite-only room stays off the list. Test a matching desktop build and the host's web page separately, with one guest at a time. Move the guest to C and pair up, leaving B open. Check slot labels on instruments, results and replays, plus the cyan partner marker on both maps. Rematch with the same grid, then edit crews and fill B with bots. Check standings for three crews and return to the lobby after a disconnection.
 3. On HDR-capable Windows and Mac devices, toggle game HDR. Check status, white text, glints on the water and fallback to SDR. Use F3 to monitor performance.
 4. On Intel and Apple silicon Macs, extract the full package and test first launch, audio, Metal rendering, local-network permission and browser joining. Cross-building and inspecting the bundle do not verify launch.

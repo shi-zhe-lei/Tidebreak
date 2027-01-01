@@ -173,7 +173,7 @@ namespace Tidebreak
             ui.Text(T("再来一场","REMATCH"),x+59,y+32,En?29:24,Ink,En,0,.7f,width-68);
             if(ui.Click(x,y,width,65)) Choose(Op.Retry);
             Button(x+width+21,y,width,65,T("调整阵容","EDIT CREWS"),Mark.Crew,Op.EditCrews);
-            Button(x+width*2+42,y,span-width*2,65,T("离开房间","LEAVE"),Mark.Home,Op.Home);
+            Button(x+width*2+42,y,span-width*2,65,T("离开房间","LEAVE"),Mark.Home,Op.Leave);
         }
 
         /// <summary>Keep the original single-pair target screen and use team standings only for multiple crews.</summary>
@@ -253,7 +253,7 @@ namespace Tidebreak
             float half=(w-42)*.52f;
             if(!race.Network) Button(x,py+642,half,65,again,toNext?Mark.Next:Mark.Replay,toNext?Op.Next:Op.Retry,true);
             else ui.Text(again,x+17,py+677,23,Lime);
-            Button(x+half+25,py+642,w-half-37,65,race.Network?T("离开房间","LEAVE ROOM"):T("主菜单","HOME"),Mark.Home,Op.Home);
+            Button(x+half+25,py+642,w-half-37,65,race.Network?T("离开房间","LEAVE ROOM"):T("主菜单","HOME"),Mark.Home,race.Network?Op.Leave:Op.Home);
         }
     }
 }

@@ -22,6 +22,48 @@ namespace Tidebreak.Tests
         }
 
 #if !UNITY_WEBGL || UNITY_EDITOR
+        void ExpectLan(LanRole role)
+        {
+            Assert.AreEqual(Page.Lan,app.ScreenPage);
+            Assert.AreEqual(role,app.NetworkRole);
+        }
+
+        void BackFromLan(LanRole role)
+        {
+            ExpectLan(role);
+            app.Act(Op.Back);
+            ExpectLan(LanRole.Choose);
+            app.Act(Op.Back);
+            Assert.AreEqual(Page.Home,app.ScreenPage);
+        }
+
+        [UnityTest]
+        public IEnumerator ManualLanEntryAlwaysStartsWithRoleSelection()
+        {
+            if(!Application.isBatchMode) Assert.Ignore("Requires the batch Player's loopback-only network selection.");
+            try
+            {
+                app.Act(Op.Local);
+                yield return null;
+                ExpectLan(LanRole.Choose);
+                app.Act(Op.HostRelay);
+                ExpectLan(LanRole.Choose);
+                app.Act(Op.LanHost);
+                app.Act(Op.RefreshRooms);
+                yield return null;
+                BackFromLan(LanRole.Host);
+                app.Act(Op.Local);
+                ExpectLan(LanRole.Choose);
+                app.Act(Op.LanJoin);
+                app.Act(Op.HostDuel);
+                yield return null;
+                BackFromLan(LanRole.Join);
+                app.Act(Op.Local);
+                ExpectLan(LanRole.Choose);
+            }
+            finally { app.Act(Op.Home); }
+        }
+
         /// <summary>Use the real pointer, UDP listener and HTTP join, with no machine address or paste input.</summary>
         [UnityTest]
         public IEnumerator AClickOnTheFirstListingJoinsItsCourse()
@@ -40,15 +82,26 @@ namespace Tidebreak.Tests
                 using var server=new Net.Harbour(room,local,null);
                 using var advert=new Net.Discovery(local,true);
                 app.Act(Op.Local);
+                ExpectLan(LanRole.Choose);
+                float scale=Screen.height>Screen.width?Mathf.Min(Screen.width/700f,Screen.height/1_000f):
+                    Mathf.Min(Screen.width/1_260f,Screen.height/900f);
+                scale=Mathf.Max(.1f,scale);
+                var centre=new Vector2(Screen.width*.5f,Screen.height*.5f);
+                // Pick the lower card in the stacked menu or the right card on a wide screen.
+                var join=centre+(Screen.width/scale<840?new Vector2(0,-133):new Vector2(200,-36))*scale;
+                InputSystem.QueueStateEvent(mouse,new MouseState {position=join,buttons=1});
+                yield return null;
+                InputSystem.QueueStateEvent(mouse,new MouseState {position=join});
+                yield return null;
+                ExpectLan(LanRole.Join);
                 app.Act(Op.RefreshRooms);
                 advert.Announce(room,server.Port,Time.realtimeSinceStartupAsDouble);
                 yield return null;
                 yield return null;
-                Assert.AreEqual(Page.Lan,app.ScreenPage);
-                // Centre of row one, in the same logical 849-unit panel used on narrow screens.
-                float scale=Screen.height>Screen.width?Mathf.Min(Screen.width/700f,Screen.height/1_000f):
-                    Mathf.Min(Screen.width/1_260f,Screen.height/900f);
-                var position=new Vector2(Screen.width*.5f,Screen.height*.5f+162*scale);
+                ExpectLan(LanRole.Join);
+                // Mouse coordinates start at the bottom. The first row starts 225 units below the panel top.
+                const float offset=849*.5f-225-75*.5f;
+                var position=centre+Vector2.up*(offset*scale);
                 InputSystem.QueueStateEvent(mouse,new MouseState {position=position,buttons=1});
                 yield return null;
                 InputSystem.QueueStateEvent(mouse,new MouseState {position=position});
@@ -62,7 +115,7 @@ namespace Tidebreak.Tests
                 Assert.AreEqual(2,room.Seats);
                 Assert.AreEqual(4,app.Track.Id);
                 app.Act(Op.Leave);
-                Assert.AreEqual(Page.Lan,app.ScreenPage);
+                BackFromLan(LanRole.Join);
             }
             finally
             {
@@ -104,6 +157,9 @@ namespace Tidebreak.Tests
             try
             {
                 app.Act(Op.Local);
+                ExpectLan(LanRole.Choose);
+                app.Act(Op.LanHost);
+                ExpectLan(LanRole.Host);
                 app.Act(Op.Visibility);
                 app.Act(Op.HostDuel);
                 Assert.AreEqual(Page.Lobby,app.ScreenPage);
@@ -116,13 +172,15 @@ namespace Tidebreak.Tests
                     yield return null;
                 }
                 app.Act(Op.Leave);
+                ExpectLan(LanRole.Host);
                 app.Act(Op.Visibility);
                 app.Act(Op.HostRelay);
                 yield return null;
                 observer.Poll(0);
                 Assert.AreEqual(1,observer.Rooms.Count);
                 Assert.IsTrue(observer.Rooms[0].Relay);
-                app.Act(Op.Home);
+                app.Act(Op.Leave);
+                BackFromLan(LanRole.Host);
                 yield return null;
                 observer.Poll(0);
                 Assert.IsEmpty(observer.Rooms);

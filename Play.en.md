@@ -91,13 +91,14 @@ In LAN play, the host's setting at room creation applies to every heat, includin
 
 ## Invite a friend
 
-Windows and Mac players on 1.6.0 and 1.6.1 can race together using LAN protocol v4. Browser players join through the host's web page. Connect all devices to the same trusted LAN and allow local network access if prompted.
+Versions 1.6.0 through 1.6.2 can play together over LAN protocol v4. Connect all devices to the same trusted LAN and allow local network access if prompted.
 
-1. **Host** a race by choosing a course on the home screen and opening **LAN PLAY**. Use the arrows to select the right adapter. **THIS DEVICE** is for testing on one computer.
-2. With **VISIBLE ON LAN** selected by default, anyone on the same subnet can find and join the room. For a game by invitation, switch to **INVITE ONLY** first. Then choose **VERSUS** or **TEAM PAIRS** to create the room.
-3. **Guests** open **LAN PLAY**, choose their adapter and watch **NEARBY ROOMS** update automatically. Check the course, mode and slots, then click a row to join. Use the six-digit code below the course name to distinguish similar rooms. The arrows below the list appear when there are more than three rooms. Full rooms and races in progress disappear from the list.
+On Windows or Mac in 1.6.2, open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back from either page to choose again.
 
-**Joining by invitation** starts with the host selecting **COPY** and sharing the full URL. On desktop, open **LAN PLAY**, paste with Ctrl+V or ⌘V and select **JOIN**. When the lobby shows **Browser ready**, browser players can open the URL directly. Closing the room ends the invitation.
+- **HOST A ROOM** — First pick a course on the home screen. Use the arrows on the host page to select the right adapter. **THIS DEVICE** is for testing on one computer. The default **VISIBLE ON LAN** lets anyone on the same subnet find and join your room. Switch to **INVITE ONLY** to keep it off the list. Choose **VERSUS** or **TEAM PAIRS** to create the room. A visible room starts broadcasting only after creation.
+- **JOIN A ROOM** — Automatic discovery starts on this page. Use the arrows to switch adapters. Check the course, mode and slots under **NEARBY ROOMS** and click a row to join. Use the six-digit code to distinguish similar rooms and the page arrows for longer lists. Full rooms and races in progress disappear from the list.
+
+**Joining by invitation** starts with the host selecting **COPY** in the lobby and sharing the full URL. On desktop, open **LAN PLAY → JOIN A ROOM**, paste with Ctrl+V or ⌘V and select **JOIN**. Browser players can only join. If the lobby shows **Browser ready**, opening the full invitation URL in a browser connects automatically. Closing the room ends the invitation.
 
 **If the list is empty**, check that both adapters are on the same subnet, the room is visible and a seat is open. Click the refresh icon next to the adapter address. If the network blocks broadcasts, try the invitation URL. If it blocks all traffic between devices, switch to a trusted network that allows peer connections. LAN races use plain HTTP. Do not forward ports.
 

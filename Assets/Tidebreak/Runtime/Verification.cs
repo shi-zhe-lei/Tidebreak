@@ -151,7 +151,7 @@ namespace Tidebreak
             Act(Op.Pick,0);Act(Op.Back);Act(Op.Settings);yield return Shot("settings");
             Act(Op.Display,2);Act(Op.Tune,1);yield return Shot("english");
             Act(Op.Tune,1);Act(Op.Back);Act(Op.Event);yield return Shot("events");
-            Act(Op.Back);Act(Op.Local);yield return Shot("lan");
+            Act(Op.Back);Act(Op.Local);CheckLanRole(LanRole.Choose);yield return Shot("lan");
             Act(Op.Back);Act(Op.Story);yield return Shot("story");
             Act(Op.PlayStory);
             while(!run.Story.Heard && !run.Race.Finished) Seek(run.Race.Time+.1f,true);
@@ -302,10 +302,28 @@ namespace Tidebreak
             Capture("bench"+preset);
         }
 
-        /// <summary>Render the live list from temporary loopback announcements, including page changes and withdrawal.</summary>
+        /// <summary>Before a room opens, only the join page may own a discovery listener.</summary>
+        void CheckLanRole(LanRole expected)
+        {
+            if(page!=Page.Lan || NetworkRole!=expected || Online)
+                throw new InvalidOperationException($"Expected LAN {expected}, got {page} / {NetworkRole}.");
+            if(expected!=LanRole.Join && (discovery!=null || nearby.Count!=0 || bound!=null))
+                throw new InvalidOperationException("The room browser stayed active outside the join page.");
+            if(expected==LanRole.Choose && adapters!=null)
+                throw new InvalidOperationException("Network adapters were enumerated before selecting a role.");
+        }
+
+        /// <summary>Render both roles and the live list from temporary loopback announcements.</summary>
         IEnumerator BrowseRooms()
         {
             Act(Op.Local);
+            CheckLanRole(LanRole.Choose);
+            yield return Shot("lan-choose");
+            prefs.Language=1;
+            yield return Shot("lan-choose-en");
+            prefs.Language=0;
+            Act(Op.LanJoin);
+            CheckLanRole(LanRole.Join);
             yield return Shot("empty");
             var hosts=new Discovery[4];
             try
@@ -321,7 +339,7 @@ namespace Tidebreak
                 }
                 yield return Shot("nearby");
                 if(nearby.Count!=4) throw new InvalidOperationException("Expected four loopback announcements.");
-                Act(Op.RoomPage,1);Act(Op.Visibility);
+                Act(Op.RoomPage,1);
                 yield return Shot("list2");
                 prefs.Language=1;
                 Act(Op.RoomPage,0);
@@ -331,9 +349,25 @@ namespace Tidebreak
             yield return Shot("withdrawn");
             if(nearby.Count!=0 || deck.RoomPage!=0) throw new InvalidOperationException("Room withdrawal failed.");
             prefs.Language=0;
+            Act(Op.Back);
+            CheckLanRole(LanRole.Choose);
+            Act(Op.LanHost);
+            CheckLanRole(LanRole.Host);
+            yield return Shot("lan-host");
+            prefs.Language=1;
+            yield return Shot("lan-host-en");
+            prefs.Language=0;
+            Act(Op.Visibility);
             Act(Op.HostRelay);
+            if(page!=Page.Lobby || !Hosting || !inviteOnly || discovery!=null)
+                throw new InvalidOperationException("Expected an invite-only team lobby.");
             yield return Shot("private");
             Act(Op.Leave);
+            CheckLanRole(LanRole.Host);
+            Act(Op.Back);
+            CheckLanRole(LanRole.Choose);
+            Act(Op.Back);
+            if(page!=Page.Home) throw new InvalidOperationException("LAN role selection did not return to the dock.");
         }
 
         /// <summary>Run two or more independent clients through the same transport. Batch hosts accept loopback only.</summary>
@@ -344,10 +378,12 @@ namespace Tidebreak
             int target=Option("-tideseats")==null?2:Mathf.Clamp(int.Parse(Option("-tideseats")),2,6);
             int bots=Option("-tidebots")==null?0:Mathf.Clamp(int.Parse(Option("-tidebots")),0,target-1);
             int heats=Option("-tideheats")=="2"?2:1;
-            OpenLan();
+            var role=host!=null?LanRole.Host:LanRole.Join;
+            OpenLan(role);
+            CheckLanRole(role);
             if(host!=null)
             {
-                Host(host=="relay"?Mode.Relay:Mode.Versus);
+                Act(host=="relay"?Op.HostRelay:Op.HostDuel);
                 if(!Hosting) {Debug.LogError("TIDEBREAK_NET Host failed");Application.Quit(2);yield break;}
                 for(int slot=target-bots;slot<target;slot++)
                     if(!room.ToggleBot(slot)) throw new InvalidOperationException("Invalid fixture bot slot.");
@@ -369,7 +405,8 @@ namespace Tidebreak
             {
                 if(!Wire.Address(client,out string endpoint,out _) || !endpoint.StartsWith("http://127.0.0.1:",StringComparison.Ordinal))
                 { Debug.LogError("TIDEBREAK_NET Invalid loopback fixture");Application.Quit(2);yield break; }
-                Connect(client);
+                address=client;
+                Act(Op.Join);
             }
             double deadline=Now+60+heats*420/multiplier,joined=-1,finished=-1;
             int heat=0;

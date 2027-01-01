@@ -6,13 +6,14 @@ using static Tidebreak.Canvas2D;
 namespace Tidebreak
 {
     internal enum Page { Home, Race, Pause, Finish, Setting, Manual, Event, Hangar, Story, Listening, Finale, Lan, Lobby, Exit, Replay, Atlas }
+    internal enum LanRole { Choose, Host, Join }
     internal enum Op
     {
         None, Back, Home, Resume, Retry, Next, Start, PreviousCourse, NextCourse,
         Settings, Manual, Hangar, Event, Story, Local, Mute, Expand, Close, Quit,
         Quick, Cup, Trial, Difficulty, SkinPrev, SkinNext, Pick, PlayStory, Reply, LeaveBlank, ReplayStory,
         General, Audio, Display, Tune, HostDuel, HostRelay, Join, Copy, BeginRoom, Leave, LanPrev, LanNext,
-        RefreshRooms, RoomPage, PickRoom, Visibility,
+        LanHost, LanJoin, RefreshRooms, RoomPage, PickRoom, Visibility,
         Pause, Camera, Assist, Confirm, Watch, Freeze, Seek, Cut, Atlas, SelectCourse, Inspect, Ghost,
         ToggleBot, MoveSeat, FillBots, ClearBots, BotSkill, EditCrews
     }
@@ -26,6 +27,7 @@ namespace Tidebreak
         public Op Command {get;private set;}
         public int Value {get;private set;}
         public int Tab, Row, ChartFocus, Detail;
+        internal int LanFocus;
         public float W=>ui.W;
         public bool IsCompact=>W<1_490 || Tall;
         public float H=>ui.H;

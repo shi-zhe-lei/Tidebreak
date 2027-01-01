@@ -16,6 +16,18 @@ namespace Tidebreak
 #endif
         }
 
+        /// <summary>Both card screens use the same two-stop keyboard and gamepad navigation.</summary>
+        internal static Op LanCommand(LanRole role,bool browser,int direction,bool confirm,ref int focus)
+        {
+            if(role==LanRole.Join) return confirm?Op.Join:Op.None;
+            if(browser && role==LanRole.Host) return Op.None;
+            if(browser) focus=1;
+            else if(direction!=0) focus=1-focus;
+            if(!confirm) return Op.None;
+            if(role==LanRole.Choose) return focus==0?Op.LanHost:Op.LanJoin;
+            return focus==0?Op.HostDuel:Op.HostRelay;
+        }
+
         /// <summary>Translate keyboard and gamepad shortcuts through the same actions as pointer clicks.</summary>
         void Commands()
         {
@@ -81,7 +93,13 @@ namespace Tidebreak
                     break;
                 case Page.Listening: if(helm.Jump || ok) deck.Choose(Op.Pick);break;
                 case Page.Finale: if(ok) deck.Choose(Op.Home);break;
-                case Page.Lan: if(ok && peer==null) deck.Choose(Op.Join);break;
+                case Page.Lan:
+                    if(!Online)
+                    {
+                        var command=LanCommand(NetworkRole,Browser,side!=0?side:vertical,ok,ref deck.LanFocus);
+                        if(command!=Op.None) deck.Choose(command);
+                    }
+                    break;
                 case Page.Lobby:
                     if(ok && Hosting && room.CanStart && deck.ReadyToLaunch && deck.CurrentGrid(room.Grid))
                         deck.Choose(Op.BeginRoom);
@@ -100,7 +118,13 @@ namespace Tidebreak
                 case Page.Replay: page=Page.Finish;break;
                 case Page.Setting: page=returnTo;break;
                 case Page.Listening: reply=null; page=Page.Finish;break;
+                case Page.Lan:
+                    if(NetworkRole==LanRole.Choose) {GoHome();break;}
+                    if(peer!=null) Disconnect(true);
+                    OpenLan();
+                    break;
                 case Page.Lobby: if(deck.MovingSeat) deck.CancelMove(); else LeaveLobby();break;
+                case Page.Finish: if(Online) LeaveLobby(); else GoHome();break;
                 default: GoHome();break;
             }
         }
@@ -256,15 +280,17 @@ namespace Tidebreak
                 case Op.Reply: reply=new Reply();page=Page.Listening;break;
                 case Op.LeaveBlank: SignOff("");break;
                 case Op.Confirm: ListenBack();break;
-                case Op.Local: OpenLan();break;
+                case Op.Local: if(page==Page.Home) OpenLan();break;
+                case Op.LanHost: if(!Browser && LanMenu(LanRole.Choose)) OpenLan(LanRole.Host);break;
+                case Op.LanJoin: if(LanMenu(LanRole.Choose)) OpenLan(LanRole.Join);break;
                 case Op.HostDuel: Host(Mode.Versus);break;
                 case Op.HostRelay: Host(Mode.Relay);break;
                 case Op.LanNext: case Op.LanPrev: CycleAdapter(action==Op.LanNext?1:-1);break;
-                case Op.RefreshRooms: if(!Online) OpenLan();break;
-                case Op.Visibility: if(!Online) inviteOnly=!inviteOnly;break;
-                case Op.RoomPage: deck.RoomPage=value;break;
+                case Op.RefreshRooms: if(CanSelectAdapter) OpenLan(NetworkRole);break;
+                case Op.Visibility: if(LanMenu(LanRole.Host)) inviteOnly=!inviteOnly;break;
+                case Op.RoomPage: if(CanBrowse) deck.RoomPage=value;break;
                 case Op.PickRoom:
-                    if(page==Page.Lan && value>=0 && value<nearby.Count) Connect(nearby[value].Url);
+                    if(CanBrowse && value>=0 && value<nearby.Count) Connect(nearby[value].Url);
                     break;
                 case Op.Join: Connect(Browser?invite:address);break;
                 case Op.ToggleBot: case Op.MoveSeat: case Op.FillBots: case Op.ClearBots: case Op.BotSkill:
@@ -272,9 +298,9 @@ namespace Tidebreak
                 case Op.EditCrews:
                     if(page==Page.Finish && Hosting && room.ReturnToLobby()) ReturnToCrew(false);
                     break;
-                case Op.BeginRoom: StartRoom();break;
+                case Op.BeginRoom: if(page==Page.Lobby && Hosting) StartRoom();break;
                 case Op.Leave: LeaveLobby();break;
-                case Op.Copy: CopyInvite();break;
+                case Op.Copy: if(page==Page.Lobby && Hosting) CopyInvite();break;
             }
         }
     }

@@ -96,7 +96,7 @@ Open the repository root in Unity Hub with **Unity 6000.6.3f1** and let the pack
 
 Steer with A and D, accelerate with W and brake with S. Hold Shift to boost and press Space to jump. C cycles through chase, bow, wide and cockpit views. P switches on solo autopilot. Assisted runs do not set personal records.
 
-In desktop version 1.6.1, press **F11** or use the fullscreen control on the home screen or in settings. Borderless fullscreen uses the current desktop resolution of the display containing the window. Exiting on the same display restores the previous window size where possible.
+Since 1.6.1, desktop players can press **F11** or use the fullscreen control on the home screen or in settings. Borderless fullscreen uses the current desktop resolution of the display containing the window. Exiting on the same display restores the previous window size where possible.
 
 The detailed **F3** overlay shows output dimensions under `SCREEN` and the internal render scale under `RENDER`. Four presets change render scale, reflection size, sampling and spray density. Physics advances at 120 Hz regardless of graphics choices. The desktop frame cap follows the refresh rate of the display containing the window. Lower caps and V-sync are available. Windows and Mac players check [HDR output](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/post-processing/hdr-output.html) availability. Browsers use SDR.
 
@@ -108,9 +108,16 @@ The detailed **F3** overlay shows output dimensions under `SCREEN` and the inter
 | macOS 12 or later | Metal. Universal Intel x64 and Apple silicon. Host and join LAN rooms. Public distribution still requires developer signing and notarization |
 | WebGL 2 | Offline play in a desktop browser. Join through the full invitation URL supplied by a desktop host. The browser controls refresh |
 
-## Find a friend's room
+## Host or join a room
 
-Windows and Mac players on 1.6.0 and 1.6.1 can race together using LAN protocol v4. The host picks a course, opens **LAN PLAY** and chooses **VERSUS** or **TEAM PAIRS**. Anyone on the same subnet can join through **NEARBY ROOMS**. To play by invitation, select **INVITE ONLY** before hosting and share the full URL. Browser players join through the page served by the host.
+In the 1.6.2 desktop edition, open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back to change your choice.
+
+![LAN menu offering Host a Room and Join a Room](Media/Lan.png)
+
+- **HOST A ROOM** — Pick a course on the home screen first. Choose an adapter and visibility, then select **VERSUS** or **TEAM PAIRS** to create the room. A **VISIBLE ON LAN** room starts broadcasting only after creation. Choose **INVITE ONLY** to keep it off the list.
+- **JOIN A ROOM** — Automatic discovery starts on this page. Choose your adapter, then select a room under **NEARBY ROOMS** or paste the host's full invitation URL.
+
+Windows and Mac players can host or join. Browser players can only join. Opening the host's full invitation URL in a browser connects automatically. Versions 1.6.0 through 1.6.2 can play together over LAN protocol v4.
 
 ![Team pairs lobby with a column for each of crews A, B and C](Media/Crews.png)
 
