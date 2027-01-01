@@ -68,33 +68,25 @@ namespace Tidebreak
                 for(int j=0;j<9;j++) Ridge(V(-400+j*100,0,R(380,650)),R(106,186),R(40,83));
                 Freighter(V(10,0,121),Quaternion.Euler(0,-105,0),.76f);
                 for(int i=-1;i<3;i++)
-                    Pier(V(54*i+6,0,167),Quaternion.Euler(0,-90,0),.58f,i==0?1:0);
+                    Pier(V(61*i+6,0,167),Quaternion.Euler(0,-90,0),.58f,i==0?1:i==1?2:0);
+                PilotStation(V(-43,0,85),Quaternion.Euler(0,-116,0),.56f);
+                RepairDock(V(61,0,103),Quaternion.Euler(0,-48,0),.63f);
                 Tug(V(34,0,67),Quaternion.Euler(0,-122,0),.77f);
                 Plane(V(-9,13,92),.72f,41,0);
                 Birds(V(7,8,47),.71f,6);
             }
-            else if(id==4)
-            {
-                for(int j=0;j<11;j++) Karst(V(-319+j*64,0,R(228,365)),R(34,65),R(38,121),false);
-                Fall(V(42,0,133),Quaternion.Euler(0,18,0),.687f);
-                Fall(V(-55,0,146),Quaternion.Euler(0,-34,0),1.04f);
-                Karst(V(73,0,73),29,42,true);
-                Karst(V(-1,0,148),17,15,true);
-                TeaHouse(V(-1,14,148),.86f);
-                Ropeway(V(10,0,171),Q,.7f);
-                FernBank(V(55,0,76),Quaternion.Euler(0,31,0),1.123f);
-                Yacht(V(25,0,71),.71f,-105,0xf34729);
-                Birds(V(8,9,59),.87f,6);
-            }
+            else if(id==4) JadeShowcase();
             else
             {
                 for(int j=-7;j<=7;j++)
-                    Tower(V(36*j,0,R(220,295)),R(16,32),R(27,106),j+7);
-                Beacon(V(-13,0,248),Q,.58f);
+                    Tower(V(42*j,0,R(244,295)),R(16,32),R(27,106),j+7);
+                Tower(V(-52,0,214),33,86,8);
+                Tower(V(71,0,211),34,101,5);
+                Beacon(V(-9,0,211),Q,.58f);
                 Wheel(V(33,0,138),Quaternion.Euler(0,19,0),.48f);
                 Metro(V(0,0,173),Quaternion.Euler(0,-8,0),.63f);
-                for(int k=-1;k<=1;k+=2)
-                    Promenade(V(68*k,0,92),Quaternion.Euler(0,k>0?-43:146,0),.66f,false);
+                Promenade(V(-38,0,83),Quaternion.Euler(0,-122,0),.82f,2);
+                Promenade(V(35,0,75),Quaternion.Euler(0,-56,0),.73f,0);
                 Yacht(V(-12,0,60),.67f,-40,0xdd3475);
             }
         }

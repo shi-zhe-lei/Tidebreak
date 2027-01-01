@@ -24,6 +24,18 @@ namespace Tidebreak
                 }
                 g.Box(V(k*16,6,0),V(13,4.2f,17),glass);
                 g.Box(V(k*16,8,0),V(14,1,17.7f),gold);
+                g.Box(V(0,6.14f,k*11.36f),V(40,3.42f,3.51f),Ink(0x251431,Windows));
+                g.Box(V(0,7.81f,k*11.36f),V(42,.56f,4.12f),aqua);
+                for(int j=-4;j<=4;j++)
+                    g.Box(V(j*4.66f,6.14f,k*13.16f),V(.35f,3.38f,.35f),cream);
+                g.Arc(V(0,43,k*4.62f),6.87f,.53f,.43f,0,Tau,32,pink);
+                g.Arc(V(0,43,k*4.5f),8.46f,.23f,.32f,0,Tau,32,aqua);
+                for(int j=0;j<4;j++)
+                {
+                    float angle=Tau*j/4;
+                    var v=V(Cos(angle),Sin(angle),0);
+                    g.Beam(V(0,43,k*4.6f)+v*2.8f,V(0,43,k*4.6f)+v*8.52f,.58f,.55f,slate);
+                }
             }
             var hub=point+Up*43*scale;
             var m=new Geo();
@@ -50,9 +62,14 @@ namespace Tidebreak
             for(int j=0;j<count;j++)
             {
                 m.Clear();
-                m.Box(Up*-2.36f,V(4.09f,2.09f,3.01f),glass);
-                m.Box(Up*-3.51f,V(4.24f,.74f,3.13f),LightBand(j));
-                m.Box(Up*-1.23f,V(4.32f,.42f,3.18f),salt);
+                m.Box(Up*-2.36f,V(4.46f,2.72f,3.1f),glass);
+                m.Box(Up*-3.78f,V(4.57f,.94f,3.22f),LightBand(j));
+                m.Box(Up*-1.23f,V(4.68f,.46f,3.34f),salt);
+                for(int k=-1;k<=1;k+=2)
+                {
+                    m.Box(V(1.45f*k,-2.36f,0),V(.2f,2.35f,3.26f),cream);
+                    m.Box(V(0,-2.53f,k*1.58f),V(2.54f,1.17f,.12f),j%3==0?amber:aqua);
+                }
                 m.Beam(Vector3.zero,-Up*1.46f,.44f,.48f,cream);
                 var cabin=Moving(m,"Passenger pod",hub,Q);
                 cabin.SetParent(frame,false);
@@ -86,8 +103,21 @@ namespace Tidebreak
                     g.Tube(p+Up*2,p+Up*2.7f,3.63f,3.49f,blue,8);
                 }
                 g.Box(V(119*k,19,0),V(84,3.32f,21),ink);
-                g.Box(V(120*k,25,0),V(79,9.42f,18),Ink(0x292454,Windows));
-                g.Box(V(120*k,30,0),V(81,1,20),blue);
+                // Leave both ends open for the train. The glazing stays outside the moving cars.
+                for(int n=-1;n<=1;n+=2)
+                {
+                    g.Box(V(120*k,22.6f,8.3f*n),V(79,4.2f,2.58f),Ink(0x292454,Windows));
+                    g.Box(V(120*k,24.53f,8.3f*n),V(79,.29f,2.83f),aqua);
+                    g.Box(V(120*k,27,8.3f*n),V(79,4.47f,.61f),glass);
+                    for(int j=-4;j<=4;j++)
+                    {
+                        var leg=V(k*120+j*9.56f,20,9*n);
+                        g.Beam(leg,leg+V(0,9.53f,1.69f*n),.52f,.72f,cream);
+                    }
+                    g.Box(V(120*k,29.88f,n*5.5f),V(81,.82f,11.63f),slate,Quaternion.Euler(n*11,0,0));
+                    g.Box(V(120*k,28.94f,n*11.18f),V(82,.68f,.61f),n==1?pink:blue);
+                }
+                g.Box(V(120*k,31,0),V(81,.74f,1),aqua);
             }
             var m=new Geo();
             for(int j=-2;j<=2;j++)
@@ -125,12 +155,32 @@ namespace Tidebreak
                 for(int j=-1;j<=1;j+=2)
                     g.Box(p+V(-7*k,level,j*9.33f),V(1.33f,level*1.34f,.58f),aqua);
                 g.Beam(p+Up*6,p+V(-k*17,level,0),1.86f,2.3f,ink);
+                // The roof carries two cantilevered leaves, suspended from the hotel spires.
+                if(index%2==0)
+                {
+                    var tip=p+Up*(level*1.95f);
+                    g.Beam(p+Up*(level*1.65f),tip,.9f,.9f,slate);
+                    g.Box(tip,Vector3.one*.91f,barrel);
+                    for(int j=-1;j<=1;j+=2)
+                    {
+                        g.Beam(tip,V(7*k,level+3,j*4),.27f,.27f,color);
+                        g.Beam(tip,V(19*k,level+3,j*4),.28f,.28f,cream);
+                    }
+                }
             }
             g.Box(Up*level,V(62,5,9),glass);
             for(int i=-7;i<=7;i++)
                 g.Box(V(i*3.79f,level,0),V(.3f,5.25f,9.38f),color,Quaternion.Euler(0,0,i%2==0?29:-29));
             for(int k=-1;k<=1;k+=2)
                 g.Box(Up*(level+2.59f*k),V(61,.53f,9.5f),k==1?color:salt);
+            if(index%2!=0)
+                for(int i=-9;i<=9;i++)
+                {
+                    float fall=3.5f+Sin(i*1.24f)*2;
+                    var top=V(i*2.87f,level-2.56f,0);
+                    g.Beam(top,top-Up*fall,.14f,.14f,slate);
+                    g.Tube(top-Up*fall,top-Up*(fall+1.7f),.53f,.53f,i%2==0?pink:gold,6);
+                }
         }
     }
 }

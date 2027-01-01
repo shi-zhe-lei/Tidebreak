@@ -1,4 +1,4 @@
-# Tidebreak 1.9.0 graphics guide
+# Tidebreak 1.10.0 graphics guide
 
 [简体中文](Graphics.md) · [Pilot guide](Play.en.md)
 
@@ -23,6 +23,7 @@ Routes are assembled at runtime and weather changes continuously. There are no b
 ## Water, spray and lens droplets
 
 - The wind field uses a seeded Phillips spectrum, course winds and sea state. A CPU two-dimensional inverse FFT produces slopes, height and curvature. A 20 m tile uses 32², 32² or 64² samples at up to 24, 36 or 48 Hz. The original race waves remain when disabled.
+- Shore foam adds broken surf around static rocks, docks and ice walls. Transmission lightens nearby water. Turning both off releases the shoreline texture. It follows mean sea level and has no effect on tides or boat physics.
 - Ripples, procedural caustics, crest and shore foam, transmission and refraction have separate controls. Desktop refraction traces the transmitted direction through the actual opaque colour and depth, with distance-dependent absorption. Windows, droplets and objects outside the image cannot be recovered from this buffer. Web uses a procedural approximation.
 - The local wave equation runs at 30 steps per second on a 64², 96² or 128² grid following the player. Nearby hulls and landings inject disturbances into the same grid. Medium and High sample the banks for approximate reflections. Small posts can be missed. This is a local surface solver without full three-dimensional fluid simulation.
 - Wake, mist, splash and side spray are independent. GPU spray uses a reusable mesh and 15 emitter poses to compute trajectories in the vertex shader. CPU code tracks contact and builds foam ribbons. Rival spray can cross the lens. Lens wetness estimates rain, speed, boost and landing impacts without per-droplet collision tests.

@@ -85,6 +85,8 @@ All six courses support quick races, time trials, versus and co-op. In landscape
 
 From 1.9.0, both courses keep new records and personal ghosts separately. Older data stays on the device. Enable ghosts to follow a newly recorded reference boat until your first qualifying run. Collected stamps carry over.
 
+In 1.10.0, decorations above each finish range from white sails in Azure Keys to light bars in Neon Circuit. Follow the yellow arrows into bends and look for the chequered beam at the finish. Shore foam, lights and water wheels have no effect on speed or scoring.
+
 ## Course events
 
 **SETTINGS → PILOT → COURSE EVENTS** is on by default. Collect stamps in quick races, time trials, both cups and LAN races. Azure Keys and story mode have no course events.
@@ -103,7 +105,7 @@ In LAN play, the host's setting at room creation applies to every heat, includin
 
 ## Invite a friend
 
-Tidebreak 1.9.0 uses LAN protocol v5. Update all clients and reopen mobile invitations from the new host. The host checks the protocol and course support. If a version warning appears, use the same game version on all devices. Connect all devices to the same trusted LAN and allow local network access if prompted.
+Versions 1.10.0 and 1.9.0 share LAN protocol v5. Earlier clients cannot join. Update all clients and reopen mobile invitations from the new host. The host checks the protocol and course support. If a version warning appears, use the same game version on all devices. Connect all devices to the same trusted LAN and allow local network access if prompted.
 
 On Windows or Mac (1.6.2 or later), open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back from either page to choose again.
 
@@ -145,7 +147,7 @@ HDR on Windows and Mac requires a compatible display, system settings and graphi
 
 ### Advanced graphics
 
-In 1.9.0, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
+In 1.10.0, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
 
 Click a setting name or press **I** or **Y** on a controller to see what it does. Inside the guide, use **← →** to change the value and **↑ ↓** or **Previous / Next** to browse. Use Back to return.
 

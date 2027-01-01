@@ -1,6 +1,6 @@
 # TIDEBREAK · 破潮
 
-[中文](README.md) · [Pilot guide](Play.en.md) · [Graphics guide](Graphics.en.md) · [Test results](Assets/Tidebreak/Tests/README.en.md#190-verification-results) · [Unity project](Assets/Tidebreak/README.en.md) · [Build and package](Tools/README.en.md)
+[中文](README.md) · [Pilot guide](Play.en.md) · [Graphics guide](Graphics.en.md) · [Test results](Assets/Tidebreak/Tests/README.en.md#1100-verification-results) · [Unity project](Assets/Tidebreak/README.en.md) · [Build and package](Tools/README.en.md)
 
 ![A hydrofoil on the Azure Keys title screen](Media/Dock.png)
 
@@ -12,18 +12,20 @@ Tidebreak is an independent hydrofoil racer. Catch a gate just above the waves, 
 
 ## Six courses, two cups
 
-**1.9.0 rebuilds the last two stops of the Classic Cup.** Chain gates at Ember Strait and save a burst for the Sun Ring straight. At Polar Sound, look for two skylights in the ice cave. Set up for the left turn after the second one. Both routes have fresh record tables. Older times and personal ghosts stay on the device. The other four courses, stamp collections and story progress carry over.
+**1.10.0 updates the scenery and charts for all six courses.** Surf traces rocks, ice walls and quays. Each finish has a distinct skyline. Routes, gates, challenges and collisions are unchanged from 1.9.0. Keep racing your personal ghosts and times.
+
+The last two stops of the Classic Cup changed in 1.9.0. Chain gates at Ember Strait and save a burst for the Sun Ring straight. At Polar Sound, look for two skylights in the ice cave. Set up for the left turn after the second one. Both routes have fresh record tables. Older times and personal ghosts stay on the device. The other four courses, stamp collections and story progress carry over.
 
 Press **Tab** or click the [chart](Assets/Tidebreak/Resources/Coasts.png) at the lower right of the title screen to compare views, routes and marks. Choose a course, then select the cup event at the lower left. Two laps per stop bring the Classic Cup to 29.476 km and the Voyage Cup to 53.508 km.
 
 | Cup | Course | Lap | Along the way |
 | --- | --- | ---: | --- |
-| Classic | Azure Keys | 3.254 km | White fishing villages, lighthouses and a sea bridge |
-| Classic | Ember Strait | 5.348 km | Basalt narrows, lava falls and a rotating solar arch near the geothermal port |
-| Classic | Polar Sound | 6.136 km | A research ship, telescopes, a skylit ice vault and a winding ice shelf |
-| Voyage | Harbour Works | 6.404 km | Container cranes, freighters, wind farms and shipyards |
-| Voyage | Jade Falls | 8.982 km | Spray, stone arches, hillside tea houses and cable cars |
-| Voyage | Neon Circuit | 11.368 km | Moon Bay, elevated trains and light arcades that follow the bends |
+| Classic | Azure Keys | 3.254 km | A blue bell tower, hillside houses, fishing boats and sea bridges |
+| Classic | Ember Strait | 5.348 km | Lava channels, a rotating solar arch and geothermal derricks |
+| Classic | Polar Sound | 6.136 km | A research pier, seal colonies, a skylit ice vault and a winding ice shelf |
+| Voyage | Harbour Works | 6.404 km | Pilot radar, a lifted tug in a floating dry dock and freighters |
+| Voyage | Jade Falls | 8.982 km | Bamboo water wheels, hillside terraces, cascades and cable cars |
+| Voyage | Neon Circuit | 11.368 km | Lantern markets, a sail-roof theatre, elevated trains and four light arcades |
 
 <p>
   <img src="Media/Docks.png" width="49%" alt="Launching between two freighters">
@@ -151,7 +153,7 @@ Starting with 1.6.2, desktop players can open **LAN PLAY** and choose **HOST A R
 - **HOST A ROOM** — Pick a course on the home screen first. Choose an adapter and visibility, then select **VERSUS** or **TEAM PAIRS** to create the room. A **VISIBLE ON LAN** room starts broadcasting only after creation. Choose **INVITE ONLY** to keep it off the list.
 - **JOIN A ROOM** — Automatic discovery starts on this page. Choose your adapter, then select a room under **NEARBY ROOMS** or paste the host's full invitation URL.
 
-Windows and Mac players can host or join. Browser players can only join. Opening the host's full invitation URL in a browser connects automatically. Tidebreak 1.9.0 uses LAN protocol v5. Older clients cannot join. Update hosts and players together and reopen the invitation from the updated host on mobile.
+Windows and Mac players can host or join. Browser players can only join. Opening the host's full invitation URL in a browser connects automatically. Versions 1.10.0 and 1.9.0 share LAN protocol v5. Earlier clients cannot join. Update hosts and players together and reopen the invitation from the updated host on mobile.
 
 ![Team pairs lobby with a column for each of crews A, B and C](Media/Crews.png)
 

@@ -25,6 +25,8 @@ namespace Tidebreak
         readonly List<Vector3> docks=new();
         readonly Geo g=new();
         readonly Sightline sightline;
+        internal readonly Shoreline Banks;
+        bool collectBanks;
         readonly Color32 slate=Ink(0x203343),cream=Ink(0xfffbeb),scarlet=Ink(0xfe4522);
         readonly Color32 glass=Ink(0x193956,Glass),gold=Ink(0xffd341,Glow),aqua=Ink(0x5affff,Glow);
         readonly Color32 cliff,rock,grass,sand;
@@ -46,6 +48,8 @@ namespace Tidebreak
             sand=Ink(id switch {0=>0xffdeb2,1=>0xeba765,2=>0x95deef,3=>0xf2c980,4=>0xd6d098,_=>0x8475ae});
             hasChallenges=!showroom && !story && id!=0;
             if(!showroom && !story) sightline=new Sightline();
+            Banks=new Shoreline(course,showroom);
+            collectBanks=true;
             if(showroom) Showcase(); else Raceway();
             Flush("Foreshore");
             SetChallenges(challenges);
@@ -80,6 +84,7 @@ namespace Tidebreak
             {
                 sightline?.Add(g);
                 var mesh=g.Finish(label);
+                if(collectBanks && Banks.Intersects(mesh.bounds)) Banks.Trace(g);
                 Attach(root,mesh,paint);
                 // These chunks are immutable. The renderer can release its CPU copy on long circuits.
 #if !UNITY_EDITOR
@@ -115,6 +120,7 @@ namespace Tidebreak
                         int k=(i+1)%count;
                         float shade=R(.88f,1.08f)*(j==4&&i%4==0 ? .78f : 1);
                         var baseColor=j==4 ? Blend(cliff,rock,R(.02f,.51f)) : tones[j];
+                        if(id==0 && j<=5) baseColor.a=j<=2?Beach:CoastalRock;
                         g.Tri(prev[i],next[i],next[k],Fade(baseColor,shade));
                         g.Tri(prev[i],next[k],prev[k],Fade(baseColor,shade*R(.93f,1.05f)));
                     }
@@ -145,7 +151,9 @@ namespace Tidebreak
             {
                 float size=radius*R(.027f,.115f);
                 var p=Compass(i*Tau/count)*radius*R(.81f,1.06f);
-                g.Oval(p,V(size*1.3f,size*R(.7f,1.86f),size),Fade(rock,R(.57f,.96f)),6,4);
+                var stone=rock;
+                if(id==0) stone.a=CoastalRock;
+                g.Oval(p,V(size*1.3f,size*R(.7f,1.86f),size),Fade(stone,R(.57f,.96f)),6,4);
             }
             g.Matrix=old;
         }
@@ -164,6 +172,16 @@ namespace Tidebreak
                 var tip=top+reach*(dir-Up*R(.05f,.52f));
                 var green=Blend(grass,Ink(0x07685c),R(.13f,.81f));
                 g.Tri(top,mid+edge,mid-edge,green); g.Tri(mid+edge,tip,mid-edge,green);
+                if(id!=0) continue;
+                for(int j=0;j<4;j++)
+                {
+                    float t=j*.21f;
+                    var leaf=Vector3.Lerp(mid,tip,t);
+                    var spread=edge*(1-t);
+                    var end=leaf+dir*reach*.22f-Up*reach*.19f;
+                    g.Tri(leaf,leaf+spread,end+spread*1.57f,Fade(green,1.28f));
+                    g.Tri(leaf,leaf-spread,end-spread*1.57f,Fade(green,.83f));
+                }
             }
         }
 
@@ -195,6 +213,19 @@ namespace Tidebreak
             g.Tube(Up*19.26f,Up*19.57f,1.92f,1.94f,slate,16);
             g.Tube(Up*19.57f,Up*20.87f,1.9f,.23f,scarlet,16);
             g.Tube(Up*20.74f,Up*22.9f,.1f,.06f,slate,6);
+            if(id==0)
+            {
+                for(int j=0;j<4;j++)
+                {
+                    var p=Compass(j*PI*.5f);
+                    g.Tube(p*1.8f+Up*18.33f,p*2.08f+Up*18.33f,.43f,.34f,cream,8);
+                    g.Tube(p*2.08f+Up*18.33f,p*2.17f+Up*18.33f,.31f,.3f,gold,8);
+                }
+                for(int j=0;j<6;j++)
+                    g.Box(V(0,.18f*j,-4.55f+j*.32f),V(1.91f,.3f,.38f),Stucco);
+                g.Box(V(0,2.35f,-2.3f),V(1.35f,2.54f,.17f),Aegean);
+                g.Arc(V(0,3.57f,-2.29f),.89f,.19f,.24f,0,PI,12,Stucco);
+            }
             g.Tri(V(.08f,22.78f,0),V(2.58f,22.56f,.24f),V(.08f,22.08f,0),scarlet);
             g.Matrix=old;
         }
@@ -226,17 +257,12 @@ namespace Tidebreak
         void Village(Vector3 pos,float scale,int n)
         {
             var old=g.Matrix;
+            g.At(pos,Q,scale*.52f);
             for(int i=0;i<n;i++)
             {
-                float h=R(1.3f,3.4f);
-                g.At(pos+V((i-n*.5f)*4*scale,0,R(-1,1)*scale),Quaternion.Euler(0,R(-14,14),0),scale);
-                g.Box(Up*(h*.5f-.49f),V(3.4f,h+1,3),i%3==0?sand:cream);
-                g.Box(V(.86f,.78f,-1.514f),V(.75f,1.65f,.09f),slate);
-                g.Box(V(-.73f,h-.76f,-1.514f),V(.95f,.62f,.13f),id==0?glass:gold);
-                var color=i%3==0?Ink(0x2387b7):scarlet;
-                for(int j=-1;j<=1;j+=2)
-                    g.Box(V(j*.92f,h+.37f,0),V(2.19f,.19f,3.61f),color,Quaternion.Euler(0,0,-j*24));
-                g.Tri(V(-1.78f,h,-1.5f),V(1.78f,h,-1.5f),V(0,h+.81f,-1.5f),cream);
+                var p=Right*((i-(n-1)*.5f)*8.41f);
+                g.Box(p-Up*1.4f,V(8.35f,3,8.24f),Stucco);
+                AzureHouse(p,i%4);
             }
             g.Matrix=old;
         }
@@ -274,22 +300,50 @@ namespace Tidebreak
             }
         }
 
+        /// <summary>Build a deeply folded skyline. Sample a private seed so detail never moves a nearer landmark.</summary>
         void Ridge(Vector3 pos,float width,float height)
         {
             var old=g.Matrix;
-            g.At(pos,Q);
-            var tip=V(R(-.22f,.22f)*width,height,0);
-            var snow=id==2?cream:Blend(rock,cream,.39f);
-            for(int i=0;i<14;i++)
+            var rng=new Random(random.Next());
+            float J(float a,float b)=>Lerp(a,b,(float)rng.NextDouble());
+            // Retain the legacy coast's random sequence for the rest of this venue.
+            for(int i=0;i<56;i++) random.Next();
+            bool ice=id==2,mesa=id==4,caldera=id==1;
+            g.At(pos,Quaternion.Euler(0,J(0,360),0));
+            float crown=ice?.045f:mesa?.43f:caldera?.25f:id==0?.19f:.26f;
+            float h=height*(id switch {0=>.71f,1=>.82f,2=>1.17f,3=>.57f,4=>1.04f,_=>.51f});
+            float bias=J(-.21f,.21f),skew=J(-.19f,.19f),phase=J(0,Tau);
+            var baseTone=Blend(cliff,Ink(0x172844),caldera?.64f:ice?.25f:.37f);
+            var cap=ice?cream:caldera?Ink(0x9e5953):Blend(grass,rock,.42f);
+            const int sides=19;
+            var last=new Vector3[sides];
+            var ring=new Vector3[sides];
+            for(int layer=0;layer<5;layer++)
             {
-                float a=i*Tau/14,b=(i+1)*Tau/14;
-                var left=Compass(a)*width-Up*3;
-                var right=Compass(b)*width-Up*3;
-                var highLeft=Vector3.Lerp(left,tip,R(.53f,.86f));
-                var highRight=Vector3.Lerp(right,tip,R(.53f,.86f));
-                g.Quad(left,right,highRight,highLeft,Fade(cliff,R(.62f,.96f)));
-                g.Tri(highLeft,highRight,tip,Fade(snow,R(.73f,1)));
+                float rise=layer switch {0=>0,1=>.24f,2=>.54f,3=>.8f,_=>1};
+                float radius=Lerp(1,crown,mesa?Pow(rise,2.3f):Sqrt(rise)*.46f+rise*.54f);
+                for(int i=0;i<sides;i++)
+                {
+                    float a=i*Tau/sides;
+                    float folded=.82f+.11f*Sin(a*3+phase)+.11f*Cos(a*8-phase);
+                    float y=rise*h*(1+.08f*Sin(2*a+phase)+J(-.065f,.065f));
+                    ring[i]=Compass(a)*(width*radius*folded*J(.93f,1.02f))+V(bias*rise*width,y-4,skew*rise*width);
+                }
+                if(layer>0)
+                {
+                    for(int i=0;i<sides;i++)
+                    {
+                        int k=(i+1)%sides;
+                        float capLine=ice?.54f+.09f*Sin(i*2.67f):.82f;
+                        var tone=Blend(baseTone,cap,SmoothStep(0,1,InverseLerp(capLine,1,rise)));
+                        g.Tri(last[i],ring[i],last[k],Fade(tone,J(.71f,1.05f)));
+                        g.Tri(last[k],ring[i],ring[k],Fade(tone,J(.78f,1.16f)));
+                    }
+                }
+                (ring,last)=(last,ring);
             }
+            var tip=V(bias*width,h*(caldera?.87f:ice?1.1f:1.02f)-4,skew*width);
+            for(int i=0;i<sides;i++) g.Tri(last[i],tip,last[(i+1)%sides],Fade(cap,J(.75f,1.08f)));
             g.Matrix=old;
         }
 
@@ -300,18 +354,18 @@ namespace Tidebreak
             if(id>=3) { LongShowcase();return; }
             for(int j=0;j<14;j++)
                 Ridge(V(R(-410,410),0,R(410,660)),R(84,194),R(39,90));
-            Island(V(-92,0,130),53,21,17,true,.49f);
+            Island(V(-89,0,163),49,26,17,true,.49f);
             Island(V(-48,0,224),42,25,12,true,.34f);
             Island(V(2,0,192),39,11);
-            Island(V(73,0,145),36,17,15);
-            Island(V(39,0,103),17,8.7f,15,false,.55f);
-            Island(V(69,0,74),28,8.5f,16,true,.6f);
-            Lighthouse(V(39,8,103),.84f);
-            Village(V(62,7.2f,64),1.31f,6);
-            Village(V(75,14,129),2,4);
-            Turbine(V(-28,0,134),.41f,23);
-            Turbine(V(-12,0,148),.51f,5);
-            Turbine(V(4,0,174),.43f,-12);
+            Island(V(82,0,152),36,17,15);
+            Island(V(52,0,64),19,7.5f,15,false,.55f);
+            Lighthouse(V(52,6.73f,64),.81f);
+            Turbine(V(-28,0,171),.41f,23);
+            Turbine(V(-12,0,178),.51f,5);
+            Turbine(V(4,0,183),.43f,-12);
+            AzureTown(V(18,0,103),Quaternion.Euler(0,10,0),1.12f,true);
+            Flush("White town");
+            AzureLanding(V(-41,0,76),Quaternion.Euler(0,-32,0),.84f);
             Yacht(V(7,0,51),1.07f,65,0xf24a22);
             Yacht(V(13.2f,0,79),.88f,64,0x1964a3);
             Yacht(V(-11,0,47),.7f,-39,0xffbd42);

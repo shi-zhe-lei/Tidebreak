@@ -89,7 +89,7 @@ namespace Tidebreak
             if(track==course && home==showroom && story==listening) {SetChallenges(challenges);return;}
             track=course; home=showroom; story=listening; venueChallenges=challenges;
             coast?.Dispose(); coast=new Coast(owner,course,paint,home,story,venueChallenges);
-            ocean.SetScene(track.Id);
+            ocean.SetScene(track.Id,coast.Banks);
         }
 
         /// <summary>Changing course events while paused must preserve the camera and the ongoing heat.</summary>

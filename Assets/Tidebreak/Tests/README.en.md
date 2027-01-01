@@ -13,6 +13,25 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## 1.10.0 verification results
+
+Windows, Unity 6000.6.3f1, GeForce RTX 3070 Laptop GPU. All 468 EditMode and 40 PlayMode checks passed.
+
+- [Course checks](EditMode/CourseChecks.cs) cover two landmarks per venue, shoreline coverage and overlapping waterlines. Samples verify a clear centre every 3 m and lateral clearance every 2 m at heights of 1, 4, 7 and 10 m. PlayMode found zero static vertices inside the channel with course events enabled. Batches below count scene meshes in that test. Frame draw calls vary with visibility.
+- [Graphics checks](EditMode/GraphicsChecks.cs) rendered previews and verified mask lifetime with either shore foam or transmission enabled and with both off. The `-tidecards survey` run captured six chart tiles and 24 detail views. Import checks enforce a 1024 × 768 atlas to prevent resampling into a square. The Windows player captured 139 images with `-tidevista all`, including 107 positions along the courses. Assisted six-boat races finished both laps without impacts. Muted fast-forward capture logged virtual audio channel warnings. Normal-speed audio was outside the scope of this test.
+- Offscreen Windows sample from 1.9.0 to the revised scenery build, 1920 × 1080, High, 100% scale, 4× MSAA, 832 px mirror, adaptive scaling off. Each run warmed up for 96 frames and sampled the opening 12 seconds with a readback every four frames. One run per version per venue, including synchronization waits. Separate GPU timings were unavailable. These samples cannot predict full-race performance, display FPS or results on Macs and phones.
+
+| Course | Mesh batches | Two laps (s) | Mean frame (ms) | P99 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Azure Keys | 69 | 78.519 | 3.209 → 2.999 | 8.342 → 7.469 |
+| Ember Strait | 104 | 129.474 | 3.255 → 3.249 | 7.391 → 7.859 |
+| Polar Sound | 86 | 147.213 | 3.142 → 3.185 | 7.272 → 7.970 |
+| Harbour Works | 170 | 154.334 | 3.103 → 3.385 | 7.333 → 7.871 |
+| Jade Falls | 213 | 216.506 | 3.152 → 3.465 | 7.576 → 9.515 |
+| Neon Circuit | 267 | 275.478 | 3.132 → 3.428 | 7.476 → 7.958 |
+
+Average frame time increased by about 0.28 to 0.31 ms on the three Voyage courses. Jade Falls had the largest P99 increase and warrants a repeat on target hardware.
+
 ## 1.9.0 verification results
 
 All 462 EditMode and 40 PlayMode tests passed on Windows with Unity 6000.6.3f1 and a GeForce RTX 3070 Laptop GPU.

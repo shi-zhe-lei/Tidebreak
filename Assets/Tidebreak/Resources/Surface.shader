@@ -74,6 +74,18 @@ Shader "Tidebreak/Enamel"
                     float label=step(.71,i.uv.x)*step(i.uv.x,.845)*step(.061,i.uv.y)*step(i.uv.y,.224);
                     col=lerp(col,float3(.89,.89,.78)*light,label*.83);
                 }
+                // Low surf leaves a dark damp edge below pale, stratified rock.
+                if((kind>.016 && kind<.032) || (kind>.095 && kind<.111))
+                {
+                    float2 pos=float2(dot(i.ws.xz,float2(.027,.02)),i.ws.y*.124);
+                    float2 ridges=tex2D(_BreakNoise,pos).rg;
+                    float mineral=tex2D(_BreakNoise,pos*float2(2.4,1.75)+ridges*.09).r;
+                    float wet=1-smoothstep(.09,1.27,i.ws.y+.39*(mineral-.5));
+                    float vein=smoothstep(.58,.8,ridges.r*.59+mineral*.41);
+                    col*=.84+.16*ridges.g+.21*vein-.24*wet;
+                    col+=wet*(.09+.16*fresnel)*env;
+                    if(kind<.032) col+=float3(.09,.078,.044)*mineral*(1-wet);
+                }
                 // World-space strata continue across the ice vault seams and columns.
                 if(kind>.124 && kind<.182)
                 {
@@ -99,9 +111,17 @@ Shader "Tidebreak/Enamel"
                     col=lerp(float3(.23,.043,.049),i.c.rgb*1.45,core);
                     col+=float3(.39,.62,.18)*smoothstep(.58,.96,core);
                 }
-                else if(kind>.1)
+                else if(kind>.19)
                 {
+                    // A brushed finish on raised casings, with salt staining at the waterline.
                     float metal=1-step(.32,kind);
+                    if(kind<.61 && _Lighting.x>.5)
+                    {
+                        float2 grit=tex2D(_BreakNoise,float2(dot(i.ws.xz,float2(.085,.046)),i.ws.y*.28)).rg;
+                        float stain=1-smoothstep(.12,2.14,i.ws.y+grit.r*.57);
+                        col*=.989+.034*grit.g-.192*stain;
+                        col+=metal*.058*(grit.r-.5)*sky;
+                    }
                     float gloss=lerp(.14,.40,metal);
                     col=lerp(col,env,saturate(.028+gloss*(.12+fresnel)));
                     col+=pow(highlight,68)*.51*_SunTint.rgb + pow(highlight,500)*.86;
@@ -122,9 +142,12 @@ Shader "Tidebreak/Enamel"
                         float2 edge=abs(frac(grid)-.5);
                         float random=frac(sin(dot(cell,float2(2.143,41.73)))*345.71);
                         float pane=1-smoothstep(.32,.44,max(edge.x,edge.y*1.47));
+                        // Broken vertical stacks and a darker service floor interrupt regular window grids.
+                        float office=step(.12,frac(cell.y*.142857+.085));
+                        float block=frac(sin(dot(floor(cell/float2(5,3)),float2(24.12,75.7)))*193.71);
                         float3 led=lerp(float3(.34,.71,1),float3(1,.62,.28),step(.71,random));
                         col=i.c.rgb*(.78+.11*sky)+env*(.087+.18*fresnel);
-                        col+=pane*led*smoothstep(.54,.84,random)*(.85-.56*smoothstep(165,550,dist));
+                        col+=office*pane*led*smoothstep(.51,.87,random+.22*(block-.5))*(.86-.67*smoothstep(145,460,dist));
                     }
                     if(kind>.81 && kind<.84)
                     {

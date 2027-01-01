@@ -40,18 +40,20 @@ namespace Tidebreak
                 Landmarks();
             }
             Flush("Crossings");
+            collectBanks=false;
             CourseFurniture();
         }
 
         void AzureCoast()
         {
+            AzurePorts();
             for(int i=0;i<course.Length;i+=136)
             {
                 for(int k=-1;k<=1;k+=2)
                 {
                     float r=R(24,82);
                     var farStack=course.Frame(i+R(-42,42),k*(r+R(71,195))).Pos;
-                    if(Clear(farStack,r*1.21f))
+                    if(Reserve(farStack,r*1.21f))
                     {
                         Island(farStack,r,r*R(.46f,1.36f),11,false,R(.29f,.66f));
                     }
@@ -59,7 +61,7 @@ namespace Tidebreak
                     int role=(i/136+(k>0?0:4))%10;
                     float radius=role==6?26:R(11,29);
                     var side=course.Frame(i+R(27,91),k*(course.Width+radius*1.2f+R(6,28))).Pos;
-                    if(!Clear(side,radius*1.19f)) continue;
+                    if(!Reserve(side,role<=1?Max(26,radius*1.2f):radius*1.2f)) continue;
                     float h=radius*R(.34f,1.23f);
                     if(role<=1)
                     {
@@ -70,7 +72,7 @@ namespace Tidebreak
                     else
                     {
                         if(role==6||role==3) h*=.53f;
-                        Island(side,radius,h,14,role!=3,.58f);
+                        Island(side,radius,h,14,role!=3 && role!=6,.58f);
                         if(role==3) Lighthouse(side+Up*(h-.55f),R(.78f,1.2f));
                         if(role==6) Village(side+Up*(h-.56f),1.2f,4);
                     }
@@ -82,8 +84,8 @@ namespace Tidebreak
                 var p=course.Frame(course.Spec.Bridges[j]*course.Length);
                 g.At(p.Pos,p.Rotation);
                 Bridge(course.Width,j);
+                Flush("Promenade "+j);
             }
-            Flush("Bridges");
         }
 
         void CourseFurniture()
@@ -117,12 +119,7 @@ namespace Tidebreak
                     g.At(p.Pos,p.Rotation);
                     g.Tube(Up*-.78f,Up*.93f,.56f,.37f,darkSea,7);
                     g.Tube(Up*.89f,Up*1.2f,.39f,.31f,i%2==0?barrel:salt,7);
-                    if(i%5==0)
-                    {
-                        g.Beam(Up*.99f,Up*4.75f,.096f,.096f,slate);
-                        g.Quad(V(0,2.01f,0),V(k*.87f,2.26f,.11f),V(k*1.33f,4.79f,.23f),V(0,4.75f,0),i%10==0?barrel:darkSea);
-                        g.Beam(Up*4.8f,V(k*1.33f,4.84f,.23f),.09f,.11f,gold);
-                    }
+                    if(i%5==0) Pennant(k,i/5);
                     if(i%2==0 && f.Bend*k<-.0043f)
                     {
                         g.Box(V(k*1.65f,2.12f,0),V(3.32f,1.72f,.28f),darkSea);
@@ -232,46 +229,112 @@ namespace Tidebreak
             }
         }
 
+        /// <summary>Three distinct silhouettes on the same piers, each with a 20 m clear centre span.</summary>
         void Bridge(float half,int number)
         {
-            float h=number%2==0?19:15;
+            float h=number==1?25:18;
+            var trim=number==2?Aegean:Clay;
             for(int k=-1;k<=1;k+=2)
             {
-                float x=k*(half+8);
-                g.Box(V(x,1,0),V(7,6,12),slate);
-                g.Box(V(x,h*.55f,0),V(5,h,9),cream);
-                g.Box(V(x,h-.91f,0),V(6,2,11),scarlet);
-                g.Beam(V(x,h-2,0),V(k*(half-5),h,0),1.84f,2.28f,slate);
-                g.Beam(V(x,h*.9f,-3.8f),V(x,h+R(18,26),-3.8f),1.6f,1.67f,scarlet);
-                for(int j=0;j<12;j++)
-                    g.Beam(V(x,h+16,-3.91f),V(x-k*3.67f*j,h+.92f,-3.91f),.121f,.121f,cream);
-                g.Box(V(x,h*.47f,-4.7f),V(.75f,h*.71f,.156f),gold);
-                for(int n=1;n<=5;n++)
-                    g.Beam(V(x,h+17,-3.8f),V(x+k*10*n,h+1,-3.8f),.142f,.146f,cream);
-                // Terminate the approaches on pylons where the shoreline bends away from the bridge.
-                for(int n=0;n<2;n++)
+                float x=k*(half+10);
+                g.Box(V(x,1,0),V(8,6,13),slate);
+                g.Box(V(x,h*.55f,0),V(6,h,9),cream);
+                g.Box(V(x,3.24f,0),V(8.6f,1.41f,13.2f),trim);
+                g.Box(V(x,h-.91f,0),V(7,2,11),trim);
+                g.Box(V(x,h*.47f,-4.7f),V(.75f,h*.56f,.46f),gold);
+                if(number==0)
                 {
-                    float u=k*(56+n*30);
-                    if(!Clear(g.Matrix.MultiplyPoint3x4(Right*u),7)) continue;
-                    g.Tube(V(u,-2,0),V(u,h-1,0),4.7f,2.51f,slate,10);
-                    g.Box(V(u,h-1.43f,0),V(9,2,9),cream);
-                    g.Tube(V(u,.24f,0),V(u,1.54f,0),5,5,scarlet,10,false);
-                    if(n==0) continue;
-                    g.Box(V(u,h+3,0),V(5.33f,5.73f,9),slate);
-                    g.Box(V(u,h+4,0),V(5.56f,1.42f,9.16f),glass);
-                    g.Box(V(u,h+6,0),V(6.1f,.66f,9.53f),cream);
-                    g.Box(V(u,h+6.8f,0),V(.54f,.88f,.52f),barrel);
+                    for(int j=-1;j<=1;j+=2)
+                    {
+                        var foot=V(x,h,j*4);
+                        var tip=V(x+k*9,h+31,j*1.39f);
+                        g.Beam(foot,tip,1.74f,2.2f,Clay);
+                        g.Beam(tip,V(x+8*k,h+31,j*1.39f),1.96f,2.41f,gold);
+                        for(int i=0;i<7;i++)
+                        {
+                            var head=Vector3.Lerp(foot,tip,1-i*.087f);
+                            g.Beam(head,V(k*(1+3.27f*i),h+.96f,j*3.86f),.13f,.13f,cream);
+                            g.Beam(head,V(k*(80-6*i),h+.96f,j*3.86f),.13f,.13f,cream);
+                        }
+                    }
+                    g.Beam(V(x,h-9,0),V(k*13,h,0),2.94f,2.41f,Stucco);
                 }
+                if(number==2)
+                {
+                    g.Box(V(x,h+3,0),V(9,8,12),cream);
+                    g.Box(V(x,h+5,0),V(9.45f,2.75f,12.4f),glass);
+                    g.Box(V(x,h+7,0),V(10,.97f,13),Aegean);
+                    g.Oval(V(x,h+7,0),V(4.51f,4.61f,4.51f),Aegean,12,6);
+                    g.Tube(V(x,h+11,0),V(x,h+15,0),.21f,.12f,gold,7);
+                }
+
+                // Two small terminals form the landings for the elevated promenade.
+                for(int j=0;j<2;j++)
+                {
+                    float u=k*(56+j*30);
+                    if(!Clear(g.Matrix.MultiplyPoint3x4(Right*u),10)) continue;
+                    g.Tube(V(u,-2,0),V(u,h-1,0),j==0?4.7f:9,3.4f,Stucco,10);
+                    g.Box(V(u,h-1.43f,0),V(9,2,9),trim);
+                    g.Tube(V(u,.24f,0),V(u,1.54f,0),j==0?5:9.4f,j==0?5:9.4f,slate,10,false);
+                    if(number==1)
+                    {
+                        float centre=u-k*15;
+                        g.Arc(V(centre,h-16,0),15,2.24f,7,0,PI,18,Stucco);
+                        g.Arc(V(centre,h-16,-3.58f),15,.64f,.3f,0,PI,18,Clay);
+                        for(int m=-2;m<=2;m++)
+                        {
+                            float drop=16-Sqrt(225-m*m*25);
+                            g.Box(V(centre+m*5,h-drop*.5f,0),V(.89f,drop,6.4f),cream);
+                        }
+                    }
+                    if(j==0) continue;
+                    g.Box(V(u,h+3,0),V(7.33f,5.73f,9),cream);
+                    g.Box(V(u,h+4,0),V(7.56f,1.42f,9.16f),glass);
+                    g.Box(V(u,h+6,0),V(8.1f,.66f,9.53f),trim);
+                    g.Box(V(u,h+6.8f,0),V(.54f,.88f,.52f),barrel);
+                    g.Box(V(u,1.8f,-10),V(12,.66f,5),sand);
+                }
+            }
+            if(number==1)
+            {
+                g.Arc(Up,23,2.71f,7,0,PI,32,Stucco);
+                for(int j=-1;j<=1;j+=2)
+                {
+                    g.Arc(V(0,1,3.55f*j),23.22f,.79f,.51f,0,PI,32,Clay);
+                    for(int m=1;m<8;m++)
+                    {
+                        float x=m*2.77f;
+                        float drop=h-Sqrt(529-x*x);
+                        g.Box(V(x*j,h-drop*.5f,0),V(1.2f,drop,6.4f),cream);
+                    }
+                }
+            }
+            if(number==2)
+            {
+                for(int j=-1;j<=1;j+=2)
+                {
+                    for(int i=-4;i<=4;i++)
+                        g.Box(V(5*i,h+4,j*3.8f),V(.57f,7,.57f),cream);
+                    g.Box(V(0,h+7.23f,j*3.8f),V(46,.52f,.7f),Aegean);
+                    Bunting(V(-21,h+7,j*4),V(21,h+7,j*4),21);
+                }
+                for(int i=-7;i<=7;i++)
+                    g.Box(V(i*3,h+7.61f,0),V(1.7f,.32f,8.56f),cream,Quaternion.Euler(0,0,19));
             }
             g.Box(Up*h,V(180,1.42f,8),slate);
             g.Box(Up*(h+.91f),V(180,.58f,8.34f),cream);
-            g.Box(V(0,h-.45f,-4.03f),V(180,.25f,.15f),barrel);
-            for(int i=-4;i<=4;i++) g.Box(V(i*4,h-.84f,0),V(.49f,.3f,6.8f),aqua);
+            for(int k=-1;k<=1;k+=2)
+            {
+                g.Box(V(0,h-.26f,k*4.03f),V(180,.47f,.18f),trim);
+                g.Box(V(0,h+2.37f,k*4.03f),V(174,.22f,.22f),slate);
+                for(int i=-28;i<=28;i++) g.Box(V(i*3,h+1.72f,k*4.03f),V(.18f,1.31f,.18f),cream);
+            }
         }
 
         void FinishBridge()
         {
             float w=course.Width+1.53f;
+            ArrivalCrown(w);
             for(int k=-1;k<=1;k+=2)
             {
                 g.Tube(V(w*k,-2,0),V(w*k,14,0),2.03f,1.12f,darkSea,8);

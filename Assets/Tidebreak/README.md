@@ -82,6 +82,12 @@
 
 [Atlas](Runtime/Interface/Atlas.cs) 使用实际赛道样条、里程和挑战数。选择第 1–3 条赛道进入经典杯，选择第 4–6 条进入远航杯。每组按选中站点循环三站。远航杯每个海域拥有独立的分段地名和音乐。[Port](Runtime/Art/Port.cs)、[Gorge](Runtime/Art/Gorge.cs) 和 [City](Runtime/Art/City.cs) 生成岸线模型，[Transit](Runtime/Art/Transit.cs) 负责沿路径移动的设施。静态景物按空间分组。更换海域时释放上一组网格和材质。
 
+### 1.10.0 六站沿岸场景
+
+[晴岬](Runtime/Art/Azure.cs)、[赤焰](Runtime/Art/Ember.cs)、[极光](Runtime/Art/Polar.cs)、[雾湾](Runtime/Art/Port.cs)、[千瀑](Runtime/Art/Gorge.cs)和[霓虹](Runtime/Art/City.cs)各自生成沿途街区、自然景观和主页背景。[终点装饰](Runtime/Art/RaceColours.cs)与原计时梁共用相机淡出标记。活动部件跟随赛道时钟，固定细节按区段合并网格。未改动路线、碰撞、成绩键、示范艇或协议 v5。
+
+[岸线](Runtime/Art/Shoreline.cs)在上传静态网格前提取平均水面交线。批次包围盒排除全干、全淹和过远景物。赛道家具、活动艇和浮标不进入岸线。开启岸边泡沫或浅水通透时，[海面](Runtime/Art/Horizon.cs)把交线合成一张带渐变的 R8 贴图，最长边 1,536 像素，换场或两项关闭时释放。两项都关时保留交线，便于比赛途中打开。[水面着色器](Resources/Sea.shader)按世界坐标读取贴图，叠加浅滩和随波浪变化的碎沫。不支持 R8 时保留原有水面效果。这是沿岸距离的近似值，不能用于测深或碰撞。
+
 ### 1.9.0 经典杯重绘
 
 [赤焰海峡](Runtime/Art/Ember.cs) 按全长比例放置输能桥、旋转日轮与熔瀑。[极光冰港](Runtime/Art/Polar.cs) 沿航线采样冰洞内外壁，用三处拱顶位置确定入口、天窗与出口。地标先预留空间，再放置外围岩柱、冰架和漂冰。[表面材质](Resources/Surface.shader) 使用世界坐标连续绘制岩层与冰纹，熔岩沿崖壁流动。[蒸汽](Resources/Mist.shader) 使用比赛时钟，回看时跟随进度。

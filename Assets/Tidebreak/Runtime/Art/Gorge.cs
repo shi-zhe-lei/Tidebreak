@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using UnityEngine;
 using static Tidebreak.Geo;
 using static UnityEngine.Mathf;
@@ -12,6 +10,154 @@ namespace Tidebreak
         readonly Color32 cedar=Ink(0x723b29),tile=Ink(0x133f43,Coat);
         readonly Color32 jade=Ink(0x00c1aa,Cascade),spray=Ink(0x81decf,Cascade);
 
+        /// <summary>The canyon in miniature, keeping the foreground open around the livery preview.</summary>
+        void JadeShowcase()
+        {
+            for(int j=0;j<11;j++) Karst(V(-319+j*64,0,R(228,365)),R(34,65),R(38,121),false);
+            Fall(V(45,0,155),Quaternion.Euler(0,18,0),.86f,true);
+            Fall(V(-55,0,146),Quaternion.Euler(0,-34,0),1.04f);
+            Karst(V(84,0,77),24,42,true);
+            Karst(V(-1,0,148),17,15,true);
+            TeaHouse(V(-1,14,148),.86f);
+            Ropeway(V(10,0,185),Q,.7f);
+            Mill(V(17,0,88),Quaternion.Euler(0,31,0),.98f);
+            FernBank(V(66,0,79),Quaternion.Euler(0,31,0),1.123f);
+            Birds(V(8,9,59),.87f,6);
+        }
+
+        /// <summary>A bamboo irrigation wheel lifts water into a wooden sluice beside a covered landing.</summary>
+        void Mill(Vector3 point,Quaternion turn,float scale)
+        {
+            g.At(point,turn,scale);
+            var hub=V(-9,10,-7);
+            var drum=new Geo();
+            var bamboo=Ink(0xf0b15c);
+            var timber=Ink(0x963e22);
+            for(int k=-1;k<=1;k+=2)
+            {
+                var p=Fwd*k*1.85f;
+                drum.Arc(p,10.3f,.46f,.46f,0,Tau,32,timber);
+                drum.Arc(p,9.4f,.22f,.35f,0,Tau,32,bamboo);
+                drum.Arc(p,2.75f,.34f,.48f,0,Tau,16,timber);
+                var post=hub+Fwd*k*3.16f;
+                for(int j=-1;j<=1;j+=2)
+                {
+                    g.Beam(post+V(j*5,-12,0),post+Up*.5f,1.15f,.98f,cedar);
+                    g.Tube(post+V(j*5,-13,0),post+V(j*5,-7,0),1.75f,1.42f,cliff,6);
+                }
+                g.Box(post,V(4,1.69f,1.53f),timber);
+                g.Tube(post-Fwd,post+Fwd,1.27f,1.27f,bamboo,12);
+                for(int i=0;i<16;i++)
+                {
+                    float theta=i*Tau/16;
+                    var d=V(Cos(theta),Sin(theta),0);
+                    var t=V(-d.y,d.x,0);
+                    drum.Beam(p+.63f*d,p+10.41f*d,.37f,.37f,bamboo);
+                    drum.Beam(p+d*2.62f,p+d*9.06f+t*k*3.78f,.18f,.23f,cedar);
+                    if(k<0) continue;
+                    var edge=d*10.16f;
+                    drum.Box(edge,V(1.78f,.24f,4.79f),timber,Quaternion.Euler(0,0,theta*Rad2Deg+17));
+                    drum.Tube(edge-p*1.31f,edge+p*1.31f+t*.67f,.54f,.54f,bamboo,7,false);
+                    drum.Tube(edge-p*1.31f,edge-p*1.29f,.43f,.43f,ink,7);
+                }
+            }
+            drum.Tube(-Fwd*4.5f,Fwd*4.5f,.95f,.95f,timber,14);
+            var wheel=Moving(drum,"Bamboo water wheel",point+turn*hub*scale,turn,scale);
+            motion.Add(t=>wheel.rotation=turn*Quaternion.Euler(0,0,19*t));
+            g.Box(V(11,2.38f,-7),V(16,1.1f,15),cedar);
+            for(int i=0;i<=4;i++)
+            {
+                float x=4+i*3.5f;
+                var post=V(x,0,-13);
+                g.Tube(post-Up*3,post+Up*8,.36f,.31f,timber,7);
+                g.Tube(post+Up*2,post+Up*3,.54f,.54f,bamboo,7);
+                g.Oval(post+Up*6.77f,V(.64f,.88f,.64f),barrel,7,4);
+                g.Box(post+Up*6,V(.22f,.69f,.22f),gold);
+                g.Beam(post+Up*7,post+V(i==4?-1:1,8,-2),.39f,.39f,cedar);
+                g.Box(V(x,2.37f,-3),V(.64f,11.61f,.64f),timber);
+            }
+            for(int k=-1;k<=1;k+=2)
+            {
+                g.Box(V(11,9.4f,-8+k*3.41f),V(20,.58f,7.94f),tile,Quaternion.Euler(k*19,0,0));
+                g.Box(V(11,8.22f,-8+k*7),V(20,.41f,.55f),timber);
+                g.Beam(V(4,4.3f,-8+k*5),V(18,4.3f,-8+k*5),.22f,.23f,bamboo);
+            }
+            g.Box(V(11,10.81f,-8),V(21,.72f,.61f),tile);
+            for(int i=0;i<12;i++)
+                g.Box(V(11,2.98f+.45f*i,-.4f+i*.91f),V(6,.49f,.96f),cedar);
+            g.Oval(V(5,2,12),V(25,9,12),cliff,11,5);
+            g.Oval(V(5,9,12),V(23,3,10),grass,11,5);
+            g.Tube(V(-14,0,12),V(-15,22,12),10,8,rock,9);
+            g.Oval(V(-15,22,12),V(9,2,9),grass,8,4);
+            CloudPine(V(-17,23,13),1.11f);
+            for(int i=-2;i<=2;i++)
+            {
+                var p=V(-15+i*3.8f,0,4+1.5f*Cos(i));
+                g.Tube(p-Up*2,p+Up*(5+i*.9f),4.3f,2.9f,cliff,7);
+                g.Oval(p+Up*(5+i*.9f),V(3.6f,1.1f,3.2f),Fade(grass,.79f),7,3);
+            }
+            for(int k=-1;k<=1;k+=2)
+                g.Box(V(-14+k*2,22,1),V(.59f,2,17),cedar);
+            g.Box(V(-14,21.73f,1),V(4,.31f,17),jade);
+            g.Quad(V(-16,21.81f,-7.52f),V(-12,21.81f,-7.52f),V(-13,15,-7.92f),V(-15,15,-7.92f),spray);
+            TeaHouse(point+turn*V(9,10.7f,12)*scale,.91f*scale);
+        }
+
+        /// <summary>Contour terraces recede up a looping stone bank. Each row has a flooded ledge and a rice berm.</summary>
+        void RiceSteps(Vector3 point,Quaternion turn,float scale)
+        {
+            g.At(point,turn,scale);
+            const int sides=23;
+            var water=Ink(0x54c1a5,Coat);
+            Vector3 Ring(float j,int i,float y)
+            {
+                float a=Tau*i/sides;
+                var d=Compass(a);
+                float r=(39-j*4.55f)*(1+.062f*Sin(a*3+j*.27f)+.047f*Cos(a*6));
+                return V(d.x*r,y,d.z*r*.79f+j*.73f);
+            }
+            for(int j=0;j<6;j++)
+            {
+                float h=2.3f+j*3.6f;
+                for(int i=0;i<sides;i++)
+                {
+                    var a=Ring(j,i,h);var b=Ring(j,i+1,h);
+                    var c=Ring(j+.27f,i+1,h);var d=Ring(j+.27f,i,h);
+                    var rice=Ink(j%3==2?0xe7bb39:j%3==0?0x8eca35:0x499842);
+                    g.Quad(a-Up*5,b-Up*5,b-Up*.65f,a-Up*.65f,Fade(rock,.72f+.18f*Sin(i*7)));
+                    g.Quad(a,b,c,d,rice);
+                    g.Quad(a,b,b-Up*.65f,a-Up*.65f,Fade(rice,.73f));
+                    if(j<5)
+                        g.Quad(d,c,Ring(j+1,i+1,h),Ring(j+1,i,h),j%2==0?water:Fade(rice,.82f));
+                    else g.Tri(d,c,Up*h,grass);
+                }
+            }
+            for(int k=-1;k<=1;k+=2)
+            {
+                var p=V(k*11,19,3);
+                CloudPine(p,1.28f);
+                CloudPine(p+V(k*5,-4,-3),.88f);
+            }
+            TeaHouse(point+turn*V(0,20,4)*scale,1.04f*scale);
+        }
+
+        /// <summary>Windswept cliff pine with a bent trunk and layered, asymmetrical needle pads.</summary>
+        void CloudPine(Vector3 foot,float scale)
+        {
+            var p=foot+V(.82f,4.23f,0)*scale;
+            var tip=p+V(-1.5f,4.8f,.75f)*scale;
+            g.Tube(foot-Up*scale,p,.56f*scale,.33f*scale,cedar,5,false);
+            g.Tube(p,tip,.34f*scale,.16f*scale,cedar,5,false);
+            for(int i=0;i<4;i++)
+            {
+                var stem=Vector3.Lerp(p,tip,i/3f);
+                var dir=Compass(i*2.34f+foot.x);
+                var top=stem+(dir*(3-i*.9f)+Up)*scale;
+                g.Tube(stem,top,.24f*scale,.12f*scale,cedar,4,false);
+                g.Oval(top,V(3.2f,1.33f,2.6f)*scale,Ink(i==3?0x83af31:i==1?0x24682b:0x164e35),6,3);
+            }
+        }
+
         void RiverGorge()
         {
             // Long open reaches alternate with short rock galleries and stepped cataracts.
@@ -23,7 +169,7 @@ namespace Tidebreak
                 var f=course.Frame(curtains[i],k*(31+29*size));
                 if(!Berth(f,27*size,43*size)) f=course.Frame(curtains[i],k*(45+31*size));
                 if(!Berth(f,27*size,43*size)) continue;
-                Fall(f.Pos,Quaternion.LookRotation(f.Right*k),size);
+                Fall(f.Pos,Quaternion.LookRotation(f.Right*k),size,i%4==0 || i==9 || i==15);
                 footprints.Add((f.Pos,46*size));
                 Flush("Cascade "+i);
             }
@@ -31,6 +177,21 @@ namespace Tidebreak
             {
                 StoneArch(s);
                 Flush("Karst arch "+s);
+            }
+            // Place the villages before the smaller islands so their boat landings remain open.
+            foreach(var (s,k,scale) in new[]{(116,-1,1.16f),(2_493,1,.89f),(4_426,-1,1.08f),(7_091,1,1f)})
+            {
+                var f=course.Frame(s,k*(27+35*scale));
+                if(!Reserve(f.Pos,35*scale)) continue;
+                Mill(f.Pos,Quaternion.LookRotation(f.Right*k),scale);
+                Flush("Irrigation mill "+s);
+            }
+            foreach(var (s,k) in new[]{(375,1),(1_594,1),(2_613,-1),(3_809,1),(5_176,-1),(6_185,1),(7_520,-1),(8_235,1)})
+            {
+                var f=course.Frame(s,k*77);
+                if(!Reserve(f.Pos,47)) continue;
+                RiceSteps(f.Pos,Quaternion.LookRotation(f.Right*k),1);
+                Flush("Rice terraces "+s);
             }
             for(int i=0;i<course.Length;i+=73)
             {
@@ -90,12 +251,22 @@ namespace Tidebreak
                     {
                         var p=ring[j];
                         var ledge=Fade(grass,R(.58f,.88f));
-                        g.Tri(p,ring[t],p-Up*h*R(.06f,.29f)+Compass(j*Tau/n)*r*.17f,ledge);
+                        // Grow moss down the actual rock face. A flat hanging triangle here can
+                        // project into the sky and look detached when seen across the valley.
+                        float drop=R(.06f,.29f);
+                        var outward=Compass((j+.5f)*Tau/n)*r*.013f;
+                        var foot=Vector3.Lerp(previous[j],previous[t],.34f);
+                        var tip=Vector3.Lerp(Vector3.Lerp(p,ring[t],.34f),foot,drop*3.2f);
+                        g.Tri(p+outward,ring[t]+outward,tip+outward,ledge);
                     }
                 }
                 (previous,ring)=(ring,previous);
             }
-            if(!close) return;
+            if(!close)
+            {
+                if(h<117) CloudPine(Up*h,Min(2.5f,r*.04f));
+                return;
+            }
             for(int i=0;i<8;i++)
             {
                 var dir=Compass(Tau*i/8);
@@ -105,16 +276,42 @@ namespace Tidebreak
                 g.Oval(p+Up*.9f,V(width,width*.63f,width),Fade(grass,R(.47f,.84f)),6,3);
                 var top=dir*r*.48f+Up*(h-.42f);
                 g.Oval(top,V(width*1.47f,width*1.16f,width*1.4f),Fade(grass,R(.55f,1.12f)),6,3);
-                if(i%3==0) Palm(top,Min(r*.49f,10));
+                if(i==0 && h>=24) CloudPine(top,Min(1.41f,r*.044f));
+                if(i==3 || i==6) Palm(top,Min(r*.49f,10));
             }
         }
 
         /// <summary>A lip, accelerating sheets of water, foaming plunge pool and a curtain of overhanging vines.</summary>
-        void Fall(Vector3 point,Quaternion turn,float scale)
+        void Fall(Vector3 point,Quaternion turn,float scale,bool upper=false)
         {
             WaterMist(point,turn,scale);
             g.At(point,turn,scale);
             g.Box(V(0,24,9),V(54,54,25),cliff);
+            if(upper)
+            {
+                // A narrow headfall fans out onto the shelf above the main curtain.
+                g.Tube(V(0,50,14),V(-3,90,14),17,12,cliff,11);
+                for(int k=-1;k<=1;k+=2)
+                {
+                    var p=V(14*k,92+8*k,12);
+                    g.Tube(V(19*k,48,13),p,10,8,rock,7);
+                    g.Oval(p,V(9,3,8),grass,9,4);
+                    CloudPine(p+Up*2,1.37f);
+                    g.Oval(V(13*k,52,4),V(8,2.5f,6),grass,8,4);
+                }
+                for(int i=-3;i<=3;i++)
+                {
+                    var a=V(i*2.45f-2,90.3f,9);
+                    var b=V(i*2.56f-2,90.4f,.5f);
+                    var c=V(i*2.47f-2,85,-4.9f+Sin(i*2));
+                    var d=V(i*3.1f,51,-7.4f+Sin(i*2));
+                    var w=Right*1.31f;
+                    g.Quad(a-w,a+w,b+w,b-w,jade);
+                    g.Quad(b-w,b+w,c+w,c-w,spray);
+                    g.Quad(c-w,c+w,d+w*1.32f,d-w*1.32f,i%3==1?jade:spray);
+                    g.Oval(d+Up*1.8f,V(3.4f,1.64f,3.1f),spray,7,4);
+                }
+            }
             for(int j=-4;j<=4;j++)
             {
                 bool outer=Abs(j)>2;
@@ -125,7 +322,18 @@ namespace Tidebreak
                 g.Oval(lip,V(9,4,8),Fade(grass,R(.62f,1)),7,4);
                 if(outer)
                 {
-                    Palm(lip,10);
+                    if(j==3 || j==-4) CloudPine(lip,1.64f);
+                    else Palm(lip,10);
+                    for(int pad=0;pad<3;pad++)
+                    {
+                        var ledge=V(j*7.5f,h*(.33f+pad*.22f),-10);
+                        g.Oval(ledge,V(5.68f,1.54f,5),Fade(grass,.54f+.18f*pad),7,3);
+                        for(int n=-2;n<=2;n++)
+                        {
+                            var a=ledge+V(n*1.66f,.6f,-3.8f);
+                            g.Tri(a-Right*.6f,a+Right*.65f,a+V(.75f,-4-2*Sin(n+j),-1),Ink(0x438534));
+                        }
+                    }
                     for(int i=0;i<5;i++)
                     {
                         var line=lip+V(i*2-4,0,-7);
@@ -157,7 +365,9 @@ namespace Tidebreak
                 {
                     float r=R(1.26f,3.71f);
                     var p=foot+V(R(-3,3),R(.55f,1.95f),R(-2,1));
-                    g.Oval(p,V(r,r*.83f,r*1.43f),j==0?spray:Ink(0xdbfff9),6,3);
+                    // Low overlapping fans break the base of the falling sheet without a wall of white blocks.
+                    p.y=(p.y-.8f)*.48f;
+                    g.Oval(p,V(r*1.19f,r*.38f,r*1.57f),j==0?spray:Ink(0xa8e4df,Cascade),7,4);
                 }
             }
             for(int k=-1;k<=1;k+=2)
@@ -168,12 +378,18 @@ namespace Tidebreak
         void FernBank(Vector3 point,Quaternion turn,float scale)
         {
             g.At(point,turn,scale);
-            for(int j=-2;j<=2;j++)
+            // Three richer clumps share one bank. Keep the smaller waterline stones irregular.
+            for(int j=-1;j<=1;j++)
             {
                 float h=2.42f+.83f*Sin(j*3.42f+point.z);
-                var p=V(j*4.3f,h*.31f,1.66f*Cos(j*2.37f));
+                var p=V(j*6.3f,h*.31f,1.66f*Cos(j*2.37f));
                 g.Oval(p,V(4.13f,h,3.93f),j%2==0?rock:cliff,7,4);
                 var bed=p+Up*h*.71f;
+                for(int n=-1;n<=1;n++)
+                {
+                    var chip=p+V(n*2.34f,-.53f,-3.24f+.68f*Cos(n+point.x));
+                    g.Tube(chip-Up*1.31f,chip+Up*(.86f+.65f*Sin(point.z+n)),1.68f,.76f,cliff,5);
+                }
                 g.Oval(bed,V(3.57f,.78f,3.4f),Ink(0x416f31),7,3);
                 for(int n=0;n<2;n++)
                 {
@@ -278,7 +494,11 @@ namespace Tidebreak
                     g.Beam(edge,other,.23f,.37f,signal);
                     var p=c+(d+r)*(.68f*w);
                     g.Tube(p-Up*4.82f,p+Up*1.21f,.28f,.25f,cedar,7);
-                    g.Box(c+d*w*.47f-Up*2.71f,rot*V(2.82f,3.66f,.25f),tile);
+                    g.Box(c+d*w*.47f-Up*2.71f,V(2.82f,3.66f,.25f),tile,rot);
+                    for(int u=-1;u<=1;u++)
+                        g.Box(c+d*(w*.47f+.16f)-Up*2.46f+r*.84f*u,V(.61f,1.72f,.13f),amber,rot);
+                    g.Beam(corner,shoulder,.31f,.31f,Ink(0x348583));
+                    g.Beam(p-Up*3.51f,c+(d-r)*(.68f*w)-Up*3.51f,.15f,.18f,cedar);
                     g.Oval(c+(d+r)*w*.85f,V(.55f,.88f,.55f),amber,7,4);
                 }
             }

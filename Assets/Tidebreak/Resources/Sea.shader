@@ -19,6 +19,8 @@ Shader "Tidebreak/Channel"
                 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
             #endif
             sampler2D _SeaMirror;
+            sampler2D _ShoreField;
+            float4 _ShoreUV; // Inverse extents and bias of the current coast in XZ.
             float4 _Ocean; // ripples, camera depth, breaking crests, transmission
             float4 _SeaOptics; // caustics, shoreline foam, native and procedural refraction
 
@@ -144,11 +146,24 @@ Shader "Tidebreak/Channel"
                 floorShift+=_SeaOptics.w*nearField*(bent.xz*.83+grad*3.6);
                 float2 shelf=tex2D(_BreakNoise,(i.ws.xz+floorShift)*.0046+slope*.021).rg;
                 float shoal=smoothstep(.21,.79,.76*shelf.r+.24*shelf.g);
-                float bottom=max(shoal,1-smoothstep(.25,4.4,path));
+                // Stay in world space while the menu current scrolls and the grid follows the camera.
+                float bank=0;
+                if(_ShoreUV.x>0)
+                {
+                    float2 uv=i.ws.xz*_ShoreUV.xy+_ShoreUV.zw;
+                    float2 edge=min(uv,1-uv);
+                    bank=tex2D(_ShoreField,uv).r*smoothstep(0,.018,min(edge.x,edge.y));
+                    bank*=1-smoothstep(96,224,dist);
+                }
+                float shallows=bank*_Ocean.w;
+                float bottom=max(max(shoal,shallows),1-smoothstep(.25,4.4,path));
                 float passage=_Ocean.w*nearField*(1-fresnel);
                 float sunlight=saturate(_SunVector.y*1.55+.13);
                 float body=.26+.44*shoal+.18*i.ws.y+.14*(swell.r+chop.g-1)+.11*nearField;
                 body+=passage*(.27*bottom-.095);
+                // Pale sand and broken ice transmit more light than concrete or volcanic banks.
+                float pale=_Motion.w<.5 || abs(_Motion.w-2)<.5 || abs(_Motion.w-4)<.5 ? 1:0;
+                body+=shallows*(.08+.29*pale+.19*swell.g);
                 float3 col=lerp(_SeaDeep.rgb,_SeaLight.rgb,saturate(body-.22*fresnel));
 
                 if(_SeaOptics.x>.5)
@@ -188,6 +203,20 @@ Shader "Tidebreak/Channel"
                     foam=saturate(shore*(.14+.59*froth+.21*pulse*froth)+crest*crest*.57*froth*lerp(1,.45,_Motion.z));
                     foam*=detail*nearField;
                     col=lerp(col,lerp(_Horizon.rgb,float3(.93,.99,1),.64),foam);
+                }
+
+                if(_SeaOptics.y>.5 && bank>.01)
+                {
+                    // A moving swash and receding broken lace, independently of screen-space depth.
+                    float crest=bank+.10*i.ws.y+.15*(swell.g-.5)+.09*(chop.g-.5);
+                    float phase=crest*9.7-_WeatherWind.w*1.71+swell.r*2.4;
+                    float swash=smoothstep(.56,.90,crest+.069*sin(phase));
+                    float skirts=smoothstep(.19,.59,crest)*smoothstep(.26,.9,sin(phase));
+                    float holes=smoothstep(.38,.72,.52*chop.g+.29*ripple.r+.19*fine.g);
+                    float surf=saturate((.84*swash+.53*skirts)*(.32+.93*holes));
+                    surf*=1-smoothstep(.39,1.85,span);
+                    foam=max(foam,surf);
+                    col=lerp(col,lerp(_SeaLight.rgb,float3(.94,1,1),.79),surf);
                 }
 
                 float2 relative=i.ws.xz-_Hull.xy;

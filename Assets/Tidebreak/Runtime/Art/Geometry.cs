@@ -10,7 +10,7 @@ namespace Tidebreak
     internal sealed class Geo
     {
         public const float Tau=PI*2;
-        public const byte Matte=0, Limestone=13, Corrugated=20, Volcanic=34, Glacier=44, Alloy=60, Coat=115, Glass=180, Windows=200, Cascade=211, Lava=233, Glow=245;
+        public const byte Matte=0, Beach=6, Limestone=13, Corrugated=20, CoastalRock=26, Volcanic=34, Glacier=44, Alloy=60, Coat=115, Glass=180, Windows=200, Cascade=211, Lava=233, Glow=245;
         public static readonly Vector3 Up=Vector3.up, Right=Vector3.right, Fwd=Vector3.forward;
         public static readonly Quaternion Q=Quaternion.identity;
         public readonly List<Vector3> Points=new();

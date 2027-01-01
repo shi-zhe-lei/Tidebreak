@@ -54,10 +54,39 @@ namespace Tidebreak.Tests
             }
         }
 
+        [Test]
+        public void ShorelineIgnoresDryMeshesAndCombinesOverlappingWaterlines()
+        {
+            var field=new Shoreline(new Course(0),true);
+            Assert.IsTrue(field.Intersects(new Bounds(Vector3.zero,Vector3.one)));
+            Assert.IsFalse(field.Intersects(new Bounds(Vector3.up,Vector3.one)));
+            Assert.IsFalse(field.Intersects(new Bounds(Vector3.down,Vector3.one)));
+            Assert.IsFalse(field.Intersects(new Bounds(Vector3.left*900,Vector3.one)));
+            var g=new Geo();
+            var a=new Vector3(-8,-1,0);
+            var b=new Vector3(8,-1,0);
+            g.Tri(a,b,Vector3.up,Color.white);
+            g.Tri(a,b,Vector3.down,Color.white);
+            field.Trace(g);
+            Assert.AreEqual(1,field.Segments);
+            var first=field.Raster();
+            var uv=field.Transform;
+            int centre=Mathf.FloorToInt(uv.w*field.Height)*field.Width+Mathf.FloorToInt(uv.z*field.Width);
+            Assert.AreEqual(255,first[centre]);
+            Assert.That(first[centre+8*field.Width],Is.InRange(1,254));
+            Assert.AreEqual(0,first[centre+21*field.Width]);
+            field.Trace(g);
+            Assert.IsTrue(System.Linq.Enumerable.SequenceEqual(first,field.Raster()));
+        }
+
         /// <summary>Probe the actual scenery at water level and through the space above a jumping pilot.</summary>
+        [TestCase(0,"Hillside quarter","Fishing harbour")]
         [TestCase(1,"Sun collector","Lava delta")]
         [TestCase(2,"Blue ice vault 17","Polar observatories")]
-        public void NewCrossingsKeepTheWholeRaceChannelOpen(int id,string crossing,string shore)
+        [TestCase(3,"Harbour radar","Dock basin 2")]
+        [TestCase(4,"Bamboo water wheel","Cascade 0")]
+        [TestCase(5,"Signal towers","Night gardens")]
+        public void NewCrossingsKeepTheWholeRaceChannelOpen(int id,string crossing,string landmark)
         {
             var track=new Course(id);
             var root=new GameObject("Clearance");
@@ -67,7 +96,20 @@ namespace Tidebreak.Tests
                 coast.Tick(4);
                 var scenery=root.transform.GetChild(0);
                 Assert.IsNotNull(scenery.Find(crossing));
-                Assert.IsNotNull(scenery.Find(shore));
+                Assert.IsNotNull(scenery.Find(landmark));
+                var shore=coast.Banks;
+                Assert.Greater(shore.Segments,100);
+                Assert.LessOrEqual(shore.Width*shore.Height,1_536*1_536);
+                byte[] map=shore.Raster();
+                var uv=shore.Transform;
+                Assert.IsTrue(System.Array.Exists(map,value=>value==255));
+                for(int s=0;s<track.Length;s+=3)
+                {
+                    var p=track.Path[s];
+                    int x=Mathf.FloorToInt((p.x*uv.x+uv.z)*shore.Width);
+                    int y=Mathf.FloorToInt((p.z*uv.y+uv.w)*shore.Height);
+                    if(map[y*shore.Width+x]!=0) Assert.Fail($"Shore mask across centre at {s} m");
+                }
                 int faces=0;
                 var parts=scenery.GetComponentsInChildren<MeshFilter>();
                 foreach(var part in parts) faces+=(int)part.sharedMesh.GetIndexCount(0)/3;

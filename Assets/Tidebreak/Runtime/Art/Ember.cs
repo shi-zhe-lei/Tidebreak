@@ -40,6 +40,13 @@ namespace Tidebreak
                 LavaShelf(f.Pos,Quaternion.LookRotation(f.Right*k),size);
                 Flush("Lava delta");
             }
+            foreach(var (s,k,size) in new[]{(91,1,1f),(1_848,-1,1.24f),(4_384,1,.96f)})
+            {
+                var f=course.Frame(s,k*(28+25*size));
+                if(!Reserve(f.Pos,25*size)) continue;
+                DrillJetty(f.Pos,Quaternion.LookRotation(f.Right*k),size);
+                Flush("Geothermal jetty");
+            }
             // On an outside bank the cone remains in front of the pilot throughout the turn.
             foreach(float s in new[]{.157f,.434f,.558f,.829f})
             {
@@ -90,6 +97,7 @@ namespace Tidebreak
             LavaShelf(V(-42,0,124),Quaternion.Euler(0,-23,0),.87f);
             PowerPlant(V(50,0,124),Quaternion.Euler(0,29,0),.82f);
             HeatMain(V(4,0,200),Q,true,0);
+            DrillJetty(V(92,0,181),Quaternion.Euler(0,32,0),1.17f);
             BasaltStack(V(67,0,67),27,14);
             BasaltStack(V(-40,0,62),20,8);
         }
@@ -108,6 +116,16 @@ namespace Tidebreak
                 var p=Compass(a)*(d*r);
                 var tip=p+Up*top+Fwd*(.045f*r);
                 var c=Blend(Basalt,Scoria,R(.04f,.48f));
+                if(r<=27 && top>6 && i%3!=1)
+                {
+                    RiftColumn(p,tip,radius,c,i);
+                    continue;
+                }
+                if(i>5 && r<=27)
+                {
+                    var toe=Compass(a+.26f)*(.86f*r);
+                    g.Tube(toe-Up,toe+Up*(radius*.66f),radius*.49f,radius*.31f,Fade(c,.74f),5);
+                }
                 g.Tube(p-Up,tip,radius,.89f*radius,c,6,false);
                 g.Tube(tip,tip+Up*Min(.9f,.085f*top),.89f*radius,.76f*radius,Fade(c,1.4f),6);
             }
@@ -160,6 +178,19 @@ namespace Tidebreak
             }
             g.Box(V(0,14,1),V(26,34,17),Scoria);
             g.Box(V(0,6,-7),V(24,16,10),Basalt);
+            // Smaller ledges split the incandescent flow into thin secondary spills.
+            for(int k=-1;k<=1;k+=2)
+            {
+                var p=V(18*k,0,-16);
+                float h=k<0?16:9;
+                g.Tube(p-Up,p+Up*h,4.74f,4.33f,Basalt,7);
+                var a=p+V(0,h+.36f,1);
+                var b=p+V(k,h+.15f,-5.13f);
+                var c=p+V(k*1.36f,-.55f,-7.73f);
+                g.Quad(b-Right*1.69f,b+Right*1.69f,a+Right*1.44f,a-Right*1.44f,Magma);
+                g.Quad(c-Right*2.1f,c+Right*2.1f,b+Right*1.69f,b-Right*1.69f,Magma);
+                g.Tube(c-Up,c+Up*1.65f,2.48f,1.28f,Scoria,6);
+            }
             // A single unfolding V coordinate carries the incandescent seams across both lips.
             WaterMist(position,rotation,scale);
             var shelf=new[]{V(0,31.52f,5),V(0,31.8f,-8.1f),V(0,29,-9.8f),V(0,15,-10.6f),
@@ -226,6 +257,7 @@ namespace Tidebreak
                 g.Tube(elbow+Fwd*2,elbow+Fwd*3,1.2f,1.2f,amber,8);
             }
             var centre=V(-12,0,-12);
+            ServiceGallery(centre);
             g.Box(centre+Up*7,V(26,7,10),signal);
             g.Box(centre+Up*11,V(27,3.5f,11),glass);
             g.Box(centre+Up*13,V(28,.9f,12),cream);
@@ -236,6 +268,124 @@ namespace Tidebreak
                 var pole=centre+V(-9+j*4,13,1);
                 g.Tube(pole,pole+Up*8,.13f,.08f,slate,6);
                 g.Tube(pole+Up*8,pole+Up*8.58f,.16f,.16f,barrel,6);
+            }
+        }
+
+        /// <summary>Two lattice derricks flank the geothermal inlet. The sheaves lift a travelling block on four falls.</summary>
+        void DrillJetty(Vector3 point,Quaternion rotation,float size)
+        {
+            g.At(point,rotation,size);
+            g.Box(Up*3,V(34,2.5f,32),darkSea);
+            g.Box(Up*4.21f,V(35,.46f,32.8f),Porcelain);
+            for(int k=-1;k<=1;k+=2)
+            {
+                for(int j=-2;j<=2;j++)
+                {
+                    var p=V(j*7.32f,0,k*14);
+                    g.Tube(p-Up*2,p+Up*2.5f,1.42f,1.18f,slate,7);
+                    g.Tube(p+Up*.89f,p+Up*1.35f,1.41f,1.33f,amber,7);
+                }
+                var wall=V(k*15.5f,0,0);
+                g.Tube(wall+Up*6-Fwd*13,wall+Up*6+Fwd*14,1.38f,1.38f,Copper,8);
+                for(int j=-2;j<=2;j++)
+                {
+                    var p=wall+Up*6+Fwd*(j*5);
+                    g.Tube(p-Fwd*.31f,p+Fwd*.31f,1.58f,1.58f,cream,8);
+                }
+                g.Box(V(k*10,8,2),V(5,7.3f,17),signal);
+                g.Box(V(k*10,10,2),V(5.46f,1.89f,17.2f),glass);
+                g.Box(V(k*10,11.65f,2),V(5.6f,.55f,17.4f),Porcelain);
+            }
+            Vector3 Corner(int i,int tier)=>Compass(i*PI*.5f+PI*.25f)*(9.7f-tier*.98f)+Up*(4.3f+6*tier);
+            for(int j=0;j<4;j++)
+            {
+                g.Beam(Corner(j,0),Corner(j,7),1.16f,1.16f,signal);
+                for(int i=0;i<7;i++)
+                {
+                    var a=Corner(j,i); var b=Corner(j+1,i);
+                    g.Beam(a,b,.47f,.47f,Porcelain);
+                    g.Beam(a,Corner(j+1,i+1),.35f,.35f,slate);
+                    g.Beam(b,Corner(j,i+1),.35f,.35f,slate);
+                }
+            }
+            g.Box(Up*46,V(7,1.26f,7),darkSea);
+            g.Box(Up*46.71f,V(7.1f,.26f,7.1f),gold);
+            g.Arc(Up*49,3.1f,.63f,1.85f,0,Tau,18,signal);
+            g.Tube(V(0,49,-1),V(0,49,1),1,1,amber,9);
+            for(int i=0;i<6;i++)
+                g.Beam(Up*49,Up*49+Quaternion.Euler(0,0,i*60)*Up*3,.26f,.26f,slate);
+            for(int j=0;j<4;j++)
+            {
+                var p=Compass(j*PI*.5f)*1.25f;
+                g.Tube(p+Up*4,p+Up*46,.112f,.099f,ink,5);
+            }
+            var m=new Geo();
+            m.Tube(-Up*3,Up*3,1.66f,1.66f,Copper,10);
+            for(int j=-1;j<=1;j+=2)
+                m.Tube(Up*(j*2.48f-.28f),Up*(j*2.48f+.28f),1.83f,1.83f,amber,10);
+            var block=Moving(m,"Travelling block",point+Up*size*21,rotation,size);
+            motion.Add(t=>block.position=point+Up*(size*(22+12*Sin(.57f*t))));
+        }
+
+        /// <summary>Walkway and ventilation flues along the exchanger control room.</summary>
+        void ServiceGallery(Vector3 centre)
+        {
+            g.Box(centre+V(0,9,-6.31f),V(28,.44f,2.1f),slate);
+            g.Box(centre+V(0,10.48f,-7.31f),V(28,.14f,.14f),amber);
+            for(int j=-6;j<=6;j++)
+            {
+                var p=centre+V(j*2.21f,9,-7.31f);
+                g.Box(p+Up*.72f,V(.137f,1.51f,.137f),cream);
+                if(j%2==0) g.Beam(p,p+V(0,-2,2.5f),.22f,.22f,slate);
+            }
+            for(int k=-1;k<=1;k+=2)
+            {
+                var end=centre+Right*k*13;
+                for(int j=-2;j<=2;j++)
+                {
+                    g.Box(end+V(k*.73f,11,j*1.94f),V(.33f,3.67f,.26f),slate);
+                    g.Box(end+V(k*.27f,6.92f,j*1.68f),V(.68f,2.17f,1.26f),ink);
+                }
+                for(int j=0;j<3;j++)
+                    g.Box(end+V(k*.72f,6.19f+j*.71f,0),V(.57f,.18f,8.57f),Porcelain);
+                var pipe=V(k*28,4.94f,0);
+                for(int j=0;j<3;j++)
+                {
+                    float y=4.9f+j*1.61f;
+                    var p=V(pipe.x,y,0);
+                    g.Tube(p-Fwd*17,p+Fwd*15,.63f,.63f,Copper,8);
+                    g.Tube(p+Fwd*15,p+Fwd*15-Up*(y-3),.63f,.63f,Copper,8);
+                    g.Tube(p-Fwd*17,p-Fwd*17-Up*(y-3),.63f,.63f,Copper,8);
+                }
+                for(int j=-2;j<=2;j++)
+                    g.Box(pipe+V(0,1.18f,j*6),V(1.64f,4.55f,.62f),slate);
+            }
+            for(int j=0;j<3;j++)
+            {
+                var unit=centre+V(2+j*3.8f,13.83f,0);
+                g.Box(unit,V(3.3f,1.41f,4),slate);
+                g.Tube(unit+Up*.71f,unit+Up*1.06f,1.37f,1.37f,Copper,12);
+                g.Tube(unit+Up*1.07f,unit+Up*1.14f,.98f,.98f,ink,12);
+            }
+        }
+
+        /// <summary>Cooling fractures shift the strata of close columns. Broken seams stop below their crust.</summary>
+        void RiftColumn(Vector3 p,Vector3 tip,float radius,Color32 tint,int column)
+        {
+            var delta=tip-p;
+            var shift=Compass(column*2.51f)*(radius*.17f);
+            var cut=p+delta*(.37f+.21f*Sin(column*5.7f));
+            var rim=tip+shift;
+            g.Tube(p-Up,cut,radius,radius*.98f,tint,6,false);
+            g.Tube(cut,cut+Up*.43f+shift,radius*.98f,radius*.87f,Fade(tint,.6f),6,false);
+            g.Tube(cut+Up*.43f+shift,rim,radius*.96f,radius*.81f,Fade(tint,1.14f),6);
+            g.Tube(rim,rim+Up*.58f,radius*.82f,radius*.71f,Fade(tint,1.46f),6);
+            for(int j=0;j<6;j+=2)
+            {
+                var a=Compass(j*PI/3);
+                var b=Compass((j+1)*PI/3);
+                g.Tri(rim+a*radius*.81f,rim+b*radius*.81f,
+                      rim+(a+b)*radius*.53f-delta*.29f,Fade(tint,.79f));
             }
         }
 
@@ -294,6 +444,11 @@ namespace Tidebreak
                 var c=hub+Fwd*(j*4);
                 g.Arc(c,36,4,2,-.26f,PI+.26f,42,Porcelain);
                 g.Arc(c,32,.47f,2,-.26f,PI+.26f,42,gold);
+                for(int m=0;m<44;m++)
+                {
+                    var q=Quaternion.Euler(0,0,(m+.5f)*180/44-90);
+                    g.Box(c+q*Up*34+Fwd*(j*1.35f),V(1.82f,.42f,.22f),m%2==0?gold:ink,q);
+                }
                 g.Arc(c+Fwd*(j*1.1f),35,1.8f,.42f,-.26f,PI+.26f,42,Copper);
             }
             for(int j=0;j<=22;j++)
@@ -303,6 +458,11 @@ namespace Tidebreak
                 g.Box(p,V(.91f,5,11),slate,q);
                 if(j%2!=0) continue;
                 g.Box(hub+q*Up*41,V(4.8f,10,6),signal,q);
+                g.Box(hub+q*Up*40,V(3.91f,7.2f,6.28f),slate,q);
+                for(int u=-2;u<=2;u++)
+                    g.Box(hub+q*Up*(40+1.26f*u),V(3.26f,.66f,6.52f),u==0?gold:Copper,q);
+                for(int k=-1;k<=1;k+=2)
+                    g.Beam(hub+q*V(k*1.8f,42,0),hub+q*V(k*5,34,0),.61f,1.19f,Porcelain);
                 g.Box(hub+q*Up*45,V(5.1f,1.46f,6.34f),amber,q);
             }
             var mirrors=new Geo();

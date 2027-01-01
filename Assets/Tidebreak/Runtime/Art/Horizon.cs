@@ -21,6 +21,10 @@ namespace Tidebreak
         readonly Volume grade;
         readonly CameraFinish finish;
         readonly SeaEffects seaEffects=new();
+        Shoreline banks;
+        Texture2D footprint;
+        internal bool HasShoreField=>footprint!=null;
+        static readonly int ShoreField=Shader.PropertyToID("_ShoreField"),ShoreUV=Shader.PropertyToID("_ShoreUV");
         readonly ScreenPass optics=new();
         readonly Atmosphere atmosphere;
         readonly HarbourProbe probe;
@@ -176,8 +180,14 @@ namespace Tidebreak
         }
 
         /// <summary>Coordinate the reflected sky, water colour, rim light and visibility for the course.</summary>
-        public void SetScene(int id)
+        public void SetScene(int id,Shoreline bank=null)
         {
+            if(banks!=bank)
+            {
+                ReleaseBanks();
+                banks=bank;
+                UpdateBanks();
+            }
             scene=id;
             probe.SetScene(id);
             if(id==0)
@@ -277,12 +287,41 @@ namespace Tidebreak
             ApplyEffects(reflect);
         }
 
+        void ReleaseBanks()
+        {
+            if(footprint)
+            {
+                sea.SetTexture(ShoreField,null);
+                sea.SetVector(ShoreUV,Vector4.zero);
+                SeaEffects.Release(footprint);
+                footprint=null;
+            }
+        }
+
+        /// <summary>Build one single-channel distance mask per active coast. Low presets use the existing water path.</summary>
+        void UpdateBanks()
+        {
+            if(banks==null || banks.Segments==0 || !options.Enabled(Effect.ShoreFoam) && !options.Enabled(Effect.Transparency))
+            {
+                ReleaseBanks();
+                return;
+            }
+            if(footprint || !SystemInfo.SupportsTextureFormat(TextureFormat.R8)) return;
+            footprint=new Texture2D(banks.Width,banks.Height,TextureFormat.R8,true,true)
+                {name="Wet banks",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
+            footprint.SetPixelData(banks.Raster(),0);
+            footprint.Apply(true,true);
+            sea.SetVector(ShoreUV,banks.Transform);
+            sea.SetTexture(ShoreField,footprint);
+        }
+
         void ApplyEffects(bool reflect=true)
         {
             bool On(Effect e)=>options.Enabled(e);
             float Flag(Effect e)=>On(e)?1:0;
             int detail=Preferences.Mac && quality==2?1:Clamp(quality,1,3);
             seaEffects.Configure(options,detail);
+            UpdateBanks();
             data.requiresDepthTexture=!Preferences.Web && (On(Effect.Transparency) || On(Effect.ShoreFoam) ||
                 On(Effect.Refraction) || On(Effect.Occlusion) || On(Effect.Contact) || On(Effect.Indirect) ||
                 On(Effect.SSR) || On(Effect.Depth) || !options.LessMotion && (On(Effect.Flare) || On(Effect.Motion)) || aa==6 || up is >=2 and <=5 || up==7 || generate);
@@ -522,6 +561,7 @@ namespace Tidebreak
         internal void ReleaseEffects()
         {
             StopPresentation();
+            ReleaseBanks();banks=null;
             probe.Dispose();atmosphere.Dispose();seaEffects.Dispose();
             finish.Dispose();hud?.Dispose();optics.Dispose();
         }

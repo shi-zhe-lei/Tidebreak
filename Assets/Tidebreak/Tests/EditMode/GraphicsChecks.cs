@@ -36,6 +36,16 @@ namespace Tidebreak.Tests
             finally { Object.DestroyImmediate(low);Object.DestroyImmediate(high); }
         }
 
+        [Test]
+        public void ChartKeepsSixNativePostcardsWithoutPowerOfTwoResampling()
+        {
+            var chart=Resources.Load<Texture2D>("Coasts");
+            Assert.IsNotNull(chart);
+            Assert.AreEqual(2*512,chart.width);
+            Assert.AreEqual(3*256,chart.height);
+            Assert.Greater(chart.mipmapCount,1);
+        }
+
         [TestCase("Sea")]
         [TestCase("Sky")]
         [TestCase("Surface")]
@@ -233,8 +243,22 @@ namespace Tidebreak.Tests
             {
                 var track=new Course(id);
                 ocean=new Horizon(lens,prefs);
-                ocean.SetScene(id);
                 var coast=new Coast(root.transform,track,Material("Surface"),false);
+                ocean.SetScene(id,coast.Banks);
+                if(SystemInfo.SupportsTextureFormat(TextureFormat.R8))
+                {
+                    Assert.IsTrue(ocean.HasShoreField);
+                    prefs.GraphicsLevels[(int)Effect.ShoreFoam]=1;
+                    ocean.PreviewQuality(3);
+                    Assert.IsTrue(ocean.HasShoreField,"Shallows still use the waterline");
+                    prefs.GraphicsLevels[(int)Effect.Transparency]=1;
+                    ocean.PreviewQuality(3);
+                    Assert.IsFalse(ocean.HasShoreField);
+                    prefs.GraphicsLevels[(int)Effect.ShoreFoam]=0;
+                    ocean.PreviewQuality(3);
+                    Assert.IsTrue(ocean.HasShoreField,"Shore foam works on opaque water");
+                    prefs.GraphicsLevels[(int)Effect.Transparency]=0;
+                }
                 const float time=5.4f;
                 coast.Tick(time);
                 var frame=track.Frame(fraction*track.Length);

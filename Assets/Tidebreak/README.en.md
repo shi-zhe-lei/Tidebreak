@@ -82,6 +82,12 @@ In 1.6.4, [WakePath](Runtime/Art/WakePath.cs) records recent water contact for e
 
 [Atlas](Runtime/Interface/Atlas.cs) draws real course splines, distances and mark counts. Courses 1–3 form the Classic Cup and 4–6 form the Voyage Cup. A cup cycles through its group starting at the selected stop. Each long course has named sectors and a dedicated soundtrack. [Port](Runtime/Art/Port.cs), [Gorge](Runtime/Art/Gorge.cs) and [City](Runtime/Art/City.cs) build the scenery. [Transit](Runtime/Art/Transit.cs) moves vehicles along routes. Static scenery uses spatial batches. Changing course releases the previous coast's meshes and materials.
 
+### Six waterfronts in 1.10.0
+
+[Azure](Runtime/Art/Azure.cs), [Ember](Runtime/Art/Ember.cs), [Polar](Runtime/Art/Polar.cs), [Harbour](Runtime/Art/Port.cs), [Jade](Runtime/Art/Gorge.cs) and [Neon](Runtime/Art/City.cs) generate distinct shore districts, landscapes and home views. [Finish decorations](Runtime/Art/RaceColours.cs) share the timing beam's camera fade. Moving details follow the course clock. Static details are batched by sector. Routes, collisions, record keys, reference runs and protocol v5 are unchanged.
+
+[Shoreline](Runtime/Art/Shoreline.cs) extracts mean waterline segments from static geometry before mesh upload. Bounds reject dry, submerged and distant batches. Race furniture, moving craft and buoys are excluded. When shore foam or transmission is enabled, [Horizon](Runtime/Art/Horizon.cs) combines segments into a single R8 mask up to 1,536 pixels on the long edge. Changing scenes or disabling both effects releases it. Segments remain available for mid-race changes. The [water shader](Resources/Sea.shader) samples the mask in world space for shallow water and receding foam. Devices without R8 support retain the previous water path. This distance estimate is unsuitable for depth measurement or collision.
+
 ### Classic Cup redesign in 1.9.0
 
 [Ember Strait](Runtime/Art/Ember.cs) places its pipe bridges, rotating Sun Ring and lava falls by lap fraction. [Polar Sound](Runtime/Art/Polar.cs) sweeps the ice vault around the course and locates its portals and skylights from three arch positions. Both reserve landmark footprints before scattering basalt columns, ice shelves and floes. The [surface shader](Resources/Surface.shader) uses world coordinates for continuous strata and a separate flow along the lava shelf. [Steam](Resources/Mist.shader) follows race time when scrubbing a replay.

@@ -31,9 +31,16 @@ namespace Tidebreak
             Site(.809f,-1,39,(p,q)=>Icebreaker(p,q*Quaternion.Euler(0,180,0)));
             Flush("Survey vessel");
             Site(.953f,-1,28,(p,q)=>SkyEye(p,q*Quaternion.Euler(0,119,0)));
-            Site(.965f,1,35,WinterLab);
+            Site(.965f,1,35,(p,q)=>WinterLab(p,q*Quaternion.Euler(0,180,0)));
             Flush("Night watch");
             IceCavern();
+            int habitat=0;
+            foreach(float t in new[]{.085f,.198f,.285f,.364f,.571f,.657f,.73f,.846f,.896f})
+            {
+                int k=habitat++%2==0?1:-1;
+                Site(t,k,11,(p,q)=>SealColony(p,q*Quaternion.Euler(0,k*52,0)));
+                Flush("Seal bank "+habitat);
+            }
 
             for(int i=0;i<84;i++)
             {
@@ -75,13 +82,137 @@ namespace Tidebreak
                 Ridge(V(i*92,0,R(340,518)),R(68,162),R(57,218));
             SkyEye(V(42,0,131),Quaternion.Euler(0,-156,0));
             WinterLab(V(-62,0,145),Quaternion.Euler(0,-60,0));
-            Icebreaker(V(9,0,79),Quaternion.Euler(0,115,0));
+            Icebreaker(V(11,0,87),Quaternion.Euler(0,115,0));
+            SealColony(V(22,0,54),Quaternion.Euler(0,22,0));
             for(int k=-1;k<=1;k+=2)
             {
                 Serac(V(112*k,0,97),42,65,true);
                 for(int i=0;i<8;i++)
                     Serac(V(k*R(27,83),0,R(30,45)),R(3,8),R(1,3),false);
             }
+        }
+
+        /// <summary>A haul-out site on low pack ice, away from the beacons used for the timing challenge.</summary>
+        void SealColony(Vector3 point,Quaternion rotation)
+        {
+            Serac(point,10,1.28f,false);
+            g.At(point,rotation);
+            void Seal(float x,float z,float yaw,float size,bool pup)
+            {
+                var q=Quaternion.Euler(0,yaw,0);
+                var body=Ink(pup?0xe6eeec:0x456082,Coat);
+                Vector3 P(float u,float v,float w)=>V(x,1.27f,z)+q*V(u,v,w)*size;
+                g.Oval(P(0,.38f,0),V(.68f,.64f,1.48f)*size,body,8,4,q);
+                g.Tube(P(0,.44f,.76f),P(0,1.42f,1.22f),.62f*size,.4f*size,body,8,false);
+                g.Oval(P(0,1.49f,1.22f),Vector3.one*.5f*size,body,8,5);
+                g.Oval(P(0,1.39f,1.61f),V(.35f,.26f,.27f)*size,rock,6,4,q);
+                g.Oval(P(0,1.48f,1.83f),Vector3.one*.12f*size,ink,5,3);
+                for(int k=-1;k<=1;k+=2)
+                {
+                    g.Oval(P(k*.28f,1.59f,1.61f),Vector3.one*.089f*size,ink,5,3);
+                    g.Oval(P(k*.75f,.16f,.1f),V(.28f,.12f,.72f)*size,body,6,3,q*Quaternion.Euler(0,-k*34,0));
+                    g.Oval(P(k*.28f,.22f,-1.47f),V(.25f,.17f,.62f)*size,body,6,3,q*Quaternion.Euler(0,-k*21,0));
+                }
+            }
+            Seal(-2,-.7f,143,1.56f,false);
+            Seal(2,-.9f,-128,1.4f,false);
+            Seal(.3f,-2.9f,-45,.86f,true);
+        }
+
+        /// <summary>Split blue ice prisms rooted in the wall, with a dim inner face and a narrow luminous seam.</summary>
+        void CrystalShelf(Vector3 foot,Vector3 axis,Vector3 along,float level)
+        {
+            var shelf=foot+axis*.8f;
+            g.Oval(shelf,V(3.3f,2.6f,4.5f),Ink(0x487ab0,Glacier),8,4,Quaternion.LookRotation(along));
+            for(int j=-3;j<=3;j++)
+            {
+                float h=level*(1+.31f*Sin(j*13.73f+foot.x)-.17f*Abs(j));
+                var root=shelf+along*j*1.1f;
+                var ridge=root+Up*h*.69f+along*(j*.88f)-axis*(1.09f+.67f*Cos(j*2));
+                var tip=ridge+(ridge-root)*.42f;
+                float radius=.52f+h*.084f;
+                for(int i=0;i<5;i++)
+                {
+                    Vector3 Facet(int m)=>Compass(m*Tau/5)*radius;
+                    var a=Facet(i);var b=Facet(i+1);
+                    var p=ridge+a*.77f;var q=ridge+b*.77f;
+                    g.Quad(root+a,root+b,q,p,Ink(i%2==0?0x4586e7:0x6ad4ff,Glacier));
+                    g.Tri(p,q,tip,i==1?Ink(0x4eabff,Glow):cliff);
+                    if(i==3) g.Tri(root+a-axis*.04f,p-axis*.04f,Vector3.Lerp(p,q,.16f)-axis*.04f,aqua);
+                }
+            }
+        }
+
+        /// <summary>Snow-covered stairway to the sampling pier, with fenders and an articulated launch crane.</summary>
+        void LaunchPier()
+        {
+            g.Box(V(19,1.2f,0),V(11,2,42),slate);
+            g.Box(V(19,2.23f,0),V(11,.19f,42),rock);
+            for(int j=-3;j<=3;j++)
+            {
+                g.Box(V(24.6f,.91f,6*j),V(.65f,3.6f,1.4f),ink);
+                g.Box(V(24.6f,1.71f,6*j),V(.69f,.37f,1.44f),amber);
+                g.Tube(V(22,-2,6*j),V(22,3.1f,6*j),.48f,.48f,marine,7);
+            }
+            for(int j=0;j<11;j++) g.Box(V(14.39f+.66f*j,6.08f-j*.36f,-14),V(.75f,.4f,3.38f),cream);
+            for(int k=-1;k<=1;k+=2)
+            {
+                g.Beam(V(14,7.4f,-14+k*1.6f),V(21.4f,3.57f,-14+k*1.6f),.12f,.12f,amber);
+                for(int j=0;j<=2;j++)
+                    g.Box(V(14+j*3.6f,5.87f-j*1.43f,-14+k*1.6f),V(.14f,3.32f,.14f),marine);
+            }
+            g.Tube(V(19,2,13),V(19,8,13),1.47f,1.18f,signal,9);
+            g.Tube(V(19,7,13),V(19,8,13),1.64f,1.64f,ink,9);
+            var joint=V(23,14,10);var hook=V(30,11,7);
+            g.Beam(V(19,8,13),joint,1.34f,1.36f,signal);
+            g.Beam(joint,hook,1,1.06f,signal);
+            g.Beam(V(19,6,13),V(26,12.6f,8.6f),.41f,.55f,slate);
+            g.Tube(hook,hook-Up*7,.097f,.097f,ink,5,false);
+            g.Oval(hook-Up*7,V(1.35f,1.35f,1.35f),amber,9,5);
+            g.Tube(hook-Up*7.2f,hook-Up*6.7f,1.42f,1.42f,marine,10);
+            for(int j=0;j<3;j++)
+                g.Box(V(16.6f,3.45f+j%2*2.27f,-6+j/2*7),V(4,2.23f,6),j==2?signal:Ink(0x4586a8,Corrugated));
+        }
+
+        /// <summary>Bridge wings, deck lifelines, hull livery and a stern oceanographic winch.</summary>
+        void SurveyDeck()
+        {
+            for(int k=-1;k<=1;k+=2)
+            {
+                for(int i=-4;i<=2;i++)
+                {
+                    float z=i*5;
+                    g.Box(V(8.74f*k,7.69f,z),V(.14f,1.56f,.14f),cream);
+                    for(int j=0;j<2;j++) g.Box(V(8.74f*k,7.74f+j*.64f,z-2.5f),V(.12f,.12f,5),j==0?cream:amber);
+                    if(i<=-1 || i==2)
+                    {
+                        g.Tube(V(8.48f*k,5,z),V(9.1f*k,5,z),.54f,.54f,cream,8);
+                        g.Tube(V(9.1f*k,5,z),V(9.2f*k,5,z),.4f,.4f,ink,8);
+                    }
+                }
+                for(int i=0;i<3;i++)
+                {
+                    float z=-4+i*1.9f;
+                    g.Quad(V(7.9f*k,1,z),V(7.9f*k,1,z+1.18f),
+                           V(9.01f*k,6.8f,z+4.52f),V(9.01f*k,6.8f,z+3.34f),i==1?aqua:cream);
+                }
+                for(int i=-2;i<=2;i++)
+                    g.Box(V(k*8.58f,20.61f,8+i*2.19f),V(.24f,1.83f,1.77f),i==0?gold:ink);
+                for(int i=-1;i<=1;i+=2)
+                {
+                    g.Beam(V(k*6,15,-6+i*3),V(k*9.8f,14.5f,-6+i*3),.42f,.42f,slate);
+                    g.Beam(V(k*9.1f,14.5f,-6+i*3),V(k*8,10,-6+i*3),.13f,.12f,ink);
+                    g.Beam(V(7*k,7,-27+i*3),V(7*k,12,-27),.43f,.43f,cream);
+                }
+                g.Tube(V(3.5f*k,9,-24),V(3.9f*k,9,-24),2,2,cream,12);
+            }
+            g.Tube(V(-3.5f,9,-24),V(3.5f,9,-24),1.64f,1.64f,ink,10);
+            for(int i=-3;i<=3;i++)
+                g.Tube(V(i-.09f,9,-24),V(i+.09f,9,-24),1.73f,1.73f,amber,10,false);
+            g.Tube(V(0,10,-24),V(0,15.77f,-29),.12f,.12f,cream,5,false);
+            g.Tube(V(0,15.77f,-29),V(0,2,-35),.12f,.12f,cream,5,false);
+            g.Oval(V(0,2,-35),V(1.39f,1.56f,1.39f),signal,8,5);
+            g.Tube(V(0,1.6f,-35),V(0,2.11f,-35),1.45f,1.45f,amber,9);
         }
 
         /// <summary>Asymmetric fracture faces, compressed blue layers and a windswept cap inside a reserved circle.</summary>
@@ -173,6 +304,14 @@ namespace Tidebreak
                         outside[j-l*k]=f.Pos+axis*(x+depth-sweep*sweep*(x+depth-12))
                                       +Up*Lerp(6,vault+R(5,16),sweep);
                     }
+                    if((i+(k>0?2:0))%5==1)
+                    {
+                        // Leave visual space around the ice challenge, even with its markers turned off.
+                        bool free=true;
+                        foreach(var site in course.Challenges)
+                            if(Abs(t*course.Length-site.Start)<16 || Abs(t*course.Length-site.End)<16) free=false;
+                        if(free) CrystalShelf(f.Pos+axis*(x-2),axis,f.Forward,8+3*Sin(i*1.6f));
+                    }
                     // Anchor each icicle on the actual swept edge, never in an open skylight.
                     if(lastRoof && i%3!=1)
                     {
@@ -234,6 +373,7 @@ namespace Tidebreak
         void WinterLab(Vector3 point,Quaternion orientation)
         {
             g.At(point,orientation);
+            LaunchPier();
             for(int z=-24;z<=24;z+=8)
                 for(int k=-1;k<=1;k+=2)
                 {
@@ -314,6 +454,7 @@ namespace Tidebreak
         void Icebreaker(Vector3 point,Quaternion rotation)
         {
             g.At(point,rotation*Quaternion.Euler(0,180,0));
+            SurveyDeck();
             float[] keel={-33,-25,-9,10,21,28,32,36};
             float[] beam={6,9,9,9,7.8f,5.6f,3,.16f};
             Vector3 Hull(int i,int j,int side)
