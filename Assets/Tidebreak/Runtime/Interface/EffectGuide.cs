@@ -9,7 +9,7 @@ namespace Tidebreak
         internal bool Reading {get;private set;}
         int wrappedRow=-1,wrappedLevel=-1;
         float wrappedWidth;
-        bool wrappedLanguage;
+        bool wrappedLanguage,wrappedTemporal;
         string[] change,choice;
 
         internal void OpenGuide(int id)
@@ -109,8 +109,10 @@ namespace Tidebreak
             var e=(Effect)Row;
             Modal(T("效果说明","EFFECT GUIDE")+"    /    "+(En?EnGroup[Group]:ZhGroup[Group]),EffectLabel(e),826,734);
             float x=px+45,w=panelW-90;
-            if(wrappedRow!=Row || wrappedLevel!=options.Level(e) || wrappedWidth!=w || wrappedLanguage!=En)
+            bool temporal=e==Effect.Scale && GraphicsSupport.Upscale(options)==7;
+            if(wrappedRow!=Row || wrappedLevel!=options.Level(e) || wrappedWidth!=w || wrappedLanguage!=En || wrappedTemporal!=temporal)
             {
+                wrappedTemporal=temporal;
                 wrappedRow=Row;wrappedLevel=options.Level(e);wrappedLanguage=En;wrappedWidth=w;
                 change=Lines(Explain(e,false),w-7);
                 choice=Lines(Explain(e,true),w-7);

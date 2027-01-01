@@ -131,7 +131,7 @@ namespace Tidebreak
             string summary=$"TIDEBREAK {Application.version} MetalFX {mode} M{code:00}\n"+
                 $"{SystemInfo.operatingSystem} / {SystemInfo.graphicsDeviceName} / {SystemInfo.graphicsDeviceType}\n"+
                 $"{Screen.width}x{Screen.height} upscale={p.Level(Effect.Upscale)} aa={p.Level(Effect.Antialias)} "+
-                $"frameGen={p.Enabled(Effect.FrameGeneration)}";
+                $"frameGen={p.Enabled(Effect.FrameGeneration)} quality={p.Quality} scale={p.Level(Effect.Scale)}";
 #if UNITY_STANDALONE_OSX && !UNITY_EDITOR
             if(caps>0 && code<50)
             {

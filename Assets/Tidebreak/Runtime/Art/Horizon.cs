@@ -51,7 +51,8 @@ namespace Tidebreak
         };
         public string Mode=>up switch {1=>"FSR 1",2=>"STP",3=>"FSR 2",4=>"DLSS",5=>"DLAA",
             6=>presentation!=null && (MetalBridge.State & MetalBridge.Spatial)!=0?"MFX S + "+AntiName(aa):"--",
-            7=>presentation!=null && (MetalBridge.State & MetalBridge.Temporal)!=0?"MFX T":"--",
+            7=>presentation!=null && (MetalBridge.State & MetalBridge.Temporal)!=0?
+                $"MFX T {presentation.OutputScale(Screen.width)*100:F0}%":"--",
             _=>AntiName(aa)};
         readonly Light sun;
         ResolutionBudget budget;
@@ -73,7 +74,7 @@ namespace Tidebreak
             if(drawMirror) mirror.Render();
         }
         public int MirrorWidth=>target ? target.width : 0;
-        public float RenderScale=>presentation?.Scale??
+        public float RenderScale=>presentation?.SceneScale(Screen.width)??
             (hud!=null && hud.Scale>0 && options.Enabled(Effect.NativeHud)?hud.Scale:pipeline.renderScale);
         internal float RenderHeight=>camera.pixelHeight*(presentation!=null?1:RenderScale);
         internal bool OutputHdr=>(presentation!=null || camera.targetTexture==null) && HdrActive;
@@ -240,9 +241,15 @@ namespace Tidebreak
             mirror.layerCullDistances=limits;
             preview=false;
             waterFilter.sharedMesh=Grid(level);
-            StopPresentation();
+            int next=GraphicsSupport.Upscale(options);
+            // A grading or effects change need not tear down the temporal scaler, its render
+            // targets and motion history. RenderScene checks the new size before the next draw.
+            if(presentation!=null && presentation.Temporal && next==7 && presentation.OwnsTarget &&
+               presentation.Ready && retrySerial==MetalBridge.FirstSerial)
+                presentation.ResetHistory();
+            else StopPresentation();
             retrySerial=MetalBridge.FirstSerial;
-            up=GraphicsSupport.Upscale(options);
+            up=next;
             generate=GraphicsSupport.Generate(options);
             aa=GraphicsSupport.Anti(options,up);
             GraphicsSupport.Select(pipeline,up);
@@ -297,7 +304,7 @@ namespace Tidebreak
         {
             viewWidth=camera.pixelWidth;viewHeight=camera.pixelHeight;
             budget.Reset(GraphicsSupport.Scale(options,viewWidth,viewHeight,up,aa,adaptive),viewWidth,viewHeight);
-            pipeline.renderScale=budget.Scale;
+            pipeline.renderScale=presentation!=null?1:budget.Scale;
         }
 
         void StopPresentation()
@@ -324,6 +331,12 @@ namespace Tidebreak
             {
                 if(presentation!=null) { StopPresentation();ResetBudget(); }
                 return true;
+            }
+            if(temporal)
+            {
+                var output=ResolutionBudget.TemporalOutput(w,h,quality,options.Level(Effect.Scale));
+                w=output.x;
+                h=output.y;
             }
             if(presentation==null || !presentation.Matches(w,h,spatial,pair,temporal))
             {

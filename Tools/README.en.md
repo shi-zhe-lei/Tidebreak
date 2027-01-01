@@ -10,7 +10,9 @@ Run these commands from the repository root. Replace `Unity` with the path to th
 
 ## Build the MetalFX plug-in for Mac
 
-For a Mac build with MetalFX in 1.8.2, run these commands at the project root before `BuildMac`. Point `UNITY_EDITOR_PATH` to the matching Unity editor or pass `--unity` and its path to the first command. Windows needs this Unity version’s WebGL support and Burst LLVM 21. macOS needs the Xcode command-line tools.
+For the 1.8.3 workload comparison on a supported Mac, keep the same course, weather and window size. Run the player with `-tideprofile 1 -tidecap 60 -tidefx Upscale=7,Scale=0,FrameGeneration=0` for Medium Auto, then use `Scale=1` for full-size reconstruction. Check the [first-frame log](MetalFX/README.en.md#temporal-workload) and F3. Compare frame times and sustained FPS on the same device.
+
+For a Mac build with MetalFX in 1.8.3, run these commands at the project root before `BuildMac`. Point `UNITY_EDITOR_PATH` to the matching Unity editor or pass `--unity` and its path to the first command. Windows needs this Unity version’s WebGL support and Burst LLVM 21. macOS needs the Xcode command-line tools.
 
 ```sh
 python Tools/MetalFX/build.py --output Assets/Plugins/macOS/TideMetal.dylib
@@ -43,7 +45,7 @@ Use Python 3.10 or later. Point `--out` at a new or empty directory. Either desk
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Tidebreak 1.8.2 uses LAN protocol v4. Build matching Windows, Mac and Web players. Only desktop players can host. Browsers connect automatically through the host's full invitation URL.
+The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Tidebreak 1.8.3 uses LAN protocol v4. Build matching Windows, Mac and Web players. Only desktop players can host. Browsers connect automatically through the host's full invitation URL.
 
 This [loopback example](../Assets/Tidebreak/Tests/README.en.md) starts two desktop processes to check two heats with three crews.
 
@@ -61,7 +63,7 @@ python Tools/web.py Builds/Web Builds/Windows/Web --offline Builds/Tidebreak-Off
 
 ## Check graphics and capture a preview
 
-In 1.8.2, `-batchmode -tidegraphics 1` checks the 61 controls and reset behavior. Offscreen tests bypass the MetalFX presentation path. On a compatible Mac, launch the desktop player with `-tideprofile 2 -tidecap 60 -tidefx Upscale=6,FrameGeneration=1` and keep its window focused. Try `-tidefx Upscale=6,Antialias=7,FrameGeneration=1` for spatial scaling with SSAA and interpolation. With `-tidefx Upscale=7,FrameGeneration=1`, temporal upscaling should take over anti-aliasing and pause interpolation. Use `-tidefx Upscale=0,FrameGeneration=1` to check frame generation alone. These arguments request settings. Follow the [hardware checklist](../Assets/Tidebreak/Tests/README.en.md) to check capability logs and F3 and record base and submitted rates separately.
+In 1.8.3, `-batchmode -tidegraphics 1` checks the 61 controls and reset behavior. Offscreen tests bypass the MetalFX presentation path. On a compatible Mac, launch the desktop player with `-tideprofile 2 -tidecap 60 -tidefx Upscale=6,FrameGeneration=1` and keep its window focused. Try `-tidefx Upscale=6,Antialias=7,FrameGeneration=1` for spatial scaling with SSAA and interpolation. With `-tidefx Upscale=7,FrameGeneration=1`, temporal upscaling should take over anti-aliasing and pause interpolation. Use `-tidefx Upscale=0,FrameGeneration=1` to check frame generation alone. These arguments request settings. Follow the [hardware checklist](../Assets/Tidebreak/Tests/README.en.md) to check capability logs and F3 and record base and submitted rates separately.
 
 Omit `-batchmode` for desktop Mac checks. `-tidecap` sets a target for this run only. Interpolation still checks the game's effective cap. Read device support from `TIDEBREAK_METALFX`. In `TIDEBREAK_PRESENT`, check `mode`, `fg`, `baseSample` and `submitted` for the active mode, interpolation, sampled base FPS and submitted FPS. `TIDEBREAK_PROFILE_UNAVAILABLE` means the run lacked a valid desktop capture. Exclude it from display measurements.
 

@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using Object=UnityEngine.Object;
+using TextureUVOrigin=UnityEngine.Rendering.RenderGraphModule.TextureUVOrigin;
 
 namespace Tidebreak.Tests
 {
@@ -74,6 +75,117 @@ namespace Tidebreak.Tests
                 Object.Destroy(wall);
                 if(lacquer) Object.Destroy(lacquer);
                 Object.Destroy(sample);
+                output.Release();
+                Object.Destroy(output);
+            }
+        }
+
+        [TestCase(TextureUVOrigin.BottomLeft,TextureUVOrigin.BottomLeft,false)]
+        [TestCase(TextureUVOrigin.TopLeft,TextureUVOrigin.TopLeft,false)]
+        [TestCase(TextureUVOrigin.BottomLeft,TextureUVOrigin.TopLeft,true)]
+        [TestCase(TextureUVOrigin.TopLeft,TextureUVOrigin.BottomLeft,true)]
+        public void SdrPresentationFlipsOnlyAcrossDifferentTextureOrigins(TextureUVOrigin source,
+            TextureUVOrigin target,bool flip)
+        {
+            var scale=new Vector4(.75f,.625f,1,1);
+            var uv=MetalPasses.PresentUv(scale,source,target);
+            Assert.AreEqual(.75f,uv.x);
+            Assert.Zero(uv.z);
+            Assert.AreEqual(flip?.625f:0f,uv.w);
+            Assert.AreEqual(flip?0f:.625f,uv.y+uv.w);
+        }
+
+        [Test]
+        public void SdrPresentationStopsForcingIntermediateAttachmentsUntilHdrReturns()
+        {
+            var pass=new MetalPasses();
+            Assert.IsTrue(pass.requiresIntermediateTexture);
+            pass.DirectSdr=true;
+            Assert.IsFalse(pass.requiresIntermediateTexture);
+            pass.DirectSdr=false;
+            Assert.IsTrue(pass.requiresIntermediateTexture);
+        }
+
+        // The synthetic encoder writes an asymmetric image directly to the presentation source.
+        // Sample all four edges to catch upside-down, cropped or partially filled larger targets.
+        [TestCase(192,108)]
+        [TestCase(288,162)]
+        public void TemporalOutputFillsDisplayAndPreservesCornersAcrossHdrSwitches(int width,int height)
+        {
+            if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null) Assert.Ignore("Requires GPU.");
+            var lens=new GameObject("Temporal display").AddComponent<Camera>();
+            lens.enabled=false;
+            lens.cullingMask=0;
+            lens.clearFlags=CameraClearFlags.SolidColor;
+            lens.backgroundColor=Color.black;
+            var output=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32);
+            output.Create();
+            var image=new Texture2D(width,height,TextureFormat.RGB24,false);
+            var pattern=new Texture2D(2,2,TextureFormat.RGBA32,false,true)
+                {filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
+            var colors=new[]{Color.red,Color.green,Color.blue,new Color(1,1,0,1)};
+            pattern.SetPixels(colors);
+            pattern.Apply();
+            RenderTexture result=null;
+            int submitted=0,flags=0;
+            bool Capture(CommandBuffer cmd,ref MetalFrame frame)
+            {
+                submitted++;
+                flags=frame.flags;
+                if(!result)
+                {
+                    var ptr=frame.scaled;
+                    result=Array.Find(Resources.FindObjectsOfTypeAll<RenderTexture>(),
+                        rt=>rt.name=="Tide / MetalFX color" && rt.GetNativeTexturePtr()==ptr);
+                }
+                if(!result) return false;
+                cmd.Blit(pattern,result);
+                return true;
+            }
+
+            try
+            {
+                using var view=new MetalPresentation(lens,192,108,false,false,Capture,temporal:true);
+                Assert.IsTrue(view.Ready);
+                view.Display.enabled=false;
+                view.Display.targetTexture=output;
+                Assert.AreEqual(128,lens.targetTexture.width);
+                Assert.AreEqual(72,lens.targetTexture.height);
+                for(int i=0;i<5;i++)
+                {
+                    bool hdr=i==2 || i==3;
+                    Assert.IsTrue(view.Begin(1,i/60f,hdr));
+                    Assert.AreEqual(hdr,view.Display.allowHDR);
+                    lens.Render();
+                    view.Display.Render();
+                    Assert.AreEqual(i+1,submitted);
+                    Assert.AreEqual(192,result.width);
+                    Assert.AreEqual(108,result.height);
+                    Assert.AreEqual(hdr,(flags&MetalBridge.Hdr)!=0);
+                    if(i==0 || i==2 || i==4) Assert.AreNotEqual(0,flags&MetalBridge.Reset);
+                    var active=RenderTexture.active;
+                    try
+                    {
+                        RenderTexture.active=output;
+                        image.ReadPixels(new Rect(0,0,width,height),0,0,false);
+                    }
+                    finally { RenderTexture.active=active; }
+                    for(int k=0;k<4;k++)
+                    {
+                        int x=(k&1)==0?1:width-2,y=(k&2)==0?1:height-2;
+                        Color actual=image.GetPixel(x,y);
+                        for(int channel=0;channel<3;channel++)
+                            Assert.AreEqual(colors[k][channel],actual[channel],.12f,
+                                $"frame {i}, pixel {x},{y}, channel {channel}");
+                    }
+                }
+                view.Display.targetTexture=null;
+            }
+            finally
+            {
+                Object.Destroy(lens.gameObject);
+                Object.Destroy(image);
+                Object.Destroy(pattern);
                 output.Release();
                 Object.Destroy(output);
             }

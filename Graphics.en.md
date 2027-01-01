@@ -1,4 +1,4 @@
-# Tidebreak 1.8.2 graphics guide
+# Tidebreak 1.8.3 graphics guide
 
 [简体中文](Graphics.md) · [Pilot guide](Play.en.md)
 
@@ -83,11 +83,25 @@ Select upscaling or frame generation under **Display** and read the status below
 
 ### MetalFX and render scale
 
-For a 2880 × 1800 output, both upscalers take a 1920 × 1200 image, about 44% of the output pixels. F3’s `RENDER` shows the width at which the scene was drawn relative to the output. SSAA increases the work before upscaling.
+**If frame rates stay low with temporal upscaling**, open **Settings → Advanced → Display**. Selecting **MFX T** changes the Render Scale control to **MFX Output**. Start with Medium and Auto. Auto selects a stable size from your preset and display dimensions to avoid rebuilding temporal history in the middle of a race.
+
+| Preset | Approximate Auto output limit | Example at 3840 × 2160 |
+| --- | ---: | ---: |
+| Low | 2.07 MP | 1920 × 1080 |
+| Medium | 2.80 MP | 2231 × 1255 |
+| High | 4.10 MP | 2698 × 1518 |
+| Ultra | 5.76 MP | 3200 × 1800 |
+| Cinema | Native | 3840 × 2160 |
+
+- Auto never exceeds the window size. Choose 67%, 75%, 85% or 100% to set the reconstruction width and height relative to the screen. 100% restores full-size output. A stored 115% runs at 100% in temporal mode. Render Scale and MFX Output use the same saved selection across modes.
+- Lower settings can soften distant objects. On a dense display Auto can be lighter than 67%. Check the output dimensions under the selected control. The HUD stays at screen resolution.
+- **F3 → AA / UPSCALE** shows the reconstructed width percentage after `MFX T`. The `RENDER` row gives the scene width percentage. The temporal input uses two thirds of each reconstructed dimension. At 2880 × 1800 and 75% output, MetalFX reconstructs 1440 × 900 to 2160 × 1350 before the image fills the screen.
 
 | Selection | Scene dimensions | F3 scale |
 | --- | ---: | ---: |
-| MFX S with SMAA, or MFX T | 1920 × 1200 | 67% |
+| MFX S with SMAA, or MFX T at 100% | 1920 × 1200 | 67% |
+| MFX T at 75% | 1440 × 900 | 50% |
+| MFX T on Auto, Medium | 1411 × 882 | 49% |
 | MFX S with SSAA | 2880 × 1800, then reduced to 1920 × 1200 | 100% |
 | Frame generation alone, without SSAA | 2880 × 1800 | 100% |
 | Frame generation alone with SSAA | 4320 × 2700 | 150% |

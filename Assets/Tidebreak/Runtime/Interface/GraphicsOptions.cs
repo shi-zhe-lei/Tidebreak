@@ -135,6 +135,22 @@ namespace Tidebreak
             return Clamp(Sqrt(pixels/width/height),.5f,fixedScale);
         }
 
+        /// <summary>Limit the expensive temporal reconstruction itself on dense screens.
+        /// A manual percentage controls its output. The HUD still uses the entire display.
+        /// Keep a stable size for the session so short stalls cannot churn MetalFX history.</summary>
+        internal static Vector2Int TemporalOutput(int width,int height,int quality,int scale)
+        {
+            if(width<8 || height<8) return new Vector2Int(width,height);
+            float fraction=scale switch { 2=>.67f,3=>.75f,4=>.85f,_=>1f };
+            if(scale==0 && quality<4)
+            {
+                float pixels=quality switch {0=>2_073_600,1=>2_800_000,2=>4_096_000,_=>5_760_000};
+                fraction=Min(1,Sqrt(pixels/width/height));
+            }
+            if(fraction>=1) return new Vector2Int(width,height);
+            return new Vector2Int(Max(8,RoundToInt(width*fraction)),Max(8,RoundToInt(height*fraction)));
+        }
+
         public void Reset(float ceiling,int width=0,int height=0)
         {
             this=default;

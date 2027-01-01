@@ -13,6 +13,15 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## 1.8.3 verification results
+
+Windows, Unity 6000.6.3f1 and a GeForce RTX 3070 Laptop GPU. All 448 EditMode and 40 PlayMode tests passed.
+
+- [Temporal sizing](EditMode/MetalChecks.cs) covers both 4K orientations, 1080p, manual percentages, Auto limits and backup eligibility. At 4K on Medium Auto the reconstruction target is about 2231 × 1255. This reduces pixel count by about 66%. Frame rate improvement remains unmeasured.
+- [Presentation tests](PlayMode/PresentationChecks.cs) cover four UV origin combinations and alternate SDR and HDR paths while displaying a four-colour image. Pixel reads at all four corners check coverage and orientation at 192 × 108 and 288 × 162. Offscreen targets do not verify physical HDR output.
+- The Windows player exercised 61 settings and five presets. Requesting either MetalFX mode in a six-boat race used standard scaling and preserved 4× MSAA. The cross-built Mac app passed architecture, 11-export, embedded binary and ad-hoc signature checks.
+- Sustained FPS, frame pacing, GPU load and image quality on Mac hardware remain unverified. Use the [comparison steps](../../../Tools/README.en.md) for Medium Auto and full-size output at the same display resolution, frame cap and course. Record F3’s `RENDER`, `AA / UPSCALE`, mean and P99 frame times.
+
 ## 1.8.2 verification results
 
 - Windows, Unity 6000.6.3f1 and a GeForce RTX 3070 Laptop GPU. All 437 EditMode and 33 PlayMode tests passed. The Windows player exercised 61 settings across seven groups, five presets and reset.

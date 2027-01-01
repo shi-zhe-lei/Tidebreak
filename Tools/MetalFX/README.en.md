@@ -1,4 +1,4 @@
-# Tidebreak 1.8.2 · MetalFX plug-in
+# Tidebreak 1.8.3 · MetalFX plug-in
 
 [简体中文](README.md) · [Build and package](../README.en.md)
 
@@ -22,6 +22,12 @@ python Tools/MetalFX/build.py --verify Assets/Plugins/macOS/TideMetal.dylib
 For a custom Unity installation, set `--unity` or `UNITY_EDITOR_PATH` to the editor path. Run the commands in the root of the project used for the Mac build. If compiling in a different checkout, copy the verified library to `Assets/Plugins/macOS/` in the build project and keep the name `TideMetal.dylib`.
 
 [BuildMac](../../Assets/Tidebreak/Editor/Pipeline.cs) configures the library for the macOS standalone player with `AnyCPU`, disables editor loading and requests preloading at graphics initialization. A build without the library retains other scalers. Keep the binary and generated import settings local.
+
+## Temporal workload
+
+- Version 1.8.3 separates the temporal output size from the window. Auto uses the [preset limits](../../Graphics.en.md#metalfx-and-render-scale). Choosing 100% restores native output. Motion conversion uses the reconstruction dimensions. Unrelated quality changes reset history while retaining compatible presentation resources.
+- Colour, depth and motion share one blit encoder if any of them need staging. The optional output copy still follows reconstruction. The first successful encode logs `TIDEBREAK_METALFX_TEMPORAL` with input and output sizes, per-input copy flags, `inputEncoders` and `outputCopy`. Compatible inputs are used directly.
+- Once history and encoding are valid, skip the redundant full-size backup. First frames, camera cuts, missing inputs and rejected submissions still use a standard upscale. A late failure may retain the last valid image until fallback. SDR can target the final surface directly when URP permits. HDR retains the display transform.
 
 ## Failures and retries
 

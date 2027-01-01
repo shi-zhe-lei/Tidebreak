@@ -8,6 +8,44 @@ namespace Tidebreak.Tests
     /// <summary>Native ABI and mode negotiation without a Metal device, plug-in or persistent settings.</summary>
     public class MetalChecks
     {
+        [TestCase(0,2_073_600)]
+        [TestCase(1,2_800_000)]
+        [TestCase(2,4_096_000)]
+        [TestCase(3,5_760_000)]
+        [TestCase(4,8_294_400)]
+        public void TemporalAutoFitsRetinaDisplaysAndNeverEnlargesSmallWindows(int preset,int budget)
+        {
+            var output=ResolutionBudget.TemporalOutput(3_840,2_160,preset,0);
+            Assert.AreEqual(budget,(long)output.x*output.y,3_500);
+            Assert.AreEqual(16f/9,output.x/(float)output.y,.002f);
+            Assert.AreEqual(new Vector2Int(1_920,1_080),ResolutionBudget.TemporalOutput(1_920,1_080,preset,0));
+            Assert.AreEqual(new Vector2Int(output.y,output.x),ResolutionBudget.TemporalOutput(2_160,3_840,preset,0));
+            Assert.AreEqual(output,ResolutionBudget.TemporalOutput(3_840,2_160,preset,0));
+        }
+
+        [TestCase(1,3_000,2_000)]
+        [TestCase(2,2_010,1_340)]
+        [TestCase(3,2_250,1_500)]
+        [TestCase(4,2_550,1_700)]
+        [TestCase(5,3_000,2_000)]
+        public void ManualTemporalOutputIsIndependentOfPresetAndCappedAtNative(int scale,int w,int h)
+        {
+            for(int q=0;q<Preferences.Presets;q++)
+                Assert.AreEqual(new Vector2Int(w,h),ResolutionBudget.TemporalOutput(3_000,2_000,q,scale));
+        }
+
+        [Test]
+        public void OnlyWarmTemporalFramesCanSkipTheBackupBlit()
+        {
+            int t=MetalBridge.Temporal;
+            Assert.IsTrue(MetalPresentation.ReuseOutput(true,true,t));
+            Assert.IsFalse(MetalPresentation.ReuseOutput(false,true,t));
+            Assert.IsFalse(MetalPresentation.ReuseOutput(true,false,t));
+            Assert.IsFalse(MetalPresentation.ReuseOutput(true,true,0));
+            Assert.IsFalse(MetalPresentation.ReuseOutput(true,true,MetalBridge.Spatial | MetalBridge.Interpolate));
+            Assert.IsFalse(MetalPresentation.ReuseOutput(true,true,t<<8));
+        }
+
         [Test]
         public void EventMatchesBoth64BitMacSlices()
         {

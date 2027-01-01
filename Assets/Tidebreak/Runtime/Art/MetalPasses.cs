@@ -11,7 +11,8 @@ namespace Tidebreak
     {
         sealed class Batch
         {
-            internal TextureHandle source;
+            internal TextureHandle source,destination;
+            internal bool direct;
             internal Material material;
             internal int pass;
         }
@@ -19,6 +20,18 @@ namespace Tidebreak
         readonly Material convert;
         readonly RTHandle depth,motion;
         internal RTHandle Image;
+        // Only the SDR display pass samples an independent texture and can write straight to the
+        // backbuffer. URP can still choose an intermediate target if colour conversion requires it.
+        internal bool DirectSdr
+        {
+            set=>requiresIntermediateTexture=!value || convert!=null;
+        }
+
+        // Match URP's final blit for both native backbuffers and offscreen targets. API alone
+        // cannot tell us whether the destination uses the opposite origin to the source.
+        internal static Vector4 PresentUv(Vector4 scale,TextureUVOrigin from,TextureUVOrigin to)=>
+            from!=to?new Vector4(scale.x,-scale.y,0,scale.y):new Vector4(scale.x,scale.y,0,0);
+
         internal int Missing { get; private set; }=60;
         internal bool Captured=>Missing==0;
         internal void BeginCapture()=>Missing=60;
@@ -63,6 +76,8 @@ namespace Tidebreak
         {
             using var builder=graph.AddRasterRenderPass<Batch>(name,out var batch);
             batch.source=from;
+            batch.destination=to;
+            batch.direct=!requiresIntermediateTexture;
             batch.material=convert;
             batch.pass=pass;
             builder.UseTexture(from,AccessFlags.Read);
@@ -72,7 +87,8 @@ namespace Tidebreak
             {
                 RTHandle texture=b.source;
                 var factor=texture.useScaling?texture.rtHandleProperties.rtHandleScale:Vector4.one;
-                var uv=new Vector4(factor.x,factor.y,0,0);
+                var uv=b.direct?PresentUv(factor,context.GetTextureUVOrigin(in b.source),
+                    context.GetTextureUVOrigin(in b.destination)):new Vector4(factor.x,factor.y,0,0);
                 if(b.material) Blitter.BlitTexture(context.cmd,texture,uv,b.material,b.pass);
                 else Blitter.BlitTexture(context.cmd,texture,uv,0,true);
             });

@@ -195,6 +195,16 @@ namespace Tidebreak
                 if(generate) return en?"Active in races and moving replays with the window in focus.":
                     "仅在前台比赛和播放回放时插帧，暂停时停用。";
             }
+            if(up==7 && e==Effect.Scale)
+            {
+                if(p.Level(e)==5) return en?"Temporal output stops at 100%. 115% stays saved.":"时域输出最高为 100%，保留原来的 115% 设置。";
+                var size=ResolutionBudget.TemporalOutput(Screen.width,Screen.height,p.Quality,p.Level(e));
+                string pixels=$"{size.x} × {size.y}";
+                return en?$"MetalFX output {pixels}. Choose Auto or 67% for speed.":
+                    $"时域输出 {pixels}。帧率低时可选自动或 67%。";
+            }
+            if(up==7 && e==Effect.Upscale)
+                return en?"Temporal handles AA. Lower temporal output for speed.":"时域超分接管抗锯齿。卡顿时可调低时域输出。";
             if((up>=6 || generate) && (e==Effect.NativeHud || e==Effect.Scale))
                 return en?"MetalFX fixes the scene size and draws the HUD separately.":
                     "MetalFX 固定场景比例，单独绘制界面。";

@@ -22,6 +22,7 @@ namespace Tidebreak
             Effect.Antialias=>T("抗锯齿","ANTI-ALIAS"),
             Effect.Upscale=>T("超分辨率","UPSCALING"),
             Effect.FrameGeneration=>T("插帧","FRAME GEN"),
+            Effect.Scale when GraphicsSupport.Upscale(options)==7=>T("时域输出","MFX OUTPUT"),
             Effect.Scale=>T("渲染比例","RENDER SCALE"),
             Effect.NativeHud=>T("原生仪表","NATIVE HUD"),
             Effect.Adaptive=>T("动态分辨率","DYNAMIC SCALE"),

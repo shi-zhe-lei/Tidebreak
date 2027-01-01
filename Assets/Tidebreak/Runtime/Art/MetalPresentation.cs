@@ -88,7 +88,8 @@ namespace Tidebreak
         }
 
         internal bool OwnsTarget=>lens.targetTexture==scene.Image;
-        internal float Scale=>(float)scene.Image.width/real.Image.width;
+        internal float SceneScale(int width)=>(float)scene.Image.width/Mathf.Max(1,width);
+        internal float OutputScale(int width)=>(float)real.Image.width/Mathf.Max(1,width);
         internal bool HasPair { get; private set; }
         internal float BaseFps { get; private set; }
         double rateStart,lastRender;
@@ -153,6 +154,17 @@ namespace Tidebreak
             RenderPipelineManager.endCameraRendering+=Rendered;
         }
 
+        internal static bool ReuseOutput(bool temporal,bool history,int state)=>
+            temporal && history && (state&MetalBridge.Temporal)!=0;
+
+        internal void ResetHistory()
+        {
+            history=cached=HasPair=false;
+            phase=0;
+            previousShift=Vector2.zero;
+            lens.GetUniversalAdditionalCameraData().resetHistory=true;
+        }
+
         /// <summary>A discontinuity drops a pending real image too. Never synthesize across a seek or camera cut.</summary>
         internal bool Begin(int page,float clock,bool outputHdr)
         {
@@ -160,11 +172,11 @@ namespace Tidebreak
                 Time.realtimeSinceStartupAsDouble-lastRender>.13 ||
                 (lens.transform.position-eye).sqrMagnitude>144 ||
                 Quaternion.Angle(lens.transform.rotation,view)>32 || Mathf.Abs(fov-lens.fieldOfView)>10;
-            if(cut)
+            if(cut) ResetHistory();
+            if(Temporal && Display)
             {
-                history=cached=HasPair=false;
-                phase=0;
-                lens.GetUniversalAdditionalCameraData().resetHistory=true;
+                if(Display.allowHDR!=outputHdr) Display.allowHDR=outputHdr;
+                present.DirectSdr=!outputHdr;
             }
             context=page;
             time=clock;
@@ -284,9 +296,12 @@ namespace Tidebreak
             var cmd=CommandBufferPool.Get("Tide / MetalFX");
             try
             {
-                // Even a late encoder rejection must leave a valid image on screen.
+                // A warm temporal output is persistent and already contains the last picture.
+                // Keep that image for a late failure instead of upscaling a backup every tick.
+                // Always seed the first frame, history cuts and missing depth/motion.
+                bool reuse=temporal && ReuseOutput(temporal,history,MetalBridge.State);
                 if(resolved!=null) cmd.Blit(scene.Image,resolved.Image);
-                cmd.Blit(scene.Image,real.Image);
+                if(!reuse) cmd.Blit(scene.Image,real.Image);
                 if(pair && history) cmd.Blit(scene.Image,middle.Image);
                 var frame=new MetalFrame
                 {
@@ -304,7 +319,10 @@ namespace Tidebreak
                 };
                 bool queued=(Spatial || pair || temporal) && submit(cmd,ref frame);
                 if(!queued && (Spatial || pair || temporal))
+                {
+                    if(reuse) cmd.Blit(scene.Image,real.Image);
                     MetalBridge.Fail(frame.flags,61,$"render event preparation rejected serial={serial}");
+                }
                 context.ExecuteCommandBuffer(cmd);
                 cached=HasPair=queued && pair && history;
                 present.Image=cached?middle.handle:real.handle;

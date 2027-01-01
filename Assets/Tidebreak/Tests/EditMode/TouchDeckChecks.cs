@@ -37,7 +37,7 @@ namespace Tidebreak.Tests
                 if(!ui.Tall)
                 {
                     ui.Rect(0,0,w,h,Ink);
-                    ui.Text("TIDEBREAK    /    1.8.2",60,60,34,Lime,true,0,1);
+                    ui.Text("TIDEBREAK    /    1.8.3",60,60,34,Lime,true,0,1);
                     ui.Text(deck.T("触屏操作","TOUCH CONTROLS"),w-60,60,26,Milk,false,1,2);
                     string[] captions=language==0?new[]{"松手巡航","按住前进","上推冲刺","下拉减速"}:
                         new[]{"RELEASE TO CRUISE","HOLD TO DRIVE","PUSH TO BOOST","PULL TO BRAKE"};

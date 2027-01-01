@@ -98,7 +98,7 @@ In LAN play, the host's setting at room creation applies to every heat, includin
 
 ## Invite a friend
 
-Tidebreak 1.8.2 uses LAN protocol v4. The host checks the protocol and course support. If a version warning appears, use the same game version on all devices. Connect all devices to the same trusted LAN and allow local network access if prompted.
+Tidebreak 1.8.3 uses LAN protocol v4. The host checks the protocol and course support. If a version warning appears, use the same game version on all devices. Connect all devices to the same trusted LAN and allow local network access if prompted.
 
 On Windows or Mac (1.6.2 or later), open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back from either page to choose again.
 
@@ -140,7 +140,7 @@ HDR on Windows and Mac requires a compatible display, system settings and graphi
 
 ### Advanced graphics
 
-In 1.8.2, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
+In 1.8.3, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
 
 Click a setting name or press **I** or **Y** on a controller to see what it does. Inside the guide, use **← →** to change the value and **↑ ↓** or **Previous / Next** to browse. Use Back to return.
 
@@ -175,7 +175,7 @@ Open **SETTINGS → ADVANCED → DISPLAY**. **UPSCALING** and **FRAME GEN** are 
 
 **Spatial upscaling** enlarges the current image. Keep MSAA, FXAA, SMAA, TAA or SSAA, or turn anti-aliasing off. Try SMAA to keep GPU costs down. SSAA draws extra pixels first. See [how render scale works](Graphics.en.md#metalfx-and-render-scale).
 
-**Temporal upscaling** uses motion and earlier frames to steady distant rails. Switching back to spatial upscaling restores your saved anti-aliasing and frame generation preferences. Try spatial scaling with SMAA if spray leaves trails through tight turns.
+**Temporal upscaling** uses motion and earlier frames to steady distant rails. For sustained low FPS on a dense display, try **Medium** with **MFX Output → Auto**, then Low. Select 100% for full reconstruction. This option shares your Render Scale selection. [Compare output sizes](Graphics.en.md#metalfx-and-render-scale). Switching back to spatial upscaling restores your saved anti-aliasing and frame generation preferences. Try spatial scaling with SMAA if spray leaves trails through tight turns.
 
 **Frame generation** defaults to off and can add one frame of input delay. On desktop, check the cap on the right of **F3 → HZ / CAP**. It must be at least 60 FPS. Keep the window in focus and start a race or play a replay. Menus, pausing and switching away suspend interpolation. Replays hide the F3 overlay, so check the status during a race first.
 
@@ -193,7 +193,7 @@ During a race, press **F3** until the detailed overlay appears. Settings show yo
 
 | Readout | Meaning |
 | --- | --- |
-| `AA / UPSCALE` | `MFX S + 4x MSAA` means spatial scaling with four-sample MSAA. `MFX T` means temporal scaling. If only an AA mode appears, check the note under Upscaling. |
+| `AA / UPSCALE` | `MFX S + 4x MSAA` means spatial scaling with four-sample MSAA. The percentage after `MFX T` gives the reconstruction width relative to the screen. If only an AA mode appears, check the note under Upscaling. |
 | **BASE / SUBMIT** | When frame generation is active, BASE counts rendered scenes per second. SUBMIT includes intermediate frames. The system and display determine how many reach the screen. |
 | **FG WAITING / FG UNAVAILABLE** | For WAITING, check that you are racing with the window in focus. For UNAVAILABLE, select FRAME GEN to check device, upscaler and frame cap requirements. |
 | `SCREEN` / `RENDER` | Output dimensions and the scene’s render scale and preset. For native rendering, select 100%, disable dynamic scaling and upscaling, and avoid SSAA. |

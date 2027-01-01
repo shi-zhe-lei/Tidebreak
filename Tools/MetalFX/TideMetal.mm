@@ -461,6 +461,34 @@ namespace
         return args.jitterX>=-__FLT_MAX__ && args.jitterX<=__FLT_MAX__ &&
                args.jitterY>=-__FLT_MAX__ && args.jitterY<=__FLT_MAX__;
     }
+    // Only the temporal path defers input staging. Allocate/validate every
+    // resource first, then copy all incompatible inputs in a single encoder.
+    struct TemporalInputs
+    {
+        struct Pair { Texture source,target; } copies[3];
+        int count=0;
+
+        bool enqueue(Texture source,Texture target)
+        {
+            if(count==3) return false;
+            copies[count++]={source,target};
+            return true;
+        }
+
+        bool encode(id<MTLCommandBuffer> cmd) const
+        {
+            id<TBBlit> blit=[(id<TBCommands>)cmd blitCommandEncoder];
+            if(!blit) return false;
+            @try
+            {
+                for(int i=0;i<count;i++)
+                    [blit copyFromTexture:copies[i].source toTexture:copies[i].target];
+            }
+            @finally { [blit endEncoding]; }
+            return true;
+        }
+    };
+
     // Validate the native resource independently of the managed RenderTexture.
     // A blit cannot repair format, device, sample-count or memoryless mismatches.
     struct Job
@@ -492,7 +520,8 @@ namespace
         // Inputs only require the scaler's minimum usage. The destination
         // additionally has to be private. Keep a private scratch slot per role
         // for the lifetime of this scaler and skip copies on compatible paths.
-        bool adapt(Texture& value,Texture& scratch,TBSize required,bool output=false)
+        bool adapt(Texture& value,Texture& scratch,TBSize required,bool output=false,
+                   TemporalInputs* pending=nullptr)
         {
             stage=output?StageOutput:StageInput;
             if((!output || value.storageMode==Private) && (value.usage&required)==required)
@@ -513,7 +542,11 @@ namespace
                 if(!scratch || scratch.storageMode!=Private || (scratch.usage&required)!=required)
                     return false;
             }
-            if(!output && !copy(value,scratch,CopyInput)) return false;
+            if(!output)
+            {
+                bool ok=pending?pending->enqueue(value,scratch):copy(value,scratch,CopyInput);
+                if(!ok) return false;
+            }
             value=scratch;
             return true;
         }
@@ -564,6 +597,19 @@ namespace
         return job.copy(output,destination,CopyOutput);
     }
 
+    // Keep diagnostic formatting and its stack buffer off the per-frame path.
+    __attribute__((cold,noinline))
+    void logTemporal(const Shape& shape,bool colour,bool depth,bool motion,bool output)
+    {
+        if(!logger || !logger->Log) return;
+        char line[224];
+        snprintf(line,sizeof(line),
+            "TIDEBREAK_METALFX_TEMPORAL input=%lux%lu output=%lux%lu colourCopy=%d depthCopy=%d motionCopy=%d inputEncoders=%d outputCopy=%d",
+            shape.w,shape.h,shape.outW,shape.outH,int(colour),int(depth),int(motion),
+            int(colour || depth || motion),int(output));
+        logger->Log(kUnityLogTypeLog,line,"TideMetal.mm",0);
+    }
+
     // The temporal scaler owns its history. Its colour, depth and motion inputs
     // use the same render grid, with a separate private full-size destination.
     bool reconstruct(const Frame& args,Job& job)
@@ -577,7 +623,8 @@ namespace
         job.stage=Parameters;
         if(!validJitter(args)) return false;
         Shape shape{input.width,input.height,output.width,output.height,(args.flags&HDR)!=0};
-        if(!temporal || temporalShape.differs(shape))
+        const bool created=!temporal || temporalShape.differs(shape);
+        if(created)
         {
             [temporal release];
             temporal=nullptr;
@@ -605,10 +652,16 @@ namespace
         }
         Texture destination=output;
         job.stage=Bind;
-        if(!job.adapt(input,temporalTextures.colour,temporal.colorTextureUsage) ||
-           !job.adapt(depth,temporalTextures.depth,temporal.depthTextureUsage) ||
-           !job.adapt(motion,temporalTextures.motion,temporal.motionTextureUsage) ||
+        TemporalInputs pending;
+        if(!job.adapt(input,temporalTextures.colour,temporal.colorTextureUsage,false,&pending) ||
+           !job.adapt(depth,temporalTextures.depth,temporal.depthTextureUsage,false,&pending) ||
+           !job.adapt(motion,temporalTextures.motion,temporal.motionTextureUsage,false,&pending) ||
            !job.adapt(output,temporalTextures.output,temporal.outputTextureUsage,true)) return false;
+        if(pending.count)
+        {
+            job.stage=CopyInput;
+            if(!pending.encode(job.cmd)) return false;
+        }
         job.stage=Bind;
         temporal.colorTexture=input;
         temporal.depthTexture=depth;
@@ -623,6 +676,9 @@ namespace
         [temporal encodeToCommandBuffer:job.cmd];
         if(!job.copy(output,destination,CopyOutput)) return false;
         resetTemporal=false;
+        // Report only the first successful encode of this scaler.
+        if(created) logTemporal(shape,input!=(Texture)args.source,depth!=(Texture)args.depth,
+                                motion!=(Texture)args.motion,output!=destination);
         return true;
     }
 
