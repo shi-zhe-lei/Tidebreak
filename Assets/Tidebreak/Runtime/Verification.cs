@@ -285,6 +285,8 @@ namespace Tidebreak
                 Debug.LogWarning("TIDEBREAK_PROFILE_UNAVAILABLE No presented picture. Use -tidebench for an offscreen check.");
                 yield break;
             }
+            var ocean=world.Ocean;
+            Debug.Log($"TIDEBREAK_PRESENT mode={ocean.Mode} nativeCaps={MetalBridge.Capabilities} nativeState={MetalBridge.State} fg={ocean.FrameGenerationActive} baseSample={ocean.BaseFps:F1} submitted={frames/duration:F1}");
             Debug.Log($"TIDEBREAK_PROFILE {Screen.width}x{Screen.height} quality={prefs.Quality} mode={Screen.fullScreenMode} cap={cap} frames={frames} elapsed={duration:F2} fps={frames/duration:F1} {series.Summary(duration)} scale={world.Ocean.RenderScale:F3} run={run.Race.Time:F2} displayHDR={Horizon.HdrActive}");
             string folder=Option("-tidecapture");
             if(folder!=null)
@@ -326,6 +328,26 @@ namespace Tidebreak
                     if(seen[row]) throw new InvalidOperationException($"Duplicate effect {effect}");
                     seen[row]=true;
                     int initial=prefs.Level(effect);
+                    if(effect==Effect.Upscale || effect==Effect.FrameGeneration)
+                    {
+                        int value=Preferences.MaxLevel(effect);
+                        deck.Row=row;
+                        Act(Op.Tune,-row-1);
+                        if(prefs.Level(effect)!=value) throw new InvalidOperationException("Missing MetalFX choice");
+                        Act(Op.Guide,row);
+                        if(effect==Effect.Upscale)
+                        {
+                            yield return Shot("metal-temporal");
+                            Act(Op.Tune,-row-1);
+                            if(prefs.Level(effect)!=6) throw new InvalidOperationException("Missing MetalFX spatial");
+                            yield return Shot("metal-scale");
+                            Act(Op.Tune,row+1);
+                        }
+                        else yield return Shot("metal-frames");
+                        Act(Op.Back);
+                        Act(Op.Tune,row+1);
+                        if(prefs.Level(effect)!=initial) throw new InvalidOperationException("Could not exit MetalFX mode");
+                    }
                     deck.Row=row;
                     Act(Op.Tune,row+1);
                     yield return null;

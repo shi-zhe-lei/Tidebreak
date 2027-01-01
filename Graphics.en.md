@@ -1,10 +1,10 @@
-# Tidebreak 1.8.0 graphics guide
+# Tidebreak 1.8.1 graphics guide
 
 [简体中文](Graphics.md) · [Pilot guide](Play.en.md)
 
 In **Settings → Advanced**, select a name or press **I / gamepad Y**. The guide describes the visual change, when to use it and its approximate performance cost. Left and right change the level and update the explanation. Up and down browse adjacent entries. Back returns to the same row. Check **F3** for measured performance.
 
-- Low, Medium, High, Ultra and Cinema supply defaults. Yellow dots mark choices that carry across all five presets. **Reset all** returns all 60 controls across seven groups to the current preset. The original 13 settings from 1.7 still load.
+- Low, Medium, High, Ultra and Cinema supply defaults. Yellow dots mark choices that carry across all five presets. **Reset all** returns all 61 controls across seven groups to the current preset. The original 13 settings from 1.7 and all 60 from 1.8.0 still load.
 - Start with Medium or High. Keep the native HUD and try reducing reflections, volume clouds or shadows first. Cinema increases the render scale and enables additional screen effects for the hangar, close views and replays. Motion blur, depth of field and lightning still require explicit selection.
 - Race simulation runs at 120 Hz. Weather, visual waves, wear and camera effects leave LAN rules, ghost data and replay trajectories unchanged. Droplets and exposure use short histories, so seeking may change their appearance.
 
@@ -35,7 +35,7 @@ Routes are assembled at runtime and weather changes continuously. There are no b
 
 ## Sky, weather and wind
 
-Under **DISPLAY → WEATHER**, choose OFF, AUTO, SUN, CLOUD, RAIN, HEAVY, FOG, THUNDER, STORM or AURORA. Each course cycles through four fronts in AUTO, holding for 32 seconds and blending into the next for 13. [Wind direction and drift](Assets/Tidebreak/Runtime/Art/Atmosphere.cs) drive clouds, nearby rain and surface ripples together. The waves used by race physics stay unchanged.
+Under **SKY → WEATHER**, choose OFF, AUTO, SUN, CLOUD, RAIN, HEAVY, FOG, THUNDER, STORM or AURORA. Each course cycles through four fronts in AUTO, holding for 32 seconds and blending into the next for 13. [Wind direction and drift](Assets/Tidebreak/Runtime/Art/Atmosphere.cs) drive clouds, nearby rain and surface ripples together. The waves used by race physics stay unchanged.
 
 | Sky controls | Implementation and limits |
 | --- | --- |
@@ -66,10 +66,17 @@ Optics include bloom, a generated colour lookup strip, Neutral or ACES mapping, 
 | --- | --- |
 | Anti-aliasing | MSAA 2×, 4× or 8× falls back to supported samples. FXAA is light and SMAA preserves more edge detail. TAA uses history and motion vectors. Fast transparent spray may leave trails. SSAA renders at 150%. |
 | Upscaling | FSR 1 is spatial. STP, FSR 2, DLSS and native-resolution DLAA take over anti-aliasing. The last three use Windows Direct3D 12 engine plug-ins with feature detection. Unsupported combinations use ordinary scaling while retaining the preference. F3 shows the mode. |
+| MetalFX Spatial Upscaling (MFX S) | Requires a compatible Mac, macOS 13 or later and the native plug-in. Enlarges the current frame. Supports frame generation and independent MSAA, FXAA, SMAA, TAA or SSAA. |
+| MetalFX Temporal Upscaling (MFX T) | Requires a compatible Mac, macOS 13 or later and the native plug-in. Uses history, depth and motion vectors to reconstruct edges. It takes over anti-aliasing and pauses frame generation. Watch for trails behind spray on tight turns. |
+| Frame generation | Off by default. Requires a compatible Mac, macOS 26 or later, the native plug-in and an effective cap of at least 60 FPS. Select OFF or MetalFX Spatial Upscaling. Interpolation runs during a race or a playing replay while the window has focus. It can add one frame of input delay. |
 | Dynamic scale | Auto targets 60. Select 30, 45, 60, 90, 120 or follow the cap, bounded by the current monitor and frame limit. Sustained pressure lowers resolution and recovery is gradual. SSAA and fixed-size upscale modes pause adaptive scaling. |
 | Mac | New profiles consider processor, reported graphics memory and pixel count. A pixel budget limits dense displays. High uses a lighter water grid, less frequent reflections and reduced shadow cost. Saved choices take precedence. The Universal build targets Apple silicon and Intel. No physical Mac was available. |
 | Browser | Skips desktop post-processing, screen lighting, probes and vendor upscalers. Keeps basic lighting, lightweight highlights and available MSAA. Uses browser timing, SDR and touch input. |
 
-The game keeps SRP batching, merged venue geometry, distance culling, on-demand course creation and hull LOD. There is no baked course occlusion, wholesale GPU-driven rendering, instancing conversion, hardware tessellation or full asynchronous loading pipeline. Merged meshes already share submission costs. Additional buffers and subdivision require measured benefits. STP itself uses compute. The project has no validated integration for FSR 3, XeSS, MetalFX, frame generation, AI interpolation or ray reconstruction. The menu omits unavailable integrations. FPS counts game frames only.
+Both MetalFX scaling modes take an input two thirds of each output dimension, about 44% of the pixels. With spatial scaling and SSAA, the scene is rendered at 1.5 times those input dimensions, close to native size, then reduced to two thirds before spatial upscaling. Spatial scaling and frame generation allow independent anti-aliasing. With upscaling off, frame generation uses 100% scale or 150% with SSAA. These features suspend dynamic resolution and draw the native HUD separately.
+
+The interpolator takes two scene images, depth and motion vectors. The game submits the intermediate frame and then the rendered frame on successive updates, respecting the frame cap. In F3, **BASE** counts rendered scenes and **SUBMIT** includes intermediate frames. Actual presentation rate, image quality and performance on Mac hardware still require measurement.
+
+The game keeps SRP batching, merged venue geometry, distance culling, on-demand course creation and hull LOD. There is no baked course occlusion, wholesale GPU-driven rendering, instancing conversion, hardware tessellation or full asynchronous loading pipeline. Merged meshes already share submission costs. Additional buffers and subdivision require measured benefits. STP itself uses compute. FSR 3, XeSS and ray reconstruction are unavailable.
 
 See [test instructions](Assets/Tidebreak/Tests/README.en.md). Batch results include offscreen rendering and periodic readback. They cannot predict presented desktop FPS. Missing GPU timings remain unavailable.

@@ -53,3 +53,5 @@ Desktop.ini
 *.mobileprovision
 *.ulf
 *.lic
+/Assets/Plugins/macOS/TideMetal.dylib
+/Assets/Plugins/macOS/TideMetal.dylib.meta

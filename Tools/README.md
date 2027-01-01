@@ -8,6 +8,17 @@
 
 以下命令从仓库根目录运行。`Unity` 表示对应版本的编辑器可执行文件，可用其完整路径替换。在项目根目录创建 `Builds`。每步结束后检查退出码和日志，再启动下一步。同一项目只运行一个编辑器实例。
 
+## 为 Mac 构建 MetalFX 插件
+
+从 1.8.1 起，需要 MetalFX 的 Mac 版本请先在项目根目录运行以下命令，再执行 `BuildMac`。将 `UNITY_EDITOR_PATH` 指向对应版本的 Unity 编辑器，也可向第一条命令传入 `--unity` 和路径。Windows 需要该版本 Unity 的 WebGL 支持和 Burst LLVM 21，macOS 需要 Xcode 命令行工具。
+
+```sh
+python Tools/MetalFX/build.py --output Assets/Plugins/macOS/TideMetal.dylib
+python Tools/MetalFX/build.py --verify Assets/Plugins/macOS/TideMetal.dylib
+```
+
+[构建脚本](MetalFX/build.py) 生成含 arm64 和 x86_64 的本地动态库。`--verify` 只做文件检查。库缺失时，[构建入口](../Assets/Tidebreak/Editor/Pipeline.cs) 会提示并保留常规缩放。插件的临时签名不能代替应用发布签名与公证。支持的设备还需 macOS 13 或更高版本才能使用[空间或时域超分](MetalFX/README.md)，插帧需 macOS 26 或更高版本。Mac 实机验证待完成。
+
 ## 测试和导出
 
 下面的命令把 Unity 作业线程数限制为 2。PlayMode 需要图形设备。联机脚本只为真人席位启动进程，每个进程使用 480×270 的窗口和 1 个作业线程，在 Windows 上以低于正常的优先级运行。电脑艇由房主模拟。日常复核可用两个进程覆盖六艘艇。
@@ -49,6 +60,8 @@ python Tools/web.py Builds/Web Builds/Windows/Web --offline Builds/Tidebreak-Off
 ```
 
 ## 画面检查与预览片
+
+1.8.1 可用 `-batchmode -tidegraphics 1` 检查 61 项菜单和恢复预设。离屏测试会绕过 MetalFX 的实际显示路径。在兼容 Mac 上启动桌面版并附加 `-tideprofile 2 -tidecap 60 -tidefx Upscale=6,FrameGeneration=1`，保持窗口在前台。分别改用 `-tidefx Upscale=6,Antialias=7,FrameGeneration=1` 检查空间超分配 SSAA 和插帧，改用 `-tidefx Upscale=7,FrameGeneration=1` 检查时域超分是否接管抗锯齿并暂停插帧，再用 `-tidefx Upscale=0,FrameGeneration=1` 检查单独插帧。命令行指定的是期望档位，请按[实机测试步骤](../Assets/Tidebreak/Tests/README.md)核对能力日志和 F3，分别记录基础与提交帧率。
 
 1.8.0 的档位 0–4 对应流畅、均衡、高、极致和电影。先跑电影原档，再用 `-tidefx` 覆盖单项。逗号连接的名称取自 [Effect 枚举](../Assets/Tidebreak/Runtime/Interface/GraphicsOptions.cs)。下例将动态湿润调高、表面损伤调低。基准测试默认关闭动态分辨率，显式加入 `Adaptive=1` 可开启。`-tideseconds` 在离屏基准中接受 12 到 120 秒。手动设置有条件依赖，检查 F3 和设置页提示，记录显卡型号、图形 API、内部渲染比例、目标帧率及实际生效模式。设备差异见[图形说明](../Graphics.md)。
 

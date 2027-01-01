@@ -8,6 +8,17 @@ Install **Unity 6000.6.3f1** with the required Windows, Mac (Mono) and Web build
 
 Run these commands from the repository root. Replace `Unity` with the path to the editor for this version. Create a `Builds` directory first. Wait for each step to finish and check its exit code and log. Use one editor process per project.
 
+## Build the MetalFX plug-in for Mac
+
+For a Mac build with MetalFX in 1.8.1, run these commands at the project root before `BuildMac`. Point `UNITY_EDITOR_PATH` to the matching Unity editor or pass `--unity` and its path to the first command. Windows needs this Unity version’s WebGL support and Burst LLVM 21. macOS needs the Xcode command-line tools.
+
+```sh
+python Tools/MetalFX/build.py --output Assets/Plugins/macOS/TideMetal.dylib
+python Tools/MetalFX/build.py --verify Assets/Plugins/macOS/TideMetal.dylib
+```
+
+The [builder](MetalFX/build.py) produces a local arm64 and x86_64 library. `--verify` checks the file only. If the library is missing, [BuildMac](../Assets/Tidebreak/Editor/Pipeline.cs) logs a warning and retains standard scaling. Distribution signing and notarization are separate from the plug-in’s ad hoc signature. Compatible devices require macOS 13 or later for [spatial or temporal scaling](MetalFX/README.en.md) and macOS 26 or later for frame generation. Hardware validation on Mac is pending.
+
 ## Test and build
 
 The commands below use two Unity job workers. PlayMode requires a graphics device. The LAN test script starts one process per human slot and requests 480×270 and one job worker per process, with below-normal priority on Windows. The host simulates the bots. Two processes can cover a six-boat grid for routine checks.
@@ -49,6 +60,8 @@ python Tools/web.py Builds/Web Builds/Windows/Web --offline Builds/Tidebreak-Off
 ```
 
 ## Check graphics and capture a preview
+
+In 1.8.1, `-batchmode -tidegraphics 1` checks the 61 controls and reset behavior. Offscreen tests bypass the MetalFX presentation path. On a compatible Mac, launch the desktop player with `-tideprofile 2 -tidecap 60 -tidefx Upscale=6,FrameGeneration=1` and keep its window focused. Try `-tidefx Upscale=6,Antialias=7,FrameGeneration=1` for spatial scaling with SSAA and interpolation. With `-tidefx Upscale=7,FrameGeneration=1`, temporal upscaling should take over anti-aliasing and pause interpolation. Use `-tidefx Upscale=0,FrameGeneration=1` to check frame generation alone. These arguments request settings. Follow the [hardware checklist](../Assets/Tidebreak/Tests/README.en.md) to check capability logs and F3 and record base and submitted rates separately.
 
 Presets 0–4 map to LOW, MEDIUM, HIGH, ULTRA and CINEMA. Run CINEMA first, then override individual settings with `-tidefx`. Separate [Effect names](../Assets/Tidebreak/Runtime/Interface/GraphicsOptions.cs) with commas. The second run below sets wet surfaces to high and wear to low. Benchmarks default to a fixed scale. Add `Adaptive=1` to test dynamic scaling. The offscreen `-tideseconds` range is 12 to 120 seconds. Check the settings hints and the F3 overlay. Record GPU model, graphics API, internal scale, target FPS and effective modes. See [graphics support](../Graphics.en.md) for platform differences.
 

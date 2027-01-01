@@ -22,11 +22,15 @@
 
 [Horizon](Runtime/Art/Horizon.cs) 按实际窗口尺寸更新平面倒影。1.8.0 的五档基础渲染比例依次为 70%、87%、100%、115%、125%。手动比例、动态分辨率、超采样或超分辨率会改变最终比例。
 
-### 1.8.0 高级画质
+### 1.8.1 高级画质
 
-[第四页](Runtime/Interface/AdvancedPanel.cs)按显示、光影、海面、尾流、艇身、大气和镜头组织 60 项选择。上下选项目，左右改值，`[` 和 `]` 换组。[GraphicsOptions](Runtime/Interface/GraphicsOptions.cs) 保留 1.7.0 前 13 项的掩码，优先读取 `GraphicsLevels`。数组项 0 表示跟随平台与预设，1 表示显式选择第零档，其余值为档位加一。新增编号只能追加到 `Effect.Count` 前，并同步维护上限、默认值、分组和双语标签。恢复全部预设会清空整张覆盖表及旧位掩码。
+[第四页](Runtime/Interface/AdvancedPanel.cs)按显示、光影、海面、尾流、艇身、大气和镜头组织 61 项选择。上下选项目，左右改值，`[` 和 `]` 换组。[GraphicsOptions](Runtime/Interface/GraphicsOptions.cs) 保留 1.7.0 前 13 项的掩码，优先读取 `GraphicsLevels`。数组项 0 表示跟随平台与预设，1 表示显式选择第零档，其余值为档位加一。新增编号只能追加到 `Effect.Count` 前，并同步维护上限、默认值、分组和双语标签。恢复全部预设会清空整张覆盖表及旧位掩码。
 
-默认启用原生仪表。Mac 和 Web 默认启用动态分辨率，Windows 可手动开启。`ResolutionBudget` 参考内部像素预算和一段时间内的平均帧耗时，持续超时会降低比例，连续四个稳定窗口后逐步恢复。自动目标取 60 FPS 与有效上限的较低值。手动目标支持 30、45、60、90、120 和跟随屏幕。HDR 显示输出时，仪表随主画面合成。
+1.8.0 的 60 项编号保持不变。`Sky` 和 `Weather` 仅在菜单中移至大气组。`Effect.FrameGeneration` 追加在编号 60，默认关闭，显式开启对应 `GraphicsLevels[60] = 2`。`Effect.Upscale` 档位 6 和 7 分别选择 MetalFX 空间和时域超分，在 `GraphicsLevels[13]` 中分别保存为 7 和 8。
+
+[MetalBridge](Runtime/Art/MetalBridge.cs) 只在 Mac 独立播放器中加载 `TideMetal`，分别查询空间超分、时域超分和插帧能力。缺少插件或某项运行失败时，保留设置并停用不可用的功能。[MetalPresentation](Runtime/Art/MetalPresentation.cs) 将场景和仪表分开绘制，在 Unity 的提交循环中交替送出中间帧与真实帧。插帧需超分档为 0 或 6、有效上限至少 60 FPS，且前台窗口正在比赛或播放回放。F3 分列基础和提交帧率。Mac 实机验证尚未完成。
+
+默认启用原生仪表。Mac 和 Web 默认启用动态分辨率，Windows 可手动开启。`ResolutionBudget` 参考内部像素预算和一段时间内的平均帧耗时，持续超时会降低比例，连续四个稳定窗口后逐步恢复。自动目标取 60 FPS 与有效上限的较低值。手动目标支持 30、45、60、90、120 和跟随屏幕。常规 HDR 显示输出时，仪表随主画面合成。MetalFX 固定缩放比例并单独绘制原生仪表。空间超分和插帧保留独立抗锯齿。两种超分均接收宽高为输出三分之二的输入。空间超分配 SSAA 时先按输入宽高的 1.5 倍绘制，再缩回输入尺寸。时域超分使用历史画面、深度和运动矢量，接管抗锯齿并暂停插帧，保留原设置。
 
 [设备选择](Runtime/Art/GraphicsSupport.cs) 将保存的偏好与实际生效模式分开。FSR 1 为单帧空间放大，STP 使用时域信息并接管抗锯齿。MSAA 按实际采样能力降档，无法运行所选超分时回落到普通缩放。SSAO 和简化地平线遮蔽使用屏幕深度，SSR 与 SSGI 依赖屏幕可见信息，离屏内容和被遮挡的物体会缺失。平台功能状态、驱动条件与降级细节以[图形说明](../../Graphics.md)为准。
 

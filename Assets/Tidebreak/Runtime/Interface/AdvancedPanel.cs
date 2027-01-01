@@ -6,12 +6,12 @@ namespace Tidebreak
     internal sealed partial class Deck
     {
         internal static readonly Effect[][] Categories={
-            new[]{Effect.Antialias,Effect.Upscale,Effect.Scale,Effect.NativeHud,Effect.Adaptive,Effect.Target,Effect.Reflection,Effect.Cadence,Effect.Sky,Effect.Weather},
+            new[]{Effect.Antialias,Effect.Upscale,Effect.Scale,Effect.NativeHud,Effect.Adaptive,Effect.Target,Effect.Reflection,Effect.Cadence,Effect.FrameGeneration},
             new[]{Effect.Light,Effect.Shadows,Effect.Cascades,Effect.Range,Effect.Soft,Effect.Contact,Effect.Occlusion,Effect.Indirect,Effect.SSR,Effect.Probe},
             new[]{Effect.Waves,Effect.Caustics,Effect.Transparency,Effect.Refraction,Effect.Foam,Effect.ShoreFoam,Effect.OceanFFT,Effect.WaterInteraction},
             new[]{Effect.Wake,Effect.Mist,Effect.Droplets,Effect.SprayCurtain,Effect.GpuSpray,Effect.LensDrops,Effect.GlassDrops,Effect.Wet},
             new[]{Effect.Hull,Effect.Finish,Effect.Wear,Effect.Smoke,Effect.Heat,Effect.Motion,Effect.Depth,Effect.Flare},
-            new[]{Effect.Clouds,Effect.CloudShadow,Effect.Scattering,Effect.Beams,Effect.Fog,Effect.Rain,Effect.Lightning,Effect.Exposure},
+            new[]{Effect.Sky,Effect.Weather,Effect.Clouds,Effect.CloudShadow,Effect.Scattering,Effect.Beams,Effect.Fog,Effect.Rain,Effect.Lightning,Effect.Exposure},
             new[]{Effect.Bloom,Effect.Grade,Effect.Tone,Effect.Fringe,Effect.Grain,Effect.Vignette,Effect.Distort,Effect.Sharpen}
         };
         internal int Group;
@@ -21,6 +21,7 @@ namespace Tidebreak
         {
             Effect.Antialias=>T("抗锯齿","ANTI-ALIAS"),
             Effect.Upscale=>T("超分辨率","UPSCALING"),
+            Effect.FrameGeneration=>T("插帧","FRAME GEN"),
             Effect.Scale=>T("渲染比例","RENDER SCALE"),
             Effect.NativeHud=>T("原生仪表","NATIVE HUD"),
             Effect.Adaptive=>T("动态分辨率","DYNAMIC SCALE"),
@@ -85,7 +86,7 @@ namespace Tidebreak
         static readonly string[] modes={"","2× MSAA","4× MSAA","8× MSAA","FXAA","SMAA","TAA","SSAA"};
         static readonly string[] scale={"","100%","67%","75%","85%","115%"};
         static readonly string[] rates={"","30","45","60","90","120","Hz"};
-        static readonly string[] up={"","FSR 1","STP","FSR 2","DLSS","DLAA"};
+        static readonly string[] up={"","FSR 1","STP","FSR 2","DLSS","DLAA","MFX S","MFX T"};
         static readonly string[] weatherZh={"","自动","晴","阴","小雨","大雨","海雾","雷暴","风暴","极光"};
         static readonly string[] weatherEn={"","AUTO","SUN","CLOUD","RAIN","HEAVY","FOG","THUNDER","STORM","AURORA"};
 
@@ -98,6 +99,8 @@ namespace Tidebreak
             return e switch
             {
                 Effect.Antialias=>modes[v],
+                Effect.Upscale when !En && v==6=>"MFX 空间",
+                Effect.Upscale when !En && v==7=>"MFX 时域",
                 Effect.Upscale=>up[v],
                 Effect.Scale=>scale[v],
                 Effect.Target=>rates[v],
@@ -130,7 +133,8 @@ namespace Tidebreak
 
         string Restriction(Effect e)
         {
-            if((e==Effect.Upscale || e==Effect.Antialias || e==Effect.Scale || e==Effect.Target || e==Effect.Adaptive) &&
+            if((e==Effect.FrameGeneration || e==Effect.NativeHud || e==Effect.Upscale || e==Effect.Antialias ||
+                e==Effect.Scale || e==Effect.Target || e==Effect.Adaptive) &&
                 GraphicsSupport.Note(options,e,En) is string note) return note;
             if(e==Effect.Soft && options.Level(e)==2 &&
                 UnityEngine.SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 &&
@@ -191,12 +195,12 @@ namespace Tidebreak
                 ui.Rect(x,y-25,w,50,hot?Over:Row==row?C(0x164664):C(0x0d2842));
                 if(Row==row) ui.Rect(x,y-18,3,36,Lime);
                 if(options.Pinned(e)) ui.Dot(x+12,y,3.2f,Lime,10);
-                ui.Text(EffectLabel(e),x+20,y,21,hot?Sky:Milk,false,0,.15f,w*.414f);
+                ui.Text(EffectLabel(e),x+20,y,21,hot?Sky:Milk,false,0,.15f,w*.503f-35);
                 float hint=x+w*.503f;
                 ui.Arc(hint,y,9,1,0,360,hot?Lime:Soft,18);
                 ui.Text("i",hint,y,14,hot?Lime:Ice,false,.5f);
-                float center=x+w*.79f;
-                ui.Text(DetailValue(e),center,y,20,on?Sky:Soft,false,.5f,.14f,w*.27f);
+                float center=x+w*.80f-7;
+                ui.Text(DetailValue(e),center,y,20,on?Sky:Soft,false,.5f,.14f,w*.40f-38);
                 ui.Chevron(x+w-14,y,13,1,Ice,2.4f);
                 ui.Chevron(x+w*.60f,y,13,-1,Ice,2.4f);
                 if(ui.Click(x,y-26,w,52))

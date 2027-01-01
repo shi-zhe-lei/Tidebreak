@@ -33,7 +33,9 @@ Press **Tab** or click the [chart](Media/Chart.png) at the lower right of the ti
 
 ## Fine-tune the graphics
 
-**1.8.0** adds CINEMA alongside LOW, MEDIUM, HIGH and ULTRA. Open **SETTINGS → ADVANCED** for [60 choices in seven groups](Play.en.md#advanced-graphics). Try heavy rain at Jade Falls, keep shore foam and cloud shadows, then lower rainfall near the camera for a clearer view of the next gate.
+**1.8.1** adds [MetalFX spatial and temporal upscaling and frame generation on Mac](Play.en.md#metalfx-and-frame-generation-on-mac) under **SETTINGS → ADVANCED → DISPLAY**. Upscaling requires macOS 13 or later. Frame generation requires macOS 26 or later and defaults to off. All three require a compatible Mac and plug-in. Spatial scaling allows independent anti-aliasing and frame generation. Temporal scaling takes over anti-aliasing and pauses frame generation. **F3** shows base and submitted frame rates when interpolation is active. Testing on Mac hardware is pending.
+
+1.8.0 added CINEMA alongside LOW, MEDIUM, HIGH and ULTRA. The current version offers [61 choices in seven groups](Play.en.md#advanced-graphics). Try heavy rain at Jade Falls, keep shore foam and cloud shadows, then lower rainfall near the camera for a clearer view of the next gate.
 
 Use `[` or `]` to change groups, **↑ ↓** to select a setting and **← →** to adjust it. Yellow dots mark manual choices that survive preset changes. **RESET ALL** clears them across every group. The game still reads the 13 switches from 1.7.0.
 

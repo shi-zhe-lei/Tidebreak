@@ -25,6 +25,19 @@ namespace Tidebreak
         readonly Atmosphere atmosphere;
         readonly HarbourProbe probe;
         InstrumentsPass hud;
+        MetalPresentation presentation;
+        int motionPage;
+        bool generate,inMotion;
+        public float BaseFps=>presentation?.BaseFps??0;
+        public bool FrameGenerationActive=>presentation is {HasPair:true} &&
+            (MetalBridge.State & MetalBridge.Interpolate)!=0;
+        public bool FrameGenerationPending=>generate && !FrameGenerationActive;
+
+        internal void MotionContext(int page,bool moving)
+        {
+            motionPage=page;
+            inMotion=moving;
+        }
         int aa,up,mirrorFrame;
         readonly int oldCascade,oldMap;
         readonly float oldRange;
@@ -32,8 +45,14 @@ namespace Tidebreak
         readonly string originalUpscale;
 #endif
         public void Bind(Canvas2D canvas)=>hud=new InstrumentsPass(camera,canvas,data);
+        static string AntiName(int mode)=>mode switch
+        {
+            1=>"2x MSAA",2=>"4x MSAA",3=>"8x MSAA",4=>"FXAA",5=>"SMAA",6=>"TAA",7=>"SSAA",_=>"OFF"
+        };
         public string Mode=>up switch {1=>"FSR 1",2=>"STP",3=>"FSR 2",4=>"DLSS",5=>"DLAA",
-            _=>aa switch {1=>"2x MSAA",2=>"4x MSAA",3=>"8x MSAA",4=>"FXAA",5=>"SMAA",6=>"TAA",7=>"SSAA",_=>"OFF"}};
+            6=>presentation!=null && (MetalBridge.State & MetalBridge.Spatial)!=0?"MFX S + "+AntiName(aa):"--",
+            7=>presentation!=null && (MetalBridge.State & MetalBridge.Temporal)!=0?"MFX T":"--",
+            _=>AntiName(aa)};
         readonly Light sun;
         ResolutionBudget budget;
         int mirrorLevel,viewWidth,viewHeight;
@@ -54,8 +73,10 @@ namespace Tidebreak
             if(drawMirror) mirror.Render();
         }
         public int MirrorWidth=>target ? target.width : 0;
-        public float RenderScale=>hud!=null && hud.Scale>0 && options.Enabled(Effect.NativeHud)?hud.Scale:pipeline.renderScale;
-        internal bool OutputHdr=>camera.targetTexture==null && HdrActive;
+        public float RenderScale=>presentation?.Scale??
+            (hud!=null && hud.Scale>0 && options.Enabled(Effect.NativeHud)?hud.Scale:pipeline.renderScale);
+        internal float RenderHeight=>camera.pixelHeight*(presentation!=null?1:RenderScale);
+        internal bool OutputHdr=>(presentation!=null || camera.targetTexture==null) && HdrActive;
         public float CullDepth {get; private set;}
         public bool HdrInternal=>camera.allowHDR && pipeline.supportsHDR &&
             (SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf) ||
@@ -219,14 +240,16 @@ namespace Tidebreak
             mirror.layerCullDistances=limits;
             preview=false;
             waterFilter.sharedMesh=Grid(level);
+            StopPresentation();
             up=GraphicsSupport.Upscale(options);
+            generate=GraphicsSupport.Generate(options);
             aa=GraphicsSupport.Anti(options,up);
             GraphicsSupport.Select(pipeline,up);
             pipeline.msaaSampleCount=aa>=1 && aa<=3?1<<aa:1;
             data.antialiasing=aa switch {4=>AntialiasingMode.FastApproximateAntialiasing,
                 5=>AntialiasingMode.SubpixelMorphologicalAntiAliasing,
                 6=>AntialiasingMode.TemporalAntiAliasing,_=>AntialiasingMode.None};
-            adaptive=options.Enabled(Effect.Adaptive) && up<3 && aa!=7;
+            adaptive=options.Enabled(Effect.Adaptive) && up<3 && aa!=7 && !generate;
             if(options.Enabled(Effect.Shadows))
             {
                 pipeline.mainLightShadowmapResolution=512<<options.Level(Effect.Shadows);
@@ -254,7 +277,7 @@ namespace Tidebreak
             seaEffects.Configure(options,detail);
             data.requiresDepthTexture=!Preferences.Web && (On(Effect.Transparency) || On(Effect.ShoreFoam) ||
                 On(Effect.Refraction) || On(Effect.Occlusion) || On(Effect.Contact) || On(Effect.Indirect) ||
-                On(Effect.SSR) || On(Effect.Depth) || !options.LessMotion && (On(Effect.Flare) || On(Effect.Motion)) || aa==6 || up>=2);
+                On(Effect.SSR) || On(Effect.Depth) || !options.LessMotion && (On(Effect.Flare) || On(Effect.Motion)) || aa==6 || up is >=2 and <=5);
             data.requiresColorTexture=!Preferences.Web && (On(Effect.Refraction) || On(Effect.Heat));
             data.renderShadows=sun.enabled=On(Effect.Shadows);
             finish.Configure(options,pipeline.colorGradingLutSize);
@@ -274,6 +297,48 @@ namespace Tidebreak
             viewWidth=camera.pixelWidth;viewHeight=camera.pixelHeight;
             budget.Reset(GraphicsSupport.Scale(options,viewWidth,viewHeight,up,aa,adaptive),viewWidth,viewHeight);
             pipeline.renderScale=budget.Scale;
+        }
+
+        void StopPresentation()
+        {
+            if(presentation==null) return;
+            hud?.Redirect(null);
+            presentation.Dispose();
+            presentation=null;
+            MetalBridge.Release();
+        }
+
+        // Only the game view is redirected. Test captures retain ownership of their own target.
+        bool RenderScene(float clock)
+        {
+            if(preview || !Application.isPlaying) return true;
+            if((up>=6 && GraphicsSupport.Upscale(options)!=up) ||
+                generate!=GraphicsSupport.Generate(options)) SetQuality(quality);
+            bool spatial=up==6,temporal=up==7;
+            bool pair=generate && inMotion && Application.isFocused;
+            if(!spatial && !temporal && !pair && presentation==null) return true;
+            bool external=camera.targetTexture && !(presentation?.OwnsTarget??false);
+            int w=Screen.width,h=Screen.height;
+            if(external || !spatial && !temporal && !pair || w<8 || h<8)
+            {
+                if(presentation!=null) { StopPresentation();ResetBudget(); }
+                return true;
+            }
+            if(presentation==null || !presentation.Matches(w,h,spatial,pair,temporal))
+            {
+                StopPresentation();
+                pipeline.renderScale=1;
+                presentation=new MetalPresentation(camera,w,h,spatial,pair,MetalBridge.Encode,temporal,aa);
+                if(!presentation.Ready)
+                {
+                    MetalBridge.Fail(temporal?MetalBridge.Temporal:pair?MetalBridge.Interpolate:MetalBridge.Spatial);
+                    SetQuality(quality);
+                    return true;
+                }
+                hud?.Redirect(presentation.Display);
+            }
+            hud?.Enable(true,DisplayCurve(options));
+            return presentation.Begin(motionPage*100+options.View,clock,HdrActive);
         }
 
         void AdjustResolution()
@@ -397,6 +462,11 @@ namespace Tidebreak
         /// <summary>Reflect position and view directions without reversing back-face culling or global render state.</summary>
         public void Frame(float t,Transform craft,float altitude,float speed,float power,Vector2 current=default,bool moored=false)
         {
+            if(!RenderScene(t))
+            {
+                drawMirror=mirror.enabled=false;
+                return;
+            }
             AdjustResolution();
             UpdateMirror();
             weather.y=options.LessMotion?.2f:1;
@@ -426,8 +496,8 @@ namespace Tidebreak
             probe.Frame(Level(Effect.Probe),t,boat);
             optics.Frame(camera,options,t,altitude,speed,power,moored);
             // A PNG capture target is SDR even if the desktop swap chain runs in HDR.
-            bool active=camera.targetTexture==null && HdrActive;
-            hud?.Enable(options.Enabled(Effect.NativeHud),active?DisplayCurve(options):Vector2.zero);
+            bool active=OutputHdr;
+            hud?.Enable(presentation!=null || options.Enabled(Effect.NativeHud),active?DisplayCurve(options):Vector2.zero);
             var desired=Level(Effect.Tone)==2?TonemappingMode.ACES:
                 active || options.Enabled(Effect.Tone)?TonemappingMode.Neutral:TonemappingMode.None;
             if(tone.mode.value!=desired) tone.mode.Override(desired);
@@ -437,6 +507,7 @@ namespace Tidebreak
 
         internal void ReleaseEffects()
         {
+            StopPresentation();
             probe.Dispose();atmosphere.Dispose();seaEffects.Dispose();
             finish.Dispose();hud?.Dispose();optics.Dispose();
         }

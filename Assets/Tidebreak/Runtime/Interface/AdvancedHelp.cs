@@ -24,10 +24,10 @@ namespace Tidebreak
                     ?T("觉得快速抗锯齿太糊时可试，远处细线在运动中仍可能闪动。","Try SMAA if FXAA looks soft. Distant wires can still shimmer when moving.")
                     :T("识别图像中线条的走向，再沿着边缘处理锯齿，保留细节。","Follows the shape of lines in each frame to smooth edges while preserving detail."),
                 Effect.Antialias when level==6=>tip
-                    ?T("行驶时细线闪动可用，快速转向后若出现拖影可换成单帧方式。","Use TAA for flickering lines. Try SMAA if fast turns leave trails behind the boat.")
+                    ?T("适合行驶时细线闪动，也能配合插帧。转弯有拖影可改用 SMAA。","Use TAA with frame generation to steady fine lines. Try SMAA if turns leave trails.")
                     :T("参考前几帧和物体移动方向，减少远处栏杆和细线的闪动。","Uses earlier frames and motion to reduce shimmer on distant rails and thin lines."),
                 Effect.Antialias when level==7=>tip
-                    ?T("要绘制原来两倍多的像素，适合显卡有余量时近看艇身或拍照。","SSAA draws 2.25 times as many pixels. Save it for photos or spare graphics capacity.")
+                    ?T("绘制像素增至原来的 2.25 倍。可配插帧或空间超分，显卡开销较大。","SSAA draws 2.25 times as many pixels. It works with frame generation and MetalFX Spatial.")
                     :T("把场景宽高各放大到一点五倍绘制，再缩回屏幕大小来平滑细节。","Draws the scene at 1.5 times the width and height, then shrinks it to smooth details."),
                 Effect.Upscale when level==1=>tip
                     ?T("想减轻显卡负担又担心拖影时可试，细线可能仍有闪动。","Try this to save work without temporal trails. Thin lines can still shimmer.")
@@ -44,6 +44,15 @@ namespace Tidebreak
                 Effect.Upscale when level==5=>tip
                     ?T("帧率已经够高时用来改善轮廓，若想降低渲染负担可改用超分。","Choose DLAA for cleaner edges when speed is good. Use DLSS to save rendering work.")
                     :T("按屏幕原始分辨率绘制，再利用多帧信息和人工智能平滑边缘。","DLAA uses AI and earlier frames to smooth edges at native resolution."),
+                Effect.Upscale when level==6=>tip
+                    ?T("需兼容 Mac 和 macOS 13 以上。可配插帧，配 SSAA 时接近全尺寸绘制。","Needs a compatible Mac with macOS 13 or later. SSAA brings rendering near native size.")
+                    :T("MetalFX 空间超分只放大当前帧，适合想减少高速转弯拖影的玩家。","MetalFX Spatial Upscaling uses only the current frame to avoid trails during sharp turns."),
+                Effect.Upscale when level==7=>tip
+                    ?T("需兼容的 Mac 和 macOS 13 以上。它接管抗锯齿，不能和插帧同时用。","On a supported Mac with macOS 13 or later, this replaces AA and pauses frame generation.")
+                    :T("MetalFX 时域超分参考前几帧和移动方向，减少远处细线闪动。","MetalFX Temporal Upscaling uses motion and earlier frames to steady distant lines."),
+                Effect.FrameGeneration=>tip
+                    ?T("需设备支持及 macOS 26 或更高版本，操作反馈可能慢一帧。","Requires a supported Mac with macOS 26 or later. Controls may feel one frame slower.")
+                    :T("在两张真实画面之间补出一帧，让高速移动更连贯，比赛速度不变。","Adds a frame between two rendered views for smoother motion at the same race speed."),
                 Effect.Soft when level==1=>tip
                     ?T("适合日常竞速，阴影柔和程度比较均匀，开销也较容易控制。","Choose PCF for everyday racing. It keeps softness fairly even at a modest cost.")
                     :T("取阴影边缘附近几个点的明暗平均值，减轻投影轮廓的锯齿。","PCF averages nearby shadow samples to soften jagged edges on cast shadows."),

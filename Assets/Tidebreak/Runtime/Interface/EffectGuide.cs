@@ -70,13 +70,16 @@ namespace Tidebreak
                 Effect.Clouds or Effect.Beams or Effect.Shadows or Effect.Depth=>level>=2?3:2,
             Effect.Hull or Effect.Finish or Effect.Refraction or Effect.Bloom or Effect.Motion or
                 Effect.Contact or Effect.OceanFFT or Effect.WaterInteraction or Effect.Soft or Effect.Cascades or
-                Effect.Range or Effect.Rain or Effect.GpuSpray or Effect.Heat=>2,
+                Effect.Range or Effect.Rain or Effect.GpuSpray or Effect.Heat or Effect.FrameGeneration=>2,
             _=>1
         };
 
         string Status(Effect e)
         {
             if(Restriction(e) is string message) return message;
+            if(e==Effect.FrameGeneration)
+                return T("F3 可查看基础帧率和提交帧率，实际显示受屏幕刷新率限制。",
+                    "F3 shows base and submitted FPS. Screen refresh limits visible frames.");
             if(e==Effect.Antialias || e==Effect.Upscale)
                 return T("当前画面处理    ","IN USE    ")+(oceanView?.Mode??DetailValue(e));
             if(e==Effect.Scale && oceanView!=null)
@@ -102,7 +105,13 @@ namespace Tidebreak
             string load=cost switch {1=>T("小","LOW"),2=>T("中","MEDIUM"),3=>T("大","HIGH"),_=>T("随模式变化","VARIES")};
             ui.Rect(x,py+167,w,65,C(0x103652),5);
             ui.Text(T("当前设置","SETTING"),x+21,py+199,21,Ice,false,0,.5f,w*.24f);
-            ui.Text(DetailValue(e),x+w*.74f,py+199,25,Lime,false,.5f,.4f,w*.30f);
+            string selection=e==Effect.Upscale?options.Level(e) switch
+            {
+                6=>T("MetalFX 空间超分","MetalFX Spatial"),
+                7=>T("MetalFX 时域超分","MetalFX Temporal"),
+                _=>DetailValue(e)
+            }:DetailValue(e);
+            ui.Text(selection,x+w*.74f,py+199,25,Lime,false,.5f,.4f,w*.30f);
             for(int side=-1;side<=1;side+=2)
             {
                 float u=x+w*.74f+w*.20f*side;

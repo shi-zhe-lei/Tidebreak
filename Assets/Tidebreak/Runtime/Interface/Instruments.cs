@@ -269,14 +269,24 @@ namespace Tidebreak
             if(limit>0) ui.Rect(x,bottom-13,208,1.5f,A(Lime,212));
         }
 
+        /// <summary>Report measured scene work and submitted frames. Display refresh can be lower than either.</summary>
+        internal (string primary,string secondary) FrameRates(float submitted,float rendered,bool active,bool pending)
+        {
+            static string Rate(float value)=>value>0 && !float.IsInfinity(value)?value.ToString("F0"):"--";
+            if(active)
+                return (T("基础 ","BASE ")+Rate(rendered)+" FPS",T("提交 ","SUBMIT ")+Rate(submitted)+" FPS");
+            string status=pending?T("插帧等待中","FG WAITING"):T("插帧不可用","FG UNAVAILABLE");
+            return (Rate(submitted)+" FPS",status);
+        }
+
         public void Stats(Telemetry performance,Horizon horizon,int ping,bool playing)
         {
             if(options.Stats==0) return;
             float x=18,y=playing?157:118;
             bool full=options.Stats==2;
-            float left=playing?x:W-258;
-            float width=full?240:133;
-            if(!playing && !full) left=W-151;
+            bool generation=options.Enabled(Effect.FrameGeneration);
+            float width=full || generation?240:133;
+            float left=playing?x:W-width-18;
             int height=full?290:43;
 #if !UNITY_WEBGL || UNITY_EDITOR
             if(full) height+=23;
@@ -286,15 +296,27 @@ namespace Tidebreak
 #endif
             ui.Rect(left,y,width,height,C(0x020c19,209));
             ui.Rect(left,y,3,height,Lime);
-            ui.Text(performance.Samples<8?"-- FPS":$"{performance.Fps:F0} FPS",left+16,y+21,23,Lime,false,0,.47f,100);
+            if(generation)
+            {
+                bool active=horizon.FrameGenerationActive;
+                var rates=FrameRates(performance.Samples<8?0:performance.Fps,horizon.BaseFps,
+                    active,horizon.FrameGenerationPending);
+                ui.Text(rates.primary,left+16,y+21,18,Milk,false,0,.1f,92);
+                ui.Text(rates.secondary,left+223,y+21,18,active?Lime:Sky,false,1,.1f,108);
+            }
+            else
+            {
+                ui.Text(performance.Samples<8?"-- FPS":$"{performance.Fps:F0} FPS",left+16,y+21,23,Lime,false,0,.47f,100);
+                if(full) ui.Text(Adapter,left+223,y+21,16,Milk,false,1,0,103);
+            }
             if(!full) return;
-            ui.Text(Adapter,left+223,y+21,16,Milk,false,1,0,103);
             FrameGraph(performance,left+16,y+height-11);
             string Timed(double v)=>v>0.01?v.ToString("F1")+" ms":"--";
             void Pair(int row,string title,string value)
             {
-                ui.Text(title,left+16,y+50+row*23,16,Soft);
-                ui.Text(value,left+223,y+50+row*23,16,Milk,false,1);
+                float labelWidth=Mathf.Min(row==8 && value.Length>10?84:96,ui.Measure(title,16));
+                ui.Text(title,left+16,y+50+row*23,16,Soft,false,0,0,labelWidth);
+                ui.Text(value,left+223,y+50+row*23,16,Milk,false,1,0,198-labelWidth);
             }
             Pair(0,"FRAME / P99",$"{performance.Average:F1} / {performance.Tail:F1} ms");
             Pair(1,"CPU / GPU",Timed(performance.Cpu)+" / "+Timed(performance.Gpu));
@@ -304,7 +326,7 @@ namespace Tidebreak
                 (horizon.OutputHdr?"HDR / HDR":"HDR / SDR"):"-- / SDR");
             Pair(5,"UNITY MEM",performance.Memory>0?performance.Memory+" MB":"--");
             Pair(6,ping>=0?"LAN RTT":"CLOCK",ping>=0?ping+" ms":"120 Hz");
-            Pair(7,"API",SystemInfo.graphicsDeviceType.ToString());
+            Pair(7,generation?Adapter:"API",SystemInfo.graphicsDeviceType.ToString());
             Pair(8,"AA / UPSCALE",horizon.Mode);
 #if !UNITY_WEBGL || UNITY_EDITOR
             Pair(9,"HZ / CAP",options.Refresh>0?$"{options.Refresh} Hz / {options.FrameCap} FPS":"--");

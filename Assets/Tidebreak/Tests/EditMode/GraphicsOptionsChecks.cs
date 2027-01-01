@@ -13,7 +13,9 @@ namespace Tidebreak.Tests
         {
             bool portable=web || mac;
             int[] firstTier={1,portable?3:2,2,1,1,2,1,portable?2:1,2,2,1,1,portable?0:Preferences.Presets};
-            Assert.AreEqual(60,(int)Effect.Count);
+            Assert.AreEqual(61,(int)Effect.Count);
+            for(int tier=0;tier<Preferences.Presets;tier++)
+                Assert.IsFalse(Preferences.DefaultEffect(Effect.FrameGeneration,tier,web,mac));
             Assert.AreEqual(5,Preferences.Presets);
             Assert.AreEqual(13,firstTier.Length);
             for(int quality=0;quality<Preferences.Presets;quality++)
@@ -75,6 +77,114 @@ namespace Tidebreak.Tests
         }
 
         [Test]
+        public void SixtyRowProfileKeepsPinnedUpscalerAndWeatherAfterRowsMove()
+        {
+            Assert.AreEqual(13,(int)Effect.Upscale);
+            Assert.AreEqual(59,(int)Effect.Sharpen);
+            Assert.AreEqual(60,(int)Effect.FrameGeneration);
+            Assert.AreEqual(7,Preferences.MaxLevel(Effect.Upscale));
+            Assert.AreEqual(1,Preferences.MaxLevel(Effect.FrameGeneration));
+            var old=new Preferences {Quality=4,GraphicsLevels=new int[60]};
+            old.GraphicsLevels[10]=1; // Sky, explicitly off
+            old.GraphicsLevels[11]=8; // Weather, thunder
+            old.GraphicsLevels[13]=6; // DLAA
+            old.GraphicsLevels[59]=4; // Sharpen
+            var p=JsonUtility.FromJson<Preferences>(JsonUtility.ToJson(old));
+            p.ValidateGraphics();
+            Assert.AreEqual(61,p.GraphicsLevels.Length);
+            Assert.IsFalse(p.Enabled(Effect.Sky));
+            Assert.AreEqual(7,p.Level(Effect.Weather));
+            Assert.AreEqual(5,p.Level(Effect.Upscale));
+            Assert.AreEqual(3,p.Level(Effect.Sharpen));
+            Assert.IsFalse(p.Pinned(Effect.FrameGeneration));
+            Assert.IsFalse(p.Enabled(Effect.FrameGeneration));
+            p.ChangeEffect(13,1);
+            p.ChangeEffect(60,1);
+            var saved=JsonUtility.FromJson<Preferences>(JsonUtility.ToJson(p));
+            saved.ValidateGraphics();
+            Assert.AreEqual(6,saved.Level(Effect.Upscale));
+            Assert.IsTrue(saved.Enabled(Effect.FrameGeneration));
+            saved.ChangeEffect(13,1);
+            saved=JsonUtility.FromJson<Preferences>(JsonUtility.ToJson(saved));
+            saved.ValidateGraphics();
+            Assert.AreEqual(7,saved.Level(Effect.Upscale));
+            Assert.AreEqual(8,saved.GraphicsLevels[13]);
+            Assert.IsTrue(saved.Enabled(Effect.FrameGeneration));
+            saved.ChangeEffect(13,1);
+            Assert.AreEqual(0,saved.Level(Effect.Upscale));
+            Assert.IsTrue(saved.Enabled(Effect.FrameGeneration));
+            saved.ChangeEffect((int)Effect.Count);
+            Assert.IsFalse(saved.Pinned(Effect.FrameGeneration));
+            Assert.AreEqual(0,saved.Level(Effect.FrameGeneration));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public void AppleSettingsHaveDistinctHelpAndDeviceRequirements(int language)
+        {
+            var options=new Preferences {Language=language};
+            var deck=new Deck((Canvas2D)null,options);
+            var baseline=deck.Explain(Effect.Upscale,false);
+            options.GraphicsLevels[(int)Effect.Upscale]=7;
+            string upscale=deck.Explain(Effect.Upscale,false);
+            Assert.AreNotEqual(baseline,upscale);
+            StringAssert.Contains(language==0?"MetalFX 空间超分":"MetalFX Spatial Upscaling",upscale);
+            StringAssert.Contains("macOS 13",deck.Explain(Effect.Upscale,true));
+            StringAssert.Contains("SSAA",deck.Explain(Effect.Upscale,true));
+            options.GraphicsLevels[(int)Effect.Upscale]=8;
+            string temporal=deck.Explain(Effect.Upscale,false);
+            Assert.AreNotEqual(upscale,temporal);
+            StringAssert.Contains(language==0?"MetalFX 时域超分":"MetalFX Temporal Upscaling",temporal);
+            StringAssert.Contains(language==0?"插帧":"frame generation",deck.Explain(Effect.Upscale,true));
+            StringAssert.Contains("macOS 13",deck.Explain(Effect.Upscale,true));
+            string tip=deck.Explain(Effect.FrameGeneration,true);
+            StringAssert.Contains("macOS 26",tip);
+            StringAssert.Contains(language==0?"一帧":"one frame",tip);
+        }
+
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        [TestCase(7)]
+        public void SpatialKeepsIndependentAaAndTemporalSuspendsItWithoutClearingPins(int aa)
+        {
+            var p=new Preferences();
+            p.GraphicsLevels[(int)Effect.Antialias]=aa+1;
+            p.GraphicsLevels[(int)Effect.Upscale]=7;
+            int effective=aa==6 && !SystemInfo.supportsMotionVectors?4:aa;
+            Assert.AreEqual(effective,GraphicsSupport.Anti(p,p.Level(Effect.Upscale)));
+            Assert.AreEqual(aa==7?1f:2f/3,GraphicsSupport.Scale(p,1_920,1_080,6,aa,true),.00001f);
+            p.ChangeEffect((int)Effect.Upscale,1);
+            Assert.AreEqual(7,p.Level(Effect.Upscale));
+            Assert.Zero(GraphicsSupport.Anti(p,p.Level(Effect.Upscale)));
+            Assert.AreEqual(2f/3,GraphicsSupport.Scale(p,1_920,1_080,7,0,true),.00001f);
+            Assert.AreEqual(aa,p.Level(Effect.Antialias));
+            p.ChangeEffect((int)Effect.Upscale,-1);
+            Assert.AreEqual(effective,GraphicsSupport.Anti(p,p.Level(Effect.Upscale)));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public void GenerationHeaderSeparatesMeasuredRatesAndDoesNotInventOutput(int language)
+        {
+            var deck=new Deck((Canvas2D)null,new Preferences{Language=language});
+            var rates=deck.FrameRates(103,62,true,false);
+            StringAssert.Contains(language==0?"基础":"BASE",rates.primary);
+            StringAssert.Contains("62 FPS",rates.primary);
+            StringAssert.Contains(language==0?"提交":"SUBMIT",rates.secondary);
+            StringAssert.Contains("103 FPS",rates.secondary);
+            var early=deck.FrameRates(0,0,true,false);
+            StringAssert.Contains("-- FPS",early.primary);
+            StringAssert.Contains("-- FPS",early.secondary);
+            var waiting=deck.FrameRates(47,0,false,true);
+            Assert.AreEqual("47 FPS",waiting.primary);
+            StringAssert.Contains(language==0?"等待":"WAITING",waiting.secondary);
+            var unavailable=deck.FrameRates(55,0,false,false);
+            Assert.AreEqual("55 FPS",unavailable.primary);
+            StringAssert.Contains(language==0?"不可用":"UNAVAILABLE",unavailable.secondary);
+        }
+
+        [Test]
         public void EveryEffectVisitsAllLevelsAndWrapsInBothDirections()
         {
             var p=new Preferences { Quality=2 };
@@ -130,6 +240,11 @@ namespace Tidebreak.Tests
             var deck=new Deck((Canvas2D)null,new Preferences());
             var seen=new bool[(int)Effect.Count];
             Assert.AreEqual(7,Deck.Categories.Length);
+            var display=Deck.Categories[0];
+            Assert.AreEqual(9,display.Length);
+            Assert.AreEqual(Effect.FrameGeneration,display[display.Length-1]);
+            CollectionAssert.Contains(Deck.Categories[5],Effect.Sky);
+            CollectionAssert.Contains(Deck.Categories[5],Effect.Weather);
             for(int group=0;group<Deck.Categories.Length;group++)
             {
                 deck.SelectGroup(group);

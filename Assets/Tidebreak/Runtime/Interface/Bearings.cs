@@ -236,7 +236,7 @@ namespace Tidebreak
             var heading=camera.transform.forward;
             var origin=world.Boat(me.Id);
             // A hull narrower than about ten logical pixels is lost in haze even inside the render range.
-            float pixelHeight=Min(H,camera.pixelHeight*world.Ocean.RenderScale*1.6f);
+            float pixelHeight=Min(H,world.Ocean.RenderHeight*1.6f);
             float readable=2.27f*pixelHeight/(10*Tan(camera.fieldOfView*.5f*Deg2Rad));
             int mask=0;
             // Draw the partner last so a nearby rival's name cannot paint over the cyan tag.

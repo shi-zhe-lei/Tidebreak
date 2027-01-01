@@ -98,6 +98,11 @@ namespace Tidebreak.Tests
                         prefs.ChangeEffect(id,-1);
                         prefs.GraphicsLevels[id]=Preferences.MaxLevel(rows[i])+1;
                     }
+                    if((rows.Length&1)!=0)
+                    {
+                        float last=y0+306+(rows.Length-1)/2*55;
+                        Press(group,x0+(cell+10)+cell*.9f,last,Op.None,0);
+                    }
                     var sample=new Deck(ui,prefs){Tab=3};
                     sample.SelectGroup(group);
                     ui.Begin(width,height,Vector2.zero,false);
@@ -116,6 +121,8 @@ namespace Tidebreak.Tests
                     foreach(var e in rows) Assert.IsFalse(prefs.Pinned(e));
                 }
                 CollectionAssert.DoesNotContain(visited,false);
+                prefs.GraphicsLevels[(int)Effect.Upscale]=7;
+                prefs.GraphicsLevels[(int)Effect.FrameGeneration]=2;
                 var guide=new Deck(ui,prefs){Tab=3};
                 guide.OpenGuide((int)Deck.Categories[0][0]);
                 var explained=new HashSet<string>();
@@ -131,10 +138,26 @@ namespace Tidebreak.Tests
                     ui.Postcard(0,0,0,width,height);
                     guide.Settings();
                     ui.End();
-                    if(row==(int)Effect.Finish || row==(int)Effect.Upscale)
+                    if(row==(int)Effect.Finish || row==(int)Effect.Upscale || row==(int)Effect.FrameGeneration)
                     {
                         string shot=PathFor("help-"+(Effect)row+(language==0?"":".en"));
                         if(shot!=null) GhostHudChecks.Preview(shot,renderer.sharedMaterial,mesh,width,height);
+                    }
+                    if(row==(int)Effect.Upscale)
+                    {
+                        prefs.ChangeEffect(row,1);
+                        Assert.AreEqual(7,prefs.Level(Effect.Upscale));
+                        Assert.IsTrue(explained.Add(guide.Explain(Effect.Upscale,false)));
+                        Assert.IsTrue(explained.Add(guide.Explain(Effect.Upscale,true)));
+                        ui.Begin(width,height,Vector2.zero,false);
+                        ui.Postcard(0,0,0,width,height);
+                        guide.Settings();
+                        ui.End();
+                        foreach(var v in mesh.vertices)
+                            if(v.x<0 || v.x>1 || v.y<0 || v.y>1) Assert.Fail($"Temporal guide outside window {v}");
+                        string shot=PathFor("help-Upscale-Temporal"+(language==0?"":".en"));
+                        if(shot!=null) GhostHudChecks.Preview(shot,renderer.sharedMaterial,mesh,width,height);
+                        prefs.ChangeEffect(row,-1);
                     }
                     guide.BrowseGuide(1);
                 }

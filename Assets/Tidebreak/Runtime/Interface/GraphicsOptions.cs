@@ -12,7 +12,7 @@ namespace Tidebreak
         Refraction,ShoreFoam,OceanFFT,WaterInteraction,Wake,Mist,Droplets,SprayCurtain,GpuSpray,
         LensDrops,GlassDrops,Wet,Wear,Smoke,Heat,Motion,Depth,Flare,
         Clouds,CloudShadow,Scattering,Beams,Fog,Rain,Lightning,Exposure,Grade,
-        Tone,Fringe,Grain,Vignette,Distort,Sharpen,Count
+        Tone,Fringe,Grain,Vignette,Distort,Sharpen,FrameGeneration,Count
     }
 
     internal sealed partial class Preferences
@@ -23,7 +23,7 @@ namespace Tidebreak
         internal static bool Web=>Application.platform==RuntimePlatform.WebGLPlayer;
         internal static bool Mac=>Application.platform==RuntimePlatform.OSXPlayer;
         internal const int Presets=5;
-        static readonly int[] limits={1,3,3,7,3,1,3,3,3,3,1,9,1,5,5,1,6,3,3,3,2,3,3,3,3,3,3,3,1,3,3,3,3,3,3,1,3,1,3,1,1,1,3,3,3,3,3,3,3,3,3,1,3,3,2,3,3,3,3,3};
+        static readonly int[] limits={1,3,3,7,3,1,3,3,3,3,1,9,1,7,5,1,6,3,3,3,2,3,3,3,3,3,3,3,1,3,3,3,3,3,3,1,3,1,3,1,1,1,3,3,3,3,3,3,3,3,3,1,3,3,2,3,3,3,3,3,1};
         internal static int MaxLevel(Effect e)=>(uint)e<(uint)Effect.Count?limits[(int)e]:0;
 
         internal static bool DefaultEffect(Effect effect,int quality,bool web,bool mac)=>

@@ -22,7 +22,7 @@ namespace Tidebreak.Tools
         {
             PlayerSettings.companyName = "Tideline Team";
             PlayerSettings.productName = "TIDEBREAK";
-            PlayerSettings.bundleVersion = "1.8.0";
+            PlayerSettings.bundleVersion = "1.8.1";
             PlayerSettings.defaultScreenWidth = 1_440;
             PlayerSettings.defaultScreenHeight = 900;
             PlayerSettings.defaultWebScreenWidth = 1_440;
@@ -100,10 +100,30 @@ namespace Tidebreak.Tools
         [MenuItem("Tidebreak/Build Windows x64")]
         public static void Build() => Export(BuildTarget.StandaloneWindows64, "Builds/Windows/Tidebreak.exe");
 
+        // Load at graphics initialization so UnityPluginLoad receives the Metal interfaces before the first probe.
+        static void ConfigureMetal()
+        {
+            const string path="Assets/Plugins/macOS/TideMetal.dylib";
+            if(!File.Exists(path))
+            {
+                Debug.LogWarning("TideMetal absent. Building with standard upscalers only.");
+                return;
+            }
+            if(AssetImporter.GetAtPath(path) is not PluginImporter plugin)
+                throw new BuildFailedException("TideMetal.dylib was not imported as a native plug-in.");
+            plugin.SetCompatibleWithAnyPlatform(false);
+            plugin.SetCompatibleWithEditor(false);
+            plugin.SetCompatibleWithPlatform(BuildTarget.StandaloneOSX,true);
+            plugin.SetPlatformData(BuildTarget.StandaloneOSX,"CPU","AnyCPU");
+            plugin.isPreloaded=true;
+            plugin.SaveAndReimport();
+        }
+
         /// <summary>Build one native application for both Apple silicon and Intel Macs.</summary>
         [MenuItem("Tidebreak/Build macOS Universal")]
         public static void BuildMac()
         {
+            ConfigureMetal();
             // Unity 6.6 also keeps the selected Mac architecture in the active build profile.
             const string group = "Standalone", platform = "OSXUniversal", key = "Architecture";
             string previous = EditorUserBuildSettings.GetPlatformSettings(group, platform, key);

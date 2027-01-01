@@ -140,27 +140,37 @@ HDR on Windows and Mac requires a compatible display, system settings and graphi
 
 ### Advanced graphics
 
-In 1.8.0, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
+In 1.8.1, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
 
 Click a setting name or press **I** or **Y** on a controller to see what it does. Inside the guide, use **← →** to change the value and **↑ ↓** or **Previous / Next** to browse. Use Back to return.
 
-Yellow dots mark your choices. They carry over between presets. **RESET ALL** clears manual choices across all seven groups while keeping the current preset. The game still reads the 13 switches from 1.7.0.
+Yellow dots mark your choices. They carry over between presets. **RESET ALL** clears manual choices across all seven groups while keeping the current preset. The game still reads the 13 switches from 1.7.0 and all 60 settings from 1.8.0.
 
 | Group | Controls |
 | --- | --- |
-| Display | Anti-alias, upscaling, render scale, native HUD, dynamic scale, scale target, reflections, mirror rate, high clouds, weather |
+| Display | Anti-alias, upscaling, render scale, native HUD, dynamic scale, scale target, reflections, mirror rate, frame gen |
 | Light | Bounce light, shadow map, cascades, shadow range, penumbra, contact, occlusion, screen GI, screen rays, probes |
 | Ocean | Ripples, caustics, transmission, refraction, whitecaps, shore foam, FFT waves, local waves |
 | Spray | Wake, mist, splash, side spray, GPU spray, lens drops, glass drops, wet surface |
 | Craft | Hull detail, PBR finish, wear, smoke, heat haze, motion blur, focus, lens flare |
-| Sky | Volume cloud, cloud shade, scattering, light shafts, fog, rainfall, lightning, adaptation |
+| Sky | High clouds, weather, volume cloud, cloud shade, scattering, light shafts, fog, rainfall, lightning, adaptation |
 | Lens | Bloom, film LUT, tonemap, fringe, grain, vignette, distortion, sharpen |
 
-**For a wet race**, select RAIN, HEAVY, THUNDER or STORM in **DISPLAY → WEATHER** and adjust nearby drops under **SKY → RAINFALL**. SUN, CLOUD, FOG, AURORA and OFF are also available. AUTO eases between fronts for each course. Wind moves rain and surface ripples without changing handling. Lightning has its own toggle. Reduced motion suppresses flashes. The hangar keeps nearby rain and lightning off.
+**For a wet race**, select RAIN, HEAVY, THUNDER or STORM in **SKY → WEATHER** and adjust nearby drops under **SKY → RAINFALL**. SUN, CLOUD, FOG, AURORA and OFF are also available. AUTO eases between fronts for each course. Wind moves rain and surface ripples without changing handling. Lightning has its own toggle. Reduced motion suppresses flashes. The hangar keeps nearby rain and lightning off.
 
 **For steadier frame times**, update the mirror every other frame, then try reducing volume clouds or screen reflections. Dynamic scale defaults to on for Mac and Web and is optional on Windows. The target can follow the refresh rate or use 30, 45, 60, 90 or 120 FPS. AUTO aims for 60 FPS, limited by the current frame cap. The window keeps its size.
 
 **For crisp gauges**, keep native HUD enabled and check the scale with **F3**. FSR 1 enlarges the current frame. STP also uses information from earlier frames. Temporal upscaling handles anti-aliasing. If the device or plug-in lacks support, check the panel for a fallback to standard scaling or a lighter anti-aliasing mode. Browsers use **HIGHLIGHTS** in place of bloom and approximate shallow water and refraction. See [graphics support](Graphics.en.md) for details.
+
+### MetalFX and frame generation on Mac
+
+Open **SETTINGS → ADVANCED → DISPLAY**. Both upscalers require macOS 13 or later. Each takes an input image with two thirds of the output width and height. All three features require a compatible Mac and game plug-in. Testing on Mac hardware is pending.
+
+- **UPSCALING → MFX S** selects MetalFX Spatial Upscaling. It enlarges just the current frame. Choose it to keep control of anti-aliasing or use frame generation. Choose MSAA, FXAA, SMAA, TAA or SSAA. SSAA first renders at 1.5 times the scaler’s input dimensions, close to full size, then downsamples to two thirds before spatial scaling. Try SMAA for a lighter load.
+- **UPSCALING → MFX T** selects MetalFX Temporal Upscaling. It combines motion with earlier frames to steady distant rails. It takes over anti-aliasing and pauses frame generation. Try spatial scaling with SMAA if spray leaves trails in tight turns.
+- **FRAME GEN** defaults to off and requires macOS 26 or later. Set upscaling to **OFF** or **MFX S**. Check that the cap under **F3 → HZ / CAP** is at least 60 FPS. Race or play a replay with the window in focus. Pausing or switching away stops interpolation.
+
+Frame generation can add one frame of input delay. It keeps your anti-aliasing choice, including TAA and SSAA. These features suspend dynamic resolution and draw the HUD separately at output resolution. Check **F3 → AA / UPSCALE** for the active combination. For example, `MFX S + 4x MSAA` means spatial scaling with four-sample MSAA and `MFX T` means temporal scaling.
 
 ### Hangar stills
 
@@ -172,5 +182,6 @@ Press **F3** to reach the detailed overlay. `SCREEN` shows the output dimensions
 
 The overlay shows refresh and target frame rate under `HZ / CAP` and internal rendering and final display output under `URP / DISPLAY`. Windows adds the OS color mode and bits per channel. Further metrics include FPS, average and P99 frame times and API. Unavailable hardware timings appear as `--`.
 
-- The label beside FPS identifies the renderer. If Windows reports HDR but the game outputs SDR on a dual-GPU PC, try the high-performance GPU and check the renderer and output again with F3.
+- With generation active, **BASE** counts rendered frames per second. **SUBMIT** includes interpolated frames. The system and panel determine the actual display rate. For **FG WAITING**, check window focus and race or replay status. For **FG UNAVAILABLE**, select **FRAME GEN** in the Display group to see why.
+- On the detailed panel, look for the renderer beside FPS or, with frame generation selected, next to the graphics API name. If Windows reports HDR but the game outputs SDR on a dual-GPU PC, try the high-performance GPU and check the renderer and output again with F3.
 - The graph covers about 1.3 seconds from left to right. Each bar shows the slowest frame completed in a 25 ms interval. On desktop, the lime line marks the time budget for the selected cap. An orange bar took more than 1.5 times that budget.

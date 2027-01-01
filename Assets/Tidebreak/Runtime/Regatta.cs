@@ -179,6 +179,7 @@ namespace Tidebreak
         void Draw(float dt)
         {
             var clip=page==Page.Replay?run.Race.Recap:null;
+            world.Ocean.MotionContext((int)page,page==Page.Race || clip!=null && !clip.Paused);
             if(clip!=null) world.ReplayFrame(clip);
             else if(run!=null)
             {

@@ -13,7 +13,13 @@ namespace Tidebreak
         readonly Canvas2D canvas;
         readonly UniversalAdditionalCameraData data;
         readonly int original;
+        Camera destination;
         bool separate;
+        internal void Redirect(Camera display)
+        {
+            if(display!=destination) Scale=0;
+            destination=display;
+        }
         string lastMode;
         internal float Scale { get; private set; }
         Vector2 output;
@@ -53,14 +59,15 @@ namespace Tidebreak
 
         void Schedule(ScriptableRenderContext context,Camera current)
         {
-            if(separate && current==lens && canvas.Visible) data.scriptableRenderer.EnqueuePass(this);
+            if(!separate || current!=(destination?destination:lens) || !canvas.Visible) return;
+            (destination?destination.GetUniversalAdditionalCameraData():data).scriptableRenderer.EnqueuePass(this);
         }
 
         public override void RecordRenderGraph(RenderGraph graph,ContextContainer frame)
         {
             var view=frame.Get<UniversalCameraData>();
             var descriptor=view.cameraTargetDescriptor;
-            Scale=(float)view.scaledWidth/Mathf.Max(1,lens.pixelWidth);
+            if(!destination) Scale=(float)view.scaledWidth/Mathf.Max(1,lens.pixelWidth);
 #if ENABLE_UPSCALER_FRAMEWORK
             if(Application.isBatchMode && RenderPipelineManager.currentPipeline is UniversalRenderPipeline pipeline &&
                 lastMode!=pipeline.activeUpscalerName)
