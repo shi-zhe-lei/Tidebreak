@@ -3,6 +3,8 @@
   "rootNamespace": "Tidebreak.Tests",
   "references": [
     "Tidebreak",
+    "Unity.InputSystem",
+    "Unity.InputSystem.TestFramework",
     "Unity.RenderPipelines.Core.Runtime"
   ],
   "includePlatforms": [

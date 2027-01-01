@@ -21,7 +21,14 @@ To change the language, open the gear icon, select the third tab **驾驶**, the
 | Show or hide ghost | G | Toggle in event selection |
 | Pause / back | Esc | Menu or east face button |
 
-Use the mouse for menus, or move a gamepad pointer with the left stick and select with the south button. Touch controls appear when using a touch screen. Press V to toggle sound. F3 cycles through the telemetry views. Use Fn if your computer maps function keys to system shortcuts.
+Use the mouse for menus, or move a gamepad pointer with the left stick and select with the south button. Press V to toggle sound. F3 cycles through the telemetry views. Use Fn if your computer maps function keys to system shortcuts.
+
+## Touch controls
+
+- **Control speed.** Hold the middle of the vertical slider on the right to accelerate. Push up to boost or pull down to brake. You can also press either end directly. Slide back to the middle for normal throttle or release to cruise.
+- **Steer.** Drag left or right outside the slider. The farther you drag, the harder you turn.
+- **Jump.** Swipe up outside the slider, even while turning. Each upward swipe triggers one jump. Move your finger back down before swiping up again, or lift it and start a fresh swipe.
+- **Use both thumbs.** Try controlling the slider with your right thumb while steering and jumping with your left.
 
 ## More ways to race
 
@@ -91,7 +98,7 @@ In LAN play, the host's setting at room creation applies to every heat, includin
 
 ## Invite a friend
 
-Versions 1.6.0 through 1.6.4 can play together over LAN protocol v4. Connect all devices to the same trusted LAN and allow local network access if prompted.
+Versions 1.6.0 through 1.6.5 can play together over LAN protocol v4. Connect all devices to the same trusted LAN and allow local network access if prompted.
 
 On Windows or Mac (1.6.2 or later), open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back from either page to choose again.
 

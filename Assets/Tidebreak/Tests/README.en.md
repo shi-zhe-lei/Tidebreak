@@ -13,6 +13,14 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## Touch controls in 1.6.5
+
+[Gesture and layout checks](EditMode/TouchDriveChecks.cs) cover finger ownership, slider zones, steering and jump gestures. [Simulated touchscreen checks](EditMode/TouchInputChecks.cs) use an isolated input device to test simultaneous contacts, quick swipes and cancellation.
+
+To export landscape and portrait previews in both languages, set `TIDEBREAK_SAMPLE_TOUCH` to a full PNG output path and run the [touch HUD checks](EditMode/TouchDeckChecks.cs) in EditMode with graphics enabled. Unset it afterwards.
+
+On a multitouch device, press the top, middle and bottom of the right slider directly. Start in the middle, push up to boost, pull down to brake, return to the middle for normal throttle and release to cruise. Drag a second finger horizontally outside the slider to vary the steering angle. Swipe up mid-turn and check that each swipe triggers only one jump. Move the finger down or lift and press again before the next upward swipe.
+
 ## Spray and wakes in 1.6.4
 
 [Path checks](EditMode/WakePathChecks.cs) cover sampling at different frame rates, pausing, banking, takeoff and replay seeks. To export [scene samples](EditMode/WakeSceneChecks.cs), set `TIDEBREAK_SAMPLE_WAKE` to a full local PNG file path and run EditMode tests with graphics enabled. Unset the variable afterwards. The requested file shows a straight run. The `.next.png`, `.turn.png` and `.night.png` variants show the next frame, a turn and two boats at night. These are offscreen editor renders. Verify the running game separately.

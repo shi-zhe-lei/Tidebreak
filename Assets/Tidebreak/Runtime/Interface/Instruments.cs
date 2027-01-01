@@ -153,7 +153,8 @@ namespace Tidebreak
         public void RaceHud(RegattaRun game,Flotilla world,Tour cup,bool touch,bool passive)
         {
             var race=game.Race;var p=race.Me;
-            float edge=Max(28,Pad*.66f);
+            var layout=new TouchLayout(W,H);
+            float edge=layout.Edge;
             ui.Fade(0,0,W,211,C(0x03132c,216),A(Ink,0),true);
             ui.Fade(0,0,W,115,C(0x03132c,92),A(Ink,0),true);
             ui.Fade(0,H-266,W,266,A(Ink,0),C(0x021429,157),true);
@@ -179,7 +180,7 @@ namespace Tidebreak
             }
             bool pair=race.Mode==Mode.Relay;
             bool solo=race.Mode==Mode.TimeTrial||game.Story!=null;
-            float top=Tall?60:72;
+            float top=layout.Pause.y;
             string label=pair?PairLabel(race,p.Id)+T("  同步门","  LINKS"):solo?T("航程","DISTANCE"):T("名次","POSITION");
             ui.Text(label,edge,top-33,19,Ice,false,0,pair?.5f:2,129);
             float w=ui.Text(solo?FloorToInt(p.S/race.Total*100)+"%":(pair?race.Links:p.Place).ToString(),
@@ -201,7 +202,7 @@ namespace Tidebreak
                 race.Network?PilotLabel(race,p)+"   /   LAN":
                 p.FirstLap>0?"L1   "+Timecode(p.FirstLap):T("得分  ","SCORE  ")+p.Score.ToString("00000");
             ui.Text(sub,end-88,top+31,18,game.Auto?Lime:pair?Sky:Ice,false,1,1.1f,204);
-            if(!passive) IconButton(end-24,top,Mark.Pause,Op.Pause,53);
+            if(!passive) IconButton(layout.Pause.x,top,Mark.Pause,Op.Pause,TouchLayout.PauseSize);
             if(!Tall)
             {
                 float d=Min(382f,W*.263f);
@@ -223,6 +224,7 @@ namespace Tidebreak
                 RouteMap(race.Track,race,edge+92,by-19,157,A(Milk,212));
                 if(race.Track.Id>=3) Sector(race.Track,p.S,edge+92,by+60);
             }
+            if(touch) by=TouchLayout.SpeedY(H,Tall);
             float kmh=p.V*3.6f;
             ui.Shade(ex-103,by-13,282,175,C(0x04142e,174));
             ui.Text(Mathf.RoundToInt(kmh).ToString("000"),ex-67,by-51,99,A(Ink,139),true,1,-1.7f);

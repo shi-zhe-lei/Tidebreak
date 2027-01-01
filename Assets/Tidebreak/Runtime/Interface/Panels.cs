@@ -40,13 +40,24 @@ namespace Tidebreak
             Button(M+7,py+183,(panelW-120)*.5f,64,T("退出","QUIT"),Mark.Stop,Op.Quit,true);
         }
 
-        public void Manual()
+        public void Manual(bool touch=false)
         {
             Modal("PILOT NOTES",T("驾驶指南","HOW TO RACE"),862,744);
             string[] keys={"A   D","W   S","SHIFT","SPACE","P","G","C   /   F3","ESC   /   V"};
             string[] text=En?new[]{"Steer left or right. Follow the buoys.","Accelerate or brake. Release to cruise.","Spend charge for speed. Blue gates refill it.",
                 "Jump red barriers or catch a gold gate.","Pilot assist. These runs cannot set records.","Toggle the ghost in solo races.","Change view or toggle performance data.","Pause or toggle sound."}:
                 new[]{"左右操舵，跟随浮标入弯。","加速或制动。松手后自动巡航。","按住消耗能量加速，穿蓝门补能。","跳过红色拦杆，或跃入金色光门。","自动领航。使用后本场不计个人纪录。","在单人比赛中切换幽灵艇。","切换视角或显示性能数据。","暂停或切换声音。"};
+            if(touch)
+            {
+                keys[0]=T("左右拖动","DRAG");
+                keys[1]=T("滑杆中段","CENTRE");
+                keys[2]=T("上下推拉","SLIDER");
+                keys[3]=T("上划","SWIPE UP");
+                text[0]=T("拖动画面转向，幅度越大转向越快。","Drag sideways to steer. Drag farther to turn harder.");
+                text[1]=T("按住前进，松手恢复巡航。","Hold the centre to drive. Release to cruise.");
+                text[2]=T("上推冲刺，下拉减速，也可直接按两端。","Slide up to boost or down to brake. Or hold either end.");
+                text[3]=T("上划画面跳跃，转弯时也可以跳。","Swipe up on the course to jump while steering.");
+            }
             for(int i=0;i<keys.Length;i++)
             {
                 float y=py+188+i*51;
@@ -54,7 +65,8 @@ namespace Tidebreak
                 ui.Text(keys[i],px+121,y,20,Milk,false,.5f,1.65f);
                 ui.Text(text[i],px+224,y,En?23:22,Ice,false,0,.4f,panelW-266);
             }
-            ui.Text(T("入门技巧  ·  跟在前艇尾流里也能充能。","TIP   /   Slipstream behind another boat to recharge."),
+            ui.Text(touch?T("一指控制滑杆，另一指可以同时转向和跳跃。","Use one thumb for speed and the other to steer and jump."):
+                    T("入门技巧  ·  跟在前艇尾流里也能充能。","TIP   /   Slipstream behind another boat to recharge."),
                 px+47,py+611,20,Lime,false,0,.5f,panelW-86);
             Button(px+44,py+650,panelW-99,60,T("知道了","GOT IT"),Mark.Next,Op.Back,true);
         }

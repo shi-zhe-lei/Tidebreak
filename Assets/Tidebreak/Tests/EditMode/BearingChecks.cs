@@ -252,7 +252,7 @@ namespace Tidebreak.Tests
                         if(rect.xMin<0 || rect.yMin<97 || rect.xMax>w || rect.yMax>h ||
                            stats && rect.Overlaps(new Rect(18,157,240,313)) ||
                            !tall && rect.Overlaps(new Rect(20,by-105,210,182)) ||
-                           rect.Overlaps(new Rect(w-348,by-104,335,146)) ||
+                           rect.Overlaps(new Rect(w-348,(touch?TouchLayout.SpeedY(h,tall):by)-104,335,146)) ||
                            touch && rect.Overlaps(new Rect(0,h-(tall?290:152),w,tall?290:152)))
                             Assert.Fail($"Overlap {rect} combo={combo} flags={flags}");
                         for(int j=0;j<i;j++) if(rect.Overlaps(occupied[j])) Assert.Fail($"Stacked {rect} {occupied[j]}");

@@ -31,6 +31,10 @@ Press **Tab** or click the [chart](Media/Chart.png) at the lower right of the ti
   <img src="Media/Arcade.png" width="49%" alt="An aerial gate in the light arcade">
 </p>
 
+## Touch controls
+
+In 1.6.5, the vertical slider on the right controls your speed. **Hold the middle to accelerate, push up to boost or pull down to brake.** Release to cruise. Drag another finger left or right outside the slider to steer, then swipe up to jump mid-turn.
+
 ## Spray and wakes
 
 Version 1.6.4 removes the bright straight streaks along the hull. As the boat banks, spray builds on the side that dips deeper. Takeoff leaves a gap in the wake while the foam behind you follows the curve of the turn, rises with the waves and breaks apart.
@@ -123,7 +127,7 @@ Starting with 1.6.2, desktop players can open **LAN PLAY** and choose **HOST A R
 - **HOST A ROOM** — Pick a course on the home screen first. Choose an adapter and visibility, then select **VERSUS** or **TEAM PAIRS** to create the room. A **VISIBLE ON LAN** room starts broadcasting only after creation. Choose **INVITE ONLY** to keep it off the list.
 - **JOIN A ROOM** — Automatic discovery starts on this page. Choose your adapter, then select a room under **NEARBY ROOMS** or paste the host's full invitation URL.
 
-Windows and Mac players can host or join. Browser players can only join. Opening the host's full invitation URL in a browser connects automatically. Versions 1.6.0 through 1.6.4 can play together over LAN protocol v4.
+Windows and Mac players can host or join. Browser players can only join. Opening the host's full invitation URL in a browser connects automatically. Versions 1.6.0 through 1.6.5 can play together over LAN protocol v4.
 
 ![Team pairs lobby with a column for each of crews A, B and C](Media/Crews.png)
 

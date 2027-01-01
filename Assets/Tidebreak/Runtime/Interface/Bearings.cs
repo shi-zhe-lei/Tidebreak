@@ -156,7 +156,8 @@ namespace Tidebreak
                 if(side)
                 {
                     lo=left && stats?498:232;
-                    hi=Min(rear-54,left && tall?h*.75f:instruments-129);
+                    float gauge=!left && touch?TouchLayout.SpeedY(h,tall):instruments;
+                    hi=Min(rear-54,left && tall?h*.75f:gauge-129);
                     perpendicular=left?Width/2+16:w-Width/2-16;
                     step=Height+7;
                 }

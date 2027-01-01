@@ -84,18 +84,18 @@ namespace Tidebreak.Tests
         }
 
         // Render a UI mesh over an atlas still, without a game scene.
-        internal static void Preview(string path,Material material,Mesh mesh)
+        internal static void Preview(string path,Material material,Mesh mesh,int width=1_260,int height=900)
         {
-            var target=RenderTexture.GetTemporary(1_260,900,0,RenderTextureFormat.ARGB32);
+            var target=RenderTexture.GetTemporary(width,height,0,RenderTextureFormat.ARGB32);
             var old=RenderTexture.active;
-            var sample=new Texture2D(1_260,900,TextureFormat.RGB24,false);
+            var sample=new Texture2D(width,height,TextureFormat.RGB24,false);
             try
             {
                 RenderTexture.active=target;
                 GL.Clear(true,true,Color.black);
                 Assert.IsTrue(material.SetPass(0));
                 Graphics.DrawMeshNow(mesh,Matrix4x4.identity);
-                sample.ReadPixels(new Rect(0,0,1_260,900),0,0);
+                sample.ReadPixels(new Rect(0,0,width,height),0,0);
                 sample.Apply();
                 System.IO.File.WriteAllBytes(path,sample.EncodeToPNG());
             }

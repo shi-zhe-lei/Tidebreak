@@ -32,7 +32,7 @@ Use Python 3.10 or later. Point `--out` at a new or empty directory. Either desk
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Versions 1.6.0 through 1.6.4 can play together over LAN protocol v4. Build matching Windows, Mac and Web players. Only desktop players can host. Browsers connect automatically through the host's full invitation URL.
+The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Versions 1.6.0 through 1.6.5 can play together over LAN protocol v4. Build matching Windows, Mac and Web players. Only desktop players can host. Browsers connect automatically through the host's full invitation URL.
 
 This [loopback example](../Assets/Tidebreak/Tests/README.en.md) starts two desktop processes to check two heats with three crews.
 
@@ -49,6 +49,8 @@ python Tools/web.py Builds/Web Builds/Windows/Web --offline Builds/Tidebreak-Off
 ```
 
 ## Check graphics and capture a preview
+
+Starting with 1.6.5, you can [export a touch control preview](../Assets/Tidebreak/Tests/README.en.md) in the editor. On a multitouch device, check how the vertical slider responds while steering and jumping.
 
 In 1.6.4, [export wake samples](../Assets/Tidebreak/Tests/README.en.md) in the editor to compare spray in consecutive frames and inspect a turn and two boats at night.
 

@@ -28,7 +28,8 @@ namespace Tidebreak
         public float W {get;private set;}
         public float H {get;private set;}
         public float Scale {get;private set;}
-        public float Pad=>Max(34,Min(W*.054f,94));
+        internal static float Padding(float width)=>Max(34,Min(width*.054f,94));
+        public float Pad=>Padding(W);
         public float Mid=>W*.5f;
         public bool Tall=>H>W;
         public Vector2 Pointer;

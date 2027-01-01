@@ -195,7 +195,7 @@ namespace Tidebreak
                 case Page.Home: deck.Home(Track,Time.unscaledTime,personal);break;
                 case Page.Race:
                     deck.RaceHud(run,world,cup,helm.Touch,false);
-                    if(helm.Touch) {var touch=default(Controls);deck.TouchPad(ref touch,true);}
+                    if(helm.Touch) deck.TouchPad(run.Race.Me.Energy,run.Race.Me.Boost);
                     if(peer!=null && peer.Stalled(Now)) deck.Reconnecting();
                     break;
                 case Page.Pause: deck.Paused(Online,run);break;
@@ -205,7 +205,7 @@ namespace Tidebreak
                     else deck.Result(run,cup,Hosting,Hosting && !room.CanReconfigure);
                     break;
                 case Page.Hangar: deck.Garage();break;
-                case Page.Manual: deck.Manual();break;
+                case Page.Manual: deck.Manual(helm.Touch);break;
                 case Page.Event: deck.EventList();break;
                 case Page.Setting: deck.Settings(run?.Race.Mode??EventMode);break;
                 case Page.Story: deck.Briefing(prefs.Chapter);break;
@@ -234,7 +234,8 @@ namespace Tidebreak
                Mathf.Abs(helm.Control.Steer)>.02f || helm.Sound) radio.Activate();
             deck.Begin(helm.Point,helm.Click);
             var input=helm.Control;
-            if(helm.Touch && page==Page.Race) deck.TouchPad(ref input,false);
+            if(helm.Touch && page==Page.Race) deck.ReadTouch(ref input);
+            else deck.Drive.Reset();
             if(diagnostic) TestInput(ref input,ref dt);
             HandleAddress();
             Simulate(dt,input);
@@ -249,6 +250,7 @@ namespace Tidebreak
 
         void OnApplicationFocus(bool focused)
         {
+            if(!focused) deck?.Drive.Reset();
             if(focused && !testing) prefs?.UpdateRate(true);
             if(!focused && !testing && !Online && page==Page.Race) page=Page.Pause;
         }
