@@ -38,6 +38,10 @@ namespace Tidebreak
         public readonly Race Race;
         public readonly Story Story;
         public readonly Replay Ghost;
+        readonly GhostRecords records;
+        public readonly bool DemoGhost;
+        public bool UpdatedGhost {get;private set;}
+        public float GhostNotice;
         public float Countdown=3;
         public float Lead, Notice, Impact, Flash, SignalValue;
         public bool Auto, Record, Posted, NewStampBest;
@@ -52,18 +56,29 @@ namespace Tidebreak
         bool jumped;
         public float Time=>Race.Time+Lead;
 
-        public RegattaRun(Race race,bool loadPersonal=true)
+        public RegattaRun(Race race,bool loadPersonal=true) : this(race,loadPersonal?GhostRecords.Local:null) {}
+
+        // Keep a fixed opponent for the entire heat. A new recording only competes from the next start.
+        internal RegattaRun(Race race,GhostRecords records)
         {
-            Race=race;
+            Race=race;this.records=records;
             if(race.Mode==Mode.Story) Story=new Story(race.Track);
-            if(loadPersonal && race.Mode==Mode.TimeTrial)
-                Ghost=Replay.Unpack(PlayerPrefs.GetString("tb.ghost.v1."+race.Track.Id,""),race.Track.Length);
+            if(records!=null && GhostRecords.Allowed(race.Mode))
+            {
+                Ghost=records.Load(race.Mode,race.Track);
+                if(Ghost==null)
+                {
+                    Ghost=ReferenceGhost.Load(race.Track);
+                    DemoGhost=Ghost!=null;
+                }
+            }
         }
 
         /// <summary>Account for a countdown edge once, even when an unusually slow frame crosses it.</summary>
         public void Advance(float dt,Controls input,Controls[] crew=null)
         {
             if(Race.Finished) return;
+            GhostNotice=Max(0,GhostNotice-dt);
             float budget=dt;
             if(Countdown>0)
             {
@@ -120,12 +135,8 @@ namespace Tidebreak
             Posted=true;
             if(Race.Mode==Mode.Cup) cup.Add(Race);
             if(!save || Race.Network || Race.Assisted || Story!=null) return;
-            string key=RecordKey(Race.Mode,Race.Track.Id);
-            float best=PlayerPrefs.GetFloat(key,0);
-            if(best>0 && Race.Me.Finish>=best) return;
-            Record=true; PlayerPrefs.SetFloat(key,Race.Me.Finish);
-            if(Race.Mode==Mode.TimeTrial) PlayerPrefs.SetString("tb.ghost.v1."+Race.Track.Id,Race.Tape.Pack());
-            PlayerPrefs.Save();
+            Record=(records??GhostRecords.Local).Post(Race,out bool updated);
+            UpdatedGhost=updated;
         }
     }
 }

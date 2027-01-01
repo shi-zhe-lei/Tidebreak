@@ -31,6 +31,14 @@ Press **Tab** or click the [chart](Media/Chart.png) at the lower right of the ti
   <img src="Media/Arcade.png" width="49%" alt="An aerial gate in the light arcade">
 </p>
 
+## Solo ghosts
+
+In 1.5.0, press **G** during event selection, in a solo race or while paused to toggle the [ghost](Play.en.md#ghosts). Time Trial starts with ghosts on. Quick Race and Tour Cup share a separate switch that starts off.
+
+Follow a cyan demo boat to learn the line on a new course. Once you have a recording, race against yourself and see how much time you have gained or lost at the same point. The ghost fades when you get close. You can pass straight through it.
+
+[See the ghost switch in the race selector](Media/Ghost.png)
+
 ## Course events
 
 Version 1.4.0 adds five optional [course events](Play.en.md#course-events). Boost into the sunset at Ember Strait, hold steady at Polar Sound and follow the lights at Harbour Works. Catch the rainbow in mid-air at Jade Falls or hit two consecutive lights at Neon Circuit.
@@ -61,7 +69,7 @@ Drag with a finger or mouse. The near side of the hull follows your movement. Us
 | --- | --- |
 | Quick race | Beat five computer-controlled rivals over two laps |
 | Classic or Voyage Cup | Begin at your chosen coast and score points over three races |
-| Time trial | Chase a ghost of your fastest unassisted run |
+| Time trial | Beat your best two-lap time with an optional ghost for practice |
 | Six Seconds | Three single-lap trips. Missing a sound never blocks the story. Leave a rhythm at the end if you like |
 | LAN versus | Race 2–6 human pilots, ranked by crossing time |
 | Team up | Go through the same gate within four seconds of each other to earn a link. Finish both laps and reach the crew target |

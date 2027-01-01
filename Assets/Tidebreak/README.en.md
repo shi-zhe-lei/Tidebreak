@@ -8,9 +8,17 @@ Open [Regatta.unity](Regatta.unity). The scene stores one `Regatta` root and a c
 
 1. [Helm](Runtime/Interface/Helm.cs) maps mouse, touch, controller and keyboard input to steering, throttle, brake, boost and jump. [Regatta](Runtime/Regatta.cs) coordinates play. [Commands](Runtime/Commands.cs) handles navigation and settings.
 2. [Course](Runtime/Core/Course.cs) resamples a closed spline by distance. Rules use distance along the course, lateral offset and height above the water. [Race](Runtime/Core/Race.cs) runs at 120 Hz and resolves gates, collisions, drafting, crew links and places.
-3. [RegattaRun](Runtime/Core/RegattaRun.cs) buffers jump presses across display frames and owns the countdown and feedback. It uses the simulation clock for results. Cup points post once per venue. [Replay](Runtime/Core/Replay.cs) stores the fastest local time trial.
+3. [RegattaRun](Runtime/Core/RegattaRun.cs) buffers jump presses across display frames and owns the countdown and feedback. It uses the simulation clock for results. Cup points post once per venue. [Replay](Runtime/Core/Replay.cs) encodes and interpolates solo recordings.
 4. [Art](Runtime/Art) maps course positions into the 3D world. Reflections, spray, boats and coastlines manage their own rendering resources. [Resources](Resources) contains shaders, a bilingual glyph atlas and audio clips.
 5. [Interface](Runtime/Interface) draws the menus and instruments and handles hit testing. Settings persist locally. F3 measures rendered frames independently of the simulation clock. Opening a menu pauses solo races. Online heats keep running.
+
+## Solo ghosts
+
+[GhostRecords](Runtime/Core/GhostRecords.cs) tracks the best time and fastest usable recording separately for each course. Time Trial keeps the existing `tb.ghost.v1.` keys. Quick Race and Tour Cup share `tb.ghost.race.v1.`. The course id completes each recording key. An additional `.time` suffix stores the exact finish. When reading legacy data, the loader tries the existing personal best if the time fits the recording. An older profile with a time but no usable recording can save a new line on the next unassisted finish while keeping a faster historical time. Hiding the ghost leaves recording enabled.
+
+[RegattaRun](Runtime/Core/RegattaRun.cs) looks up the personal recording at race start. If it is missing or damaged, [ReferenceGhost](Runtime/Core/ReferenceGhost.cs) reads the selected course from `Resources/ReferenceGhost.bytes`. Each row holds the course id, lap length in metres, two-lap finish time and Base64 data, separated by `|`. [EditMode tests](Tests/README.en.md#solo-ghosts-in-150) pre-record the demo boats. At runtime, only the selected course is decoded. An invalid recording returns null and the race can proceed.
+
+[Replay](Runtime/Core/Replay.cs) samples cumulative distance, lateral offset, height and steering at 10 Hz. Interpolation gives the position for a time. A binary search on cumulative distance finds the time at a given point, including on lap two. The last interval uses the exact finish. The [ghost display](Runtime/Interface/GhostHud.cs) subtracts the recorded time at the same distance from the player's elapsed time. Negative means ahead, positive means behind. [Flotilla](Runtime/Art/Flotilla.cs) controls its own [translucent material](Resources/Ghost.shader) based on the camera sightline and proximity to real boats. Ghosts stay out of the pilot array, collisions, drafting, bearings and standings. LAN races, story mode and finish replays skip ghost playback.
 
 ## Course events
 

@@ -8,9 +8,17 @@
 
 1. [Helm](Runtime/Interface/Helm.cs) 读鼠标、触摸、手柄与键盘，将操舵、油门、刹车、冲刺和跳跃交给 [Regatta](Runtime/Regatta.cs)。[Commands](Runtime/Commands.cs) 负责菜单、设置和比赛之间的切换。
 2. [Course](Runtime/Core/Course.cs) 将闭合曲线重采样为按距离索引的航线。关卡逻辑直接使用航程、横向偏移与离水高度。[Race](Runtime/Core/Race.cs) 每秒推进 120 次并计算过门、碰撞、尾流、合作与名次。
-3. [RegattaRun](Runtime/Core/RegattaRun.cs) 接收两次模拟之间的跳跃输入，维护倒计时和提示。单场的时间由模拟时钟决定。杯赛积分只在每站结束时写入一次。[Replay](Runtime/Core/Replay.cs) 保存本地计时挑战的最快影像。
+3. [RegattaRun](Runtime/Core/RegattaRun.cs) 接收两次模拟之间的跳跃输入，维护倒计时和提示。单场的时间由模拟时钟决定。杯赛积分只在每站结束时写入一次。[Replay](Runtime/Core/Replay.cs) 压缩和插值单人轨迹。
 4. [Art](Runtime/Art) 将航程映射到三维赛道。反射、浪花、艇身与岸线各自维护渲染资源。[Resources](Resources) 包含海面、天空、尾流和界面着色器、双语字形图集及音轨。
 5. [Interface](Runtime/Interface) 负责界面绘制和命中测试。设置会在本机保存。F3 统计渲染帧，模拟频率独立固定。单人暂停会停住模型，联机菜单仍同步比赛。
+
+## 单人幽灵艇
+
+[GhostRecords](Runtime/Core/GhostRecords.cs) 按赛道分开保存最快成绩和最快有效轨迹。计时挑战沿用 `tb.ghost.v1.`，单场和杯赛共用 `tb.ghost.race.v1.`。轨迹键末尾是赛道编号，追加 `.time` 的键保存精确冲线时间。读取旧档时会尝试匹配原成绩。只有时间、没有可用轨迹的旧存档，可以在下一次手动完赛后补录轨迹，同时保留更快的历史成绩。关闭显示不影响录制。
+
+[RegattaRun](Runtime/Core/RegattaRun.cs) 在开赛时先取个人轨迹，缺失或损坏时用 [ReferenceGhost](Runtime/Core/ReferenceGhost.cs) 读取 `Resources/ReferenceGhost.bytes` 中对应赛道的示范艇。每行依次是赛道编号、单圈米数、两圈用时和 Base64 数据，用 `|` 分隔。示范轨迹由 [EditMode 测试](Tests/README.md#150-单人幽灵艇) 预录，运行时只解码当前赛道。不适用的轨迹返回空值，比赛仍可继续。
+
+[Replay](Runtime/Core/Replay.cs) 以 10 Hz 记录累计航程、横向偏移、高度和舵量。按时间插值得到位置，按累计航程二分查找对应时间，跨圈时保持连续，最后一段使用精确冲线时间。[幽灵艇仪表](Runtime/Interface/GhostHud.cs) 用本艇当前用时减去影像到达同一航程的用时，负数表示领先，正数表示落后。[Flotilla](Runtime/Art/Flotilla.cs) 使用独立的[半透明材质](Resources/Ghost.shader)，按镜头视线、当前艇和对手位置调整透明度。幽灵艇不加入选手数组，不参与碰撞、尾流、方位提示或排名。联机、故事和冲线回放跳过幽灵艇。
 
 ## 海域特色
 
@@ -30,7 +38,7 @@
 
 ## 船体与海域
 
-[Airframe](Runtime/Art/Airframe.cs) 用连续剖面生成艇壳，叠加[舱内结构](Runtime/Art/Cockpit.cs)、[翼面](Runtime/Art/Wing.cs)、[进水口和龙骨](Runtime/Art/Keel.cs)与[喷泵](Runtime/Art/JetDrive.cs)。本机的 [FlightRig](Runtime/Art/FlightRig.cs) 按涂装缓存艇壳，按时间和比赛数据驱动叶轮、驾驶员、仪表和活动翼面。座舱镜头隐藏驾驶员头部。对手与计时影像沿用同一组剖面，减少细节和独立活动部件。形状差异不参与碰撞判定。
+[Airframe](Runtime/Art/Airframe.cs) 用连续剖面生成艇壳，叠加[舱内结构](Runtime/Art/Cockpit.cs)、[翼面](Runtime/Art/Wing.cs)、[进水口和龙骨](Runtime/Art/Keel.cs)与[喷泵](Runtime/Art/JetDrive.cs)。本机的 [FlightRig](Runtime/Art/FlightRig.cs) 按涂装缓存艇壳，按时间和比赛数据驱动叶轮、驾驶员、仪表和活动翼面。座舱镜头隐藏驾驶员头部。对手与幽灵艇沿用同一组剖面，减少细节和独立活动部件。形状差异不参与碰撞判定。
 
 [Atlas](Runtime/Interface/Atlas.cs) 使用实际赛道样条、里程和挑战数。选择第 1–3 条赛道进入经典杯，选择第 4–6 条进入远航杯。每组按选中站点循环三站。远航杯每个海域拥有独立的分段地名和音乐。[Port](Runtime/Art/Port.cs)、[Gorge](Runtime/Art/Gorge.cs) 和 [City](Runtime/Art/City.cs) 生成岸线模型，[Transit](Runtime/Art/Transit.cs) 负责沿路径移动的设施。静态景物按空间分组。更换海域时释放上一组网格和材质。
 

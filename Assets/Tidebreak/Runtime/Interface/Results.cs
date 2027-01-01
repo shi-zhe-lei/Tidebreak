@@ -135,6 +135,7 @@ namespace Tidebreak
             float x=px+46,w=panelW-92;
             if(race.Recap?.Ready==true)
                 Button(px+panelW-258,py+81,208,46,T("回看六秒  R","REPLAY   R"),Mark.Resume,Op.Watch);
+            GhostResult(game,x,py+170,w);
             string label=team?race.Links+" / "+race.LinkTarget:trial?Timecode(p.Finish):
                 "#"+(last?cup.Position:p.Place);
             ui.Text(label,x,py+222,trial?68:92,Lime,true,0,-1,w*.46f);

@@ -13,6 +13,22 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## Solo ghosts in 1.5.0
+
+[HUD checks](EditMode/GhostHudChecks.cs) exercise the gap in portrait and landscape, event and pause switches, the eighth pilot setting and the hidden state. Set `TIDEBREAK_SAMPLE_GHOST` to an unused PNG path and run EditMode with graphics enabled to export the [race selector sample](../../../Media/Ghost.png) over a course chart still. Unset the variable afterwards.
+
+[Recording checks](EditMode/GhostRecordChecks.cs) use an in-memory profile to cover default settings, legacy time trials, recordings shared by Quick Race and Tour Cup, separate courses, recovery of missing or damaged recordings and the fractional last sample. Unfinished, assisted, story and LAN runs must leave solo recordings intact.
+
+[Reference ghost checks](EditMode/ReferenceGhostChecks.cs) drive two time-trial laps on each of the six courses. The model uses full throttle, steers through gates and jumps without activating boost. Tests check completion, collisions, pace, progress across laps, encoding and loading. They also reject mismatched courses, invalid times and damaged data. [Visual checks](EditMode/GhostVisualChecks.cs) cover eligible modes, countdowns, finish, interpolation between frames, overlapping boats across the lap line, visibility in chase and bow views and the material's opacity control.
+
+To regenerate the demo recordings, follow these steps.
+
+1. Choose an existing temporary directory outside the repository. Set `TIDEBREAK_EXPORT_GHOST` for the editor process to the absolute path of an unused file there, such as `ReferenceGhost.bytes`. The test writes to that path.
+2. Run EditMode as shown in the [build instructions](../../../Tools/README.en.md), including `ReferenceGhostChecks`. The export pass reads back the temporary file directly. Check the results and all six `REFERENCE_GHOST` log entries.
+3. When the tests pass, copy the file into `Assets/Tidebreak/Resources/ReferenceGhost.bytes` in the repository, preserving the existing `.meta`. Unset the variable and run EditMode again in a fresh batch editor process to verify loading from the game resource.
+
+Verification for this release excludes launching the new player or entering Play Mode. In-race fading, controller input and on-device storage still need hardware checks. Cycle through Quick Race, Tour Cup and Time Trial to check the two independent settings and confirm that using autopilot leaves the previous recording intact.
+
 ## Course events in 1.4.0
 
 Verification for 1.4.0 excludes game launches and Play Mode. The hardware and multi-process steps below are for follow-up checks. Results from earlier versions apply only to those builds.

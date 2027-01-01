@@ -18,6 +18,7 @@ To change the language, open the gear icon, select the third tab **驾驶**, the
 | Jump | Space | South face button |
 | Change camera | C | North face button |
 | Solo autopilot | P | Left shoulder |
+| Show or hide ghost | G | Toggle in event selection |
 | Pause / back | Esc | Menu or east face button |
 
 Use the mouse for menus, or move a gamepad pointer with the left stick and select with the south button. Touch controls appear when using a touch screen. Press V to toggle sound. F3 cycles through the telemetry views. Use Fn if your computer maps function keys to system shortcuts.
@@ -25,10 +26,27 @@ Use the mouse for menus, or move a gamepad pointer with the left stick and selec
 ## More ways to race
 
 - Select the event at the lower left to switch between a single race, a three-stop cup and a time trial. Use the arrows at the lower right to change course. Rival skill takes effect next race.
-- Jump for gold gates. Slipstream behind a rival to recharge. Time trial keeps a ghost of your fastest local run. Assisted and LAN runs do not set personal records.
+- Jump for gold gates. Slipstream behind a rival to recharge. Assisted and LAN runs do not set personal records.
 - **Story** has three one-lap trips. Release the throttle and boost at the yellow sails. You can continue even if you miss the sound. In the ending, tap out six seconds of rhythm or leave the time quiet. Only tap timings are saved locally.
 - In **Hangar**, use Left / Right for the six equally matched liveries. Up / Down or Tab selects the hull, canopy, wings or jets. The near side follows your drag. Holding pauses automatic rotation. Close-ups stay in place when you let go.
 - Press **C** in a race for chase, bow, wide and cockpit views. The digital speedometer reads km/h. The yoke, arms and gauges respond to your inputs.
+
+## Ghosts
+
+Select the event name at the lower left of the title screen, choose a race and toggle **GHOST**. The switch is also in the pause menu and under **SETTINGS → PILOT → GHOST**. Press **G** in event selection, during a race or while paused.
+
+| Solo event | Default | Recording |
+| --- | --- | --- |
+| Time Trial | On | Fastest valid time trial on that course, including recordings from older versions |
+| Quick Race and Tour Cup | Off | Both events share one switch and the fastest valid race recording for each course |
+
+The game remembers the two settings separately. If no personal recording is available, the cyan **DEMO** boat shows you how to take turns, clear gates and time jumps. It plays offline.
+
+Finish a race without autopilot to record your own line, even if you take longer than the demo. Only a faster valid run replaces it. Recording continues with the ghost hidden, and any faster personal best from an older version stays intact.
+
+The countdown shows **MY GHOST** or **DEMO** and the recorded finish time. Once the race begins, the display compares your time with the ghost's at **the same distance along the course**. For example, if you reach a bend on lap two in 90 seconds and the ghost took 91 seconds to get there, you are one second ahead. In landscape, a cyan triangle on the progress bar shows where the ghost is now. The results show your final gap. **GHOST SAVED** confirms a new recording.
+
+The ghost fades when boats overlap. It cannot collide, provide a slipstream, take a place or earn cup points. Story mode, LAN races and finish replays leave ghosts out.
 
 ## Bearings
 

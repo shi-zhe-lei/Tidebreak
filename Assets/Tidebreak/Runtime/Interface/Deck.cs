@@ -13,7 +13,7 @@ namespace Tidebreak
         Quick, Cup, Trial, Difficulty, SkinPrev, SkinNext, Pick, PlayStory, Reply, LeaveBlank, ReplayStory,
         General, Audio, Display, Tune, HostDuel, HostRelay, Join, Copy, BeginRoom, Leave, LanPrev, LanNext,
         RefreshRooms, RoomPage, PickRoom, Visibility,
-        Pause, Camera, Assist, Confirm, Watch, Freeze, Seek, Cut, Atlas, SelectCourse, Inspect
+        Pause, Camera, Assist, Confirm, Watch, Freeze, Seek, Cut, Atlas, SelectCourse, Inspect, Ghost
     }
 
     /// <summary>The deck draws from snapshots and posts one intent. Scene changes are owned by Regatta.</summary>
@@ -36,9 +36,10 @@ namespace Tidebreak
         static string Index(int v)=>v.ToString("00");
         static readonly Color32 Panel=C(0x071d32,225),Over=C(0x174568,246);
 
-        public Deck(Transform owner,Preferences settings)
+        public Deck(Transform owner,Preferences settings) : this(new Canvas2D(owner),settings) {}
+        internal Deck(Canvas2D canvas,Preferences settings)
         {
-            ui=new Canvas2D(owner); marks=new Marks(ui); options=settings;
+            ui=canvas; marks=new Marks(ui); options=settings;
         }
         public void Begin(Vector2 pointer,bool primary)
         {

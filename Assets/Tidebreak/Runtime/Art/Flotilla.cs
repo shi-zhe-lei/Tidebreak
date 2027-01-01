@@ -18,6 +18,8 @@ namespace Tidebreak
         readonly MeshRenderer[] ships=new MeshRenderer[6];
         readonly MeshFilter[] filters=new MeshFilter[6];
         readonly MeshRenderer ghost;
+        readonly MeshFilter ghostShell;
+        static readonly int GhostFade=Shader.PropertyToID("_GhostFade");
         readonly Preferences settings;
         readonly Wake spray;
         readonly float[] visualS=new float[6],visualX=new float[6],visualH=new float[6];
@@ -74,12 +76,14 @@ namespace Tidebreak
                 ships[i].enabled=false;
             }
             ghost=Attach(owner,hulls[0],memory,4); ghost.enabled=false;
+            ghostShell=ghost.GetComponent<MeshFilter>();
         }
 
         /// <summary>Replace only the venue. Resetting a run keeps the same coast and six cached craft.</summary>
         public void Open(Course course,bool showroom,bool listening=false,bool challenges=false)
         {
             initial=true; boost=landing=impact=roll=orbit=manualHold=0;
+            ghost.enabled=false;
             challenges=challenges && !showroom && !listening && course.Id!=0;
             if(track==course && home==showroom && story==listening) {SetChallenges(challenges);return;}
             track=course; home=showroom; story=listening; venueChallenges=challenges;
@@ -246,9 +250,12 @@ namespace Tidebreak
                 -Clamp(frame.Bend*p.V*.3f,-.32f,.32f)*13+(bank-wave)*16*(1-flying);
             float pitch=-1.36f-(nose-wave)*13*(1-flying)-p.Vy*.91f*flying;
             if(p.Rolling && !settings.LessMotion) tilt+=360*SmoothStep(0,1,Clamp01((p.AirTime+lead)/1.413f));
-            var center=frame.Pos+Up*(wave*(1-.76f*flying)+.64f+visualH[k]+Sin(time*3+p.Id)*.035f);
+            var center=HullCentre(frame.Pos,wave,visualH[k],time,p.Id);
             craft.SetPositionAndRotation(center,frame.Rotation*Quaternion.Euler(pitch,p.Steer*5.7f+p.Side*.34f,tilt));
         }
+
+        static Vector3 HullCentre(Vector3 position,float wave,float height,float time,int id)=>
+            position+Up*(wave*(1-.76f*Clamp01(height))+.64f+height+Sin(time*3+id)*.035f);
 
         void Chase(Pilot p,float time,float dt,float ready,bool finish)
         {
@@ -297,6 +304,58 @@ namespace Tidebreak
             }
         }
 
+        /// <summary>The HUD and shell share sub-tick timing. A faded shell still has valid course progress.</summary>
+        internal static bool TryGhostPose(Race run,float ready,Replay tape,float lead,out Vector4 recorded)
+        {
+            recorded=default;
+            return tape!=null && ready<=0 && !run.Finished && run.Me.Finish<=0 &&
+                   GhostRecords.Allowed(run.Mode) && tape.Sample(run.Time+lead,out recorded);
+        }
+
+        /// <summary>Protect the chase camera's view to the player, even across the lap seam and in bow view.</summary>
+        internal static float GhostVisibility(Vector3 center,Vector3 eye,Vector3 forward,float far,Vector3 player,float rivalSqr)
+        {
+            var offset=center-eye;
+            float depth=Vector3.Dot(offset,forward);
+            if(depth<=5.5f || depth>=far) return 0;
+            // The water layer bypasses the fleet's draw distance, so fade out before reaching its fog cutoff.
+            float fade=Min(InverseLerp(5.5f,12,depth),InverseLerp(far,far*.72f,depth));
+            var sight=player-eye;
+            float t=Clamp01(Vector3.Dot(offset,sight)/Max(.0001f,sight.sqrMagnitude));
+            fade=Min(fade,InverseLerp(5,9,(offset-sight*t).magnitude));
+            fade=Min(fade,InverseLerp(3.8f,7,Sqrt(rivalSqr)));
+            return SmoothStep(0,1,fade);
+        }
+
+        // Reuse one lightweight livery shell. The ghost never enters the fleet, wake, reflection or contact lists.
+        bool PlaceGhost(Race run,float time,float ready,Replay tape,float lead)
+        {
+            if(!TryGhostPose(run,ready,tape,lead,out var recorded)) return false;
+            var frame=track.Frame(recorded.x,recorded.y);
+            float wave=track.Wave(frame.Pos,time);
+            var center=HullCentre(frame.Pos,wave,recorded.z,time,local);
+            float closest=float.PositiveInfinity;
+            foreach(var other in run.Pilots)
+                if(other.Id!=local) closest=Min(closest,(Boat(other.Id)-center).sqrMagnitude);
+            var camera=lens.transform;
+            float fade=GhostVisibility(center,camera.position,camera.forward,ocean.CullDepth,Boat(local),closest);
+            if(fade<=.001f) return false;
+            var shell=hulls[run.Me.Skin];
+            if(ghostShell.sharedMesh!=shell) ghostShell.sharedMesh=shell;
+            memory.SetFloat(GhostFade,fade);
+            // The tape stores no velocity. Estimate climb and drift over one sample interval.
+            var velocity=tape.Sample(run.Time+lead-.1f,out var previous)?(recorded-previous)*10:Vector4.zero;
+            float flying=Clamp01(recorded.z);
+            float nose=track.Wave(frame.Pos+frame.Forward*2.8f,time);
+            float pitch=-1.36f-(nose-wave)*13*(1-flying)-Clamp(velocity.z,-20,20)*.91f*flying;
+            float side=Clamp(velocity.y,-25,25);
+            float tilt=-recorded.w*13.5f-side*.184f-Clamp(frame.Bend*velocity.x*.3f,-.32f,.32f)*13;
+            var rotation=frame.Rotation*Quaternion.Euler(pitch,recorded.w*5.7f+side*.34f,tilt);
+            ghost.transform.SetPositionAndRotation(center,rotation);
+            return true;
+        }
+
+        /// <summary>Place the ghost after all interpolated boats and the active camera have their final poses.</summary>
         public void RaceFrame(Race run,float time,float dt,float ready,Replay tape,float lead=0)
         {
             var p=run.Me; local=p.Id;
@@ -306,15 +365,7 @@ namespace Tidebreak
             foreach(var pilot in run.Pilots) Pose(pilot,time,dt,lead);
             for(int i=run.Pilots.Length;i<6;i++) ships[i].enabled=false;
             Chase(p,time,dt,ready,run.Finished);
-            if(tape!=null && tape.Sample(run.Time,out var recorded))
-            {
-                var point=track.Frame(recorded.x,recorded.y);
-                float difference=Abs(recorded.x-p.S)+Abs(recorded.y-p.X);
-                ghost.enabled=difference>3.2f;
-                ghost.transform.SetPositionAndRotation(point.Pos+Up*(.64f+recorded.z+track.Wave(point.Pos,time)),
-                    point.Rotation*Quaternion.Euler(0,recorded.w*9,-recorded.w*14));
-            }
-            else ghost.enabled=false;
+            ghost.enabled=PlaceGhost(run,time,ready,tape,lead);
             DrawWake(time,p,run.Pilots,settings.View==3 && !run.Finished);
         }
 

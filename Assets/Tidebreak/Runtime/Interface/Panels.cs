@@ -21,14 +21,16 @@ namespace Tidebreak
             ui.Rect(px+44,py+150,panelW-88,1.42f,A(Soft,74));
         }
 
-        public void Paused(bool connected)
+        public void Paused(bool connected,RegattaRun game=null)
         {
-            Modal("PIT  /  07",connected?T("比赛继续中","RACE IS LIVE"):T("已暂停","PAUSED"),580,connected?452:530);
+            bool ghost=!connected && game!=null && GhostRecords.Allowed(game.Race.Mode);
+            Modal("PIT  /  07",connected?T("比赛继续中","RACE IS LIVE"):T("已暂停","PAUSED"),580,connected?452:ghost?610:530);
             float x=px+45,w=panelW-104;
             Button(x,py+179,w,66,T("继续驾驶","RESUME"),Mark.Resume,Op.Resume,true);
             if(!connected) Button(x,py+262,w,62,T("重新开始","RESTART"),Mark.Replay,Op.Retry);
             Button(x,py+(connected?261:340),w,62,T("设置","SETTINGS"),Mark.Settings,Op.Settings);
-            Button(x,py+(connected?339:418),w,62,connected?T("离开房间","LEAVE ROOM"):T("返回主菜单","MAIN MENU"),Mark.Home,Op.Home);
+            if(ghost) GhostSwitch(x,py+416,w,game.Race.Mode,game);
+            Button(x,py+(connected?339:ghost?494:418),w,62,connected?T("离开房间","LEAVE ROOM"):T("返回主菜单","MAIN MENU"),Mark.Home,Op.Home);
         }
 
         public void ExitPrompt()
@@ -41,13 +43,13 @@ namespace Tidebreak
         public void Manual()
         {
             Modal("PILOT NOTES",T("驾驶指南","HOW TO RACE"),862,744);
-            string[] keys={"A   D","W   S","SHIFT","SPACE","P","C   /   F3","ESC   /   V"};
+            string[] keys={"A   D","W   S","SHIFT","SPACE","P","G","C   /   F3","ESC   /   V"};
             string[] text=En?new[]{"Steer left or right. Follow the buoys.","Accelerate or brake. Release to cruise.","Spend charge for speed. Blue gates refill it.",
-                "Jump red barriers or catch a gold gate.","Pilot assist. These runs cannot set records.","Change view or toggle performance data.","Pause or toggle sound."}:
-                new[]{"左右操舵，跟随浮标入弯。","加速或制动。松手后自动巡航。","按住消耗能量加速，穿蓝门补能。","跳过红色拦杆，或跃入金色光门。","自动领航。使用后本场不计个人纪录。","切换视角或显示性能数据。","暂停或切换声音。"};
+                "Jump red barriers or catch a gold gate.","Pilot assist. These runs cannot set records.","Toggle the ghost in solo races.","Change view or toggle performance data.","Pause or toggle sound."}:
+                new[]{"左右操舵，跟随浮标入弯。","加速或制动。松手后自动巡航。","按住消耗能量加速，穿蓝门补能。","跳过红色拦杆，或跃入金色光门。","自动领航。使用后本场不计个人纪录。","在单人比赛中切换幽灵艇。","切换视角或显示性能数据。","暂停或切换声音。"};
             for(int i=0;i<keys.Length;i++)
             {
-                float y=py+193+i*58;
+                float y=py+188+i*51;
                 ui.Rect(px+45,y-21,147,42,C(0x163553),7);
                 ui.Text(keys[i],px+121,y,20,Milk,false,.5f,1.65f);
                 ui.Text(text[i],px+224,y,En?23:22,Ice,false,0,.4f,panelW-266);
@@ -62,9 +64,9 @@ namespace Tidebreak
 
         void ToggleRow(int row,string label,string value,bool enabled=true)
         {
-            bool expanded=Tab==0 && Horizon.HdrActive;
-            float x=px+40,y=py+(Tab==2?247+row*52:expanded?246+row*46:261+row*60),w=panelW-80;
-            float half=Tab==2?25:expanded?22:28;
+            bool expanded=Tab==2 || Tab==0 && Horizon.HdrActive;
+            float x=px+40,y=py+(expanded?246+row*46:261+row*60),w=panelW-80;
+            float half=expanded?22:28;
             bool selected=Row==row && enabled;
             var color=enabled?Milk:A(Soft,138);
             if(enabled && ui.Hot(x,y-half,w,half*2)) ui.Rect(x,y-half+1,w,half*2-2,Over);
@@ -88,7 +90,7 @@ namespace Tidebreak
             }
         }
 
-        public void Settings()
+        public void Settings(Mode mode=Mode.Sprint)
         {
             Modal("SYSTEM",T("设置","SETTINGS"),826,734);
             float w=(panelW-104)/3;
@@ -161,7 +163,12 @@ namespace Tidebreak
                     BearingMode.All=>T("全部","ALL"), BearingMode.Off=>Toggle(false), _=>T("智能","SMART")
                 });
                 ToggleRow(6,T("海域特色","COURSE EVENTS"),Toggle(!options.ChallengesOff));
-                line=Row==6?T("顺路收集海域印记，不影响成绩。联机由房主建房时决定。",
+                bool canGhost=GhostRecords.Allowed(mode);
+                ToggleRow(7,T("幽灵艇  /  G","GHOST  /  G"),canGhost?Toggle(options.ShowGhost(mode)):T("仅单人","SOLO ONLY"),canGhost);
+                line=Row==7?(!canGhost?T("剧情与联机不显示幽灵艇。","Ghosts are unavailable in story and LAN races."):
+                    mode==Mode.TimeTrial?T("计时挑战单独保存影像。首次使用示范艇。","Time trials use separate ghosts. A demo leads the first run."):
+                    T("单场与杯赛共用影像。没有个人影像时，跟随示范艇。","Quick races and cups share a ghost. A demo leads until you save a run.")):
+                    Row==6?T("顺路收集海域印记，不影响成绩。联机由房主建房时决定。",
                     "Optional stamps do not affect results. The host sets the room rule at creation."):
                     Row==5?T("箭头指向艇的方位，距离为直线距离。智能模式合并同向提示。",
                     "Arrows show bearing and direct distance. Smart groups nearby directions."):
@@ -175,7 +182,7 @@ namespace Tidebreak
 
         public void EventList()
         {
-            Modal("RACE CONTROL",T("赛事选择","RACE TYPE"),840,676);
+            Modal("RACE CONTROL",T("赛事选择","RACE TYPE"),840,748);
             for(int i=0;i<3;i++)
             {
                 float x=px+44,y=py+177+i*107,w=panelW-94;
@@ -186,7 +193,7 @@ namespace Tidebreak
                 string title=i==0?T("单场竞速","QUICK RACE"):i==1?T("三站杯赛","TOUR CUP"):T("计时挑战","TIME TRIAL");
                 string desc=i==0?T("两圈决胜，和五艘艇同场争先。","Two laps with five rivals."):i==1?
                     CupName(options.Course)+T("，从当前海域出发，三站累计积分。","   /   Three races starting here."):
-                    T("独自出发，追赶自己最快一场的影像。","Race a ghost of your best solo time.");
+                    T("独自出发，刷新两圈最快时间。","Set your fastest two-lap time without rivals.");
                 ui.Text(title,x+95,y+29,En?30:24,fg,En,0,1.12f);
                 ui.Text(desc,x+95,y+66,20,selected?Ink:Ice,false,0,.4f,w-134);
                 if(ui.Click(x,y,w,94)) Choose(Op.Pick,i);
@@ -203,7 +210,8 @@ namespace Tidebreak
                     if(ui.Click(x-28,y-25,56,50)) Choose(Op.Difficulty,k);
                 }
             }
-            Button(px+43,py+582,panelW-100,61,T("确认赛事","CONFIRM"),Mark.Next,Op.Back,true);
+            GhostSwitch(px+44,py+579,panelW-94,options.Event==2?Mode.TimeTrial:options.Event==1?Mode.Cup:Mode.Sprint);
+            Button(px+43,py+654,panelW-100,61,T("确认赛事","CONFIRM"),Mark.Next,Op.Back,true);
         }
 
         public void Garage()

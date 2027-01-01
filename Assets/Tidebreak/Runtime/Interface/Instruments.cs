@@ -180,6 +180,7 @@ namespace Tidebreak
             }
             else ui.Text(game.Story!=null?T("空白六秒","SIX SECONDS"):"LAP  "+p.Lap+"/"+race.LapCount,edge,top+72,21,Milk);
 
+            if(!passive) GhostHud(game);
             Traffic(game,world,touch);
             float by=H-(touch?(Tall?388:265):106), ex=end-10;
             if(!Tall)

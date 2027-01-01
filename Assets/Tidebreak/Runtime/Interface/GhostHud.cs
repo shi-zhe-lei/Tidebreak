@@ -1,0 +1,102 @@
+using UnityEngine;
+using static UnityEngine.Mathf;
+using static Tidebreak.Canvas2D;
+
+namespace Tidebreak
+{
+    internal sealed partial class Deck
+    {
+        // Echo the translucent hull with a pair of separated wake lines.
+        static void GhostIcon(Canvas2D ui,float x,float y,Color32 c)
+        {
+            ui.Tri(P(x-7,y-8),P(x+12,y),P(x-7,y+8),c);
+            ui.Tri(P(x-8,y-6),P(x-1,y),P(x-8,y+6),Ink);
+            ui.Line(P(x-13,y-3),P(x-8,y-3),1.8f,A(c,170));
+            ui.Line(P(x-15,y+3),P(x-8,y+3),1.8f,A(c,170));
+        }
+
+        void GhostSwitch(float x,float y,float w,Mode mode,RegattaRun game=null)
+        {
+            bool enabled=options.ShowGhost(mode);
+            bool hot=ui.Hot(x,y,w,56);
+            var ink=enabled?Sky:Ice;
+            ui.Rect(x,y,w,56,hot?Over:C(0x11314a),6);
+            GhostIcon(ui,x+31,y+28,ink);
+            ui.Text(T("幽灵艇  /  G","GHOST  /  G"),x+56,y+28,21,Milk,false,0,.65f,135);
+            if(enabled && game?.Ghost!=null)
+            {
+                string whose=game.DemoGhost?T("示范","DEMO"):T("个人","YOURS");
+                ui.Text(whose+"  "+Timecode(game.Ghost.Finish),x+209,y+28,18,Ice,false,0,.4f,w-373);
+            }
+            else if(w>520)
+            {
+                string tip=mode==Mode.TimeTrial?T("计时影像独立保存","Separate trial ghost"):
+                    T("单场与杯赛共用影像","Shared by quick races and cups");
+                ui.Text(tip,x+211,y+28,18,Ice,false,0,.35f,w-372);
+            }
+            ui.Text(Toggle(enabled),x+w-87,y+28,20,ink,false,1);
+            ui.Rect(x+w-69,y+17,48,22,enabled?Sky:C(0x405c73),3);
+            ui.Rect(x+w-(enabled?41:64),y+20,16,16,enabled?Ink:Milk,2);
+            if(ui.Click(x,y,w,56)) Choose(Op.Ghost);
+        }
+
+        // Positive means the player arrived later at this distance. During a stop the gap grows in real race time.
+        internal static float GhostDelta(Replay tape,float distance,float elapsed)=>elapsed-tape.TimeAt(distance);
+
+        internal static string GhostGap(bool en,float delta)
+        {
+            int hundredths=RoundToInt(Abs(delta)*100);
+            if(hundredths==0) return en?"EVEN":"持平";
+            string label=delta<0?(en?"AHEAD ":"领先 "):(en?"BEHIND ":"落后 ");
+            return label+(hundredths/100)+"."+(hundredths%100).ToString("00")+(en?" S":" 秒");
+        }
+
+        /// <summary>Measure time at equal course distance, even when the two boats are on different laps.</summary>
+        internal void GhostHud(RegattaRun game)
+        {
+            var race=game.Race;
+            if(!GhostRecords.Allowed(race.Mode) || race.Finished || race.Me.Finish>0) return;
+            float x=Tall?M-66:M;
+            if(!options.ShowGhost(race.Mode) || game.Ghost==null)
+            {
+                if(game.GhostNotice>0)
+                    ui.Text(T("幽灵艇关闭","GHOST OFF"),x,Tall?58:26,18,Ice,false,.5f,.7f,140);
+                return;
+            }
+            float delta=GhostDelta(game.Ghost,race.Me.S,race.Time);
+            string key=game.DemoGhost?T("示范艇","DEMO"):T("个人影像","MY GHOST");
+            bool ready=game.Countdown>0;
+            string time=ready?Timecode(game.Ghost.Finish):GhostGap(En,delta);
+            var ink=ready?Milk:delta<-.005f?Lime:delta>.005f?C(0xffbe7f):Milk;
+            if(Tall)
+            {
+                GhostIcon(ui,x-49,44,Sky);
+                ui.Text(key,x+11,44,16,Sky,false,.5f,.55f,78);
+                ui.Text(time,x,69,18,ink,false,.5f,.44f,135);
+                return;
+            }
+            GhostIcon(ui,x-119,24,Sky);
+            ui.Text(key,x-96,24,17,Sky,false,0,.48f,99);
+            ui.Text(time,x+121,24,18,ink,false,1,.38f,114);
+            if(ready) return;
+            bool moving=Flotilla.TryGhostPose(race,game.Countdown,game.Ghost,game.Lead,out var pose);
+            float metres=moving?pose.x:race.Total;
+            float w=Min(382f,W*.263f);
+            float gx=M+w*(metres/race.Total-.5f);
+            // The tip sits just above the progress rail, keeping the solid player dot readable at a tie.
+            ui.Tri(P(gx-6,40),P(gx+6,40),P(gx,48),Sky);
+        }
+
+        void GhostResult(RegattaRun game,float x,float y,float w)
+        {
+            if(!options.ShowGhost(game.Race.Mode) || game.Ghost==null) return;
+            float delta=game.Race.Me.Finish-game.Ghost.Finish;
+            string name=game.DemoGhost?T("示范艇","DEMO"):T("个人影像","MY GHOST");
+            string comparison=name+"  "+Timecode(game.Ghost.Finish)+"     /     "+GhostGap(En,delta);
+            GhostIcon(ui,x+15,y,Sky);
+            ui.Text(comparison,x+38,y,17,Sky,false,0,.4f,w*.65f);
+            if(game.UpdatedGhost)
+                ui.Text(T("已更新幽灵艇","GHOST SAVED"),x+w,y,17,Lime,false,1,.6f,w*.24f);
+        }
+    }
+}

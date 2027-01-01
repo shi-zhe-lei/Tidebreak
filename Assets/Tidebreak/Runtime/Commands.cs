@@ -18,6 +18,8 @@ namespace Tidebreak
             if(helm.Sound && page!=Page.Lan) deck.Choose(Op.Mute);
             if(helm.Expand && !Browser) deck.Choose(Op.Expand);
             if(helm.Back || helm.Pause && (page==Page.Race || page==Page.Pause)) deck.Choose(Op.Back);
+            if(helm.Ghost && (page==Page.Event || page==Page.Race || page==Page.Pause) &&
+               GhostRecords.Allowed(run?.Race.Mode??EventMode)) deck.Choose(Op.Ghost);
             int side=helm.Left?-1:helm.Right?1:0;
             int vertical=helm.Up?-1:helm.Down?1:0;
             bool ok=helm.Accept;
@@ -51,7 +53,7 @@ namespace Tidebreak
                     if(ok) deck.Choose(Op.Back);
                     break;
                 case Page.Setting:
-                    int count=deck.Tab==0?(Horizon.HdrActive?8:6):deck.Tab==1?3:7;
+                    int count=deck.Tab==0?(Horizon.HdrActive?8:6):deck.Tab==1?3:8;
                     if(helm.Tab) deck.Choose(Op.Display,(deck.Tab+1)%3);
                     if(vertical!=0) deck.Row=Cycle(deck.Row,vertical,count);
                     if(side!=0) deck.Choose(Op.Tune,side*(deck.Row+1));
@@ -142,9 +144,19 @@ namespace Tidebreak
                                 run.StampNotice=0;
                             }
                             break;
+                        case 7: SwitchGhost(); return;
                     }
                     break;
             }
+            Save();
+        }
+
+        void SwitchGhost()
+        {
+            var mode=run?.Race.Mode??EventMode;
+            if(!GhostRecords.Allowed(mode)) return;
+            prefs.ToggleGhost(mode);
+            if(run!=null) run.GhostNotice=1.1f;
             Save();
         }
 
@@ -193,6 +205,7 @@ namespace Tidebreak
                     if(page==Page.Event) {prefs.Event=value;ShowCourse(prefs.Course);}
                     else if(page==Page.Hangar) prefs.Skin=value;
                     Save();break;
+                case Op.Ghost: SwitchGhost();break;
                 case Op.Camera: prefs.View=(prefs.View+1)%4;Save();break;
                 case Op.Assist: if(!Online && page==Page.Race) run.Auto=!run.Auto;break;
                 case Op.Pause: page=Page.Pause;break;

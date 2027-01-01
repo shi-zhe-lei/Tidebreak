@@ -30,6 +30,17 @@ namespace Tidebreak
         public bool VSync,HdrDisabled,Muted,LessMotion,Hint=true,StoryDone;
         public int Peak,White;
         public bool ChallengesOff;
+        public bool RaceGhost,TrialGhostOff;
+
+        /// <summary>Keep trial ghosts enabled on old profiles. Cup and sprint share a separate switch.</summary>
+        internal bool ShowGhost(Mode mode)=>mode==Mode.TimeTrial?!TrialGhostOff:
+            (mode==Mode.Sprint || mode==Mode.Cup) && RaceGhost;
+
+        internal void ToggleGhost(Mode mode)
+        {
+            if(mode==Mode.TimeTrial) TrialGhostOff=!TrialGhostOff;
+            else if(mode==Mode.Sprint || mode==Mode.Cup) RaceGhost=!RaceGhost;
+        }
         public int[] BestStamps=new int[CourseSpec.Count];
         public BearingMode Bearings; // The zero value keeps older preference files on Smart.
         public string Reply="";

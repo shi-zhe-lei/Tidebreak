@@ -182,7 +182,8 @@ namespace Tidebreak
                 float lead=run.Countdown>0 || run.Race.Finished?0:peer!=null?peer.Lead(Now):run.Lead;
                 if(run.Race.Finished) flyby+=dt;
                 float t=run.Race.Time+lead+3-run.Countdown+flyby;
-                world.RaceFrame(run.Race,t,advance,run.Countdown,run.Ghost,lead);
+                var ghost=prefs.ShowGhost(run.Race.Mode)?run.Ghost:null;
+                world.RaceFrame(run.Race,t,advance,run.Countdown,ghost,lead);
             }
             else world.Attract(dt,page==Page.Hangar,helm.Drag,helm.Held,deck.Detail);
             switch(page)
@@ -194,7 +195,7 @@ namespace Tidebreak
                     if(helm.Touch) {var touch=default(Controls);deck.TouchPad(ref touch,true);}
                     if(peer!=null && peer.Stalled(Now)) deck.Reconnecting();
                     break;
-                case Page.Pause: deck.Paused(Online);break;
+                case Page.Pause: deck.Paused(Online,run);break;
                 case Page.Replay: deck.ShowReplay(clip);break;
                 case Page.Finish:
                     if(run.Story!=null) deck.Briefing(run.Story.Chapter,run);
@@ -203,7 +204,7 @@ namespace Tidebreak
                 case Page.Hangar: deck.Garage();break;
                 case Page.Manual: deck.Manual();break;
                 case Page.Event: deck.EventList();break;
-                case Page.Setting: deck.Settings();break;
+                case Page.Setting: deck.Settings(run?.Race.Mode??EventMode);break;
                 case Page.Story: deck.Briefing(prefs.Chapter);break;
                 case Page.Listening: case Page.Finale: deck.Epilogue(reply,prefs.Reply,playback!=null,playbackTime);break;
                 case Page.Exit: deck.ExitPrompt();break;
