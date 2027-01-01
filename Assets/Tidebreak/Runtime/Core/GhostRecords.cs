@@ -8,8 +8,11 @@ namespace Tidebreak
         internal static readonly GhostRecords Local=new();
         internal static bool Allowed(Mode mode)=>mode==Mode.Sprint || mode==Mode.Cup || mode==Mode.TimeTrial;
 
-        // Retain the original trial payload format and keys. As in the leaderboard, cups use the sprint pool.
-        static string Key(Mode mode,int id)=>(mode==Mode.TimeTrial?"tb.ghost.v1.":"tb.ghost.race.v1.")+id;
+        /// <summary>Keep records for the original Ember and Polar routes intact but out of the new races.</summary>
+        internal static string LayoutKey(int id)=>id==1 || id==2?id+".r2":id.ToString();
+
+        // Times and recordings share a layout revision. Cups use the sprint pool.
+        static string Key(Mode mode,int id)=>(mode==Mode.TimeTrial?"tb.ghost.v1.":"tb.ghost.race.v1.")+LayoutKey(id);
         protected virtual string ReadLine(string key)=>PlayerPrefs.GetString(key,"");
         protected virtual float ReadTime(string key)=>PlayerPrefs.GetFloat(key,0);
         protected virtual void WriteLine(string key,string line)=>PlayerPrefs.SetString(key,line);

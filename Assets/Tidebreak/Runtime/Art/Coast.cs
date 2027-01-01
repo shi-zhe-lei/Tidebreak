@@ -295,9 +295,11 @@ namespace Tidebreak
 
         void Showcase()
         {
+            if(id==1) { EmberShowcase();return; }
+            if(id==2) { PolarShowcase();return; }
             if(id>=3) { LongShowcase();return; }
             for(int j=0;j<14;j++)
-                Ridge(V(R(-410,410),0,R(410,660)),R(84,194),R(39,90)*(id==2?1.35f:1));
+                Ridge(V(R(-410,410),0,R(410,660)),R(84,194),R(39,90));
             Island(V(-92,0,130),53,21,17,true,.49f);
             Island(V(-48,0,224),42,25,12,true,.34f);
             Island(V(2,0,192),39,11);

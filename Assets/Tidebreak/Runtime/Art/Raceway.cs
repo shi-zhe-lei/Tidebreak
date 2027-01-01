@@ -31,14 +31,19 @@ namespace Tidebreak
                 Ridge(world,R(127,314),R(97,328));
                 if(j%6==5) Flush("Outer islands");
             }
-            if(id<3) ClassicCoast();
-            else LongCoast();
-            Landmarks();
+            if(id==1) EmberCoast();
+            else if(id==2) PolarCoast();
+            else
+            {
+                if(id==0) AzureCoast();
+                else LongCoast();
+                Landmarks();
+            }
             Flush("Crossings");
             CourseFurniture();
         }
 
-        void ClassicCoast()
+        void AzureCoast()
         {
             for(int i=0;i<course.Length;i+=136)
             {
@@ -48,8 +53,7 @@ namespace Tidebreak
                     var farStack=course.Frame(i+R(-42,42),k*(r+R(71,195))).Pos;
                     if(Clear(farStack,r*1.21f))
                     {
-                        if(id==1 && i%3==0) City(farStack,r);
-                        else Island(farStack,r,r*R(.46f,1.36f),11,false,R(.29f,.66f));
+                        Island(farStack,r,r*R(.46f,1.36f),11,false,R(.29f,.66f));
                     }
                     if(R()<.20f) continue;
                     int role=(i/136+(k>0?0:4))%10;
@@ -62,7 +66,7 @@ namespace Tidebreak
                         Turbine(side,R(.66f,1.23f),R(-40,40));
                         if(role==0) Birds(side+Up*13,1.1f,4);
                     }
-                    else if(role==2) Yacht(side,1.3f,R(-90,90),id==2?0x4cfac9:0xff4125);
+                    else if(role==2) Yacht(side,1.3f,R(-90,90),0xff4125);
                     else
                     {
                         if(role==6||role==3) h*=.53f;
@@ -226,28 +230,6 @@ namespace Tidebreak
                     g.Quad(P(0,z,.034f),P(k*4,z-1.9f,.034f),P(k*4,z-3.18f,.034f),P(0,z-1.27f,.034f),gold);
                 }
             }
-        }
-
-
-        void City(Vector3 center,float r)
-        {
-            var old=g.Matrix;
-            for(int i=0;i<20;i++)
-            {
-                float h=R(.4f,1.84f)*r, w=R(6,15);
-                var p=center+Compass(i*2.4f)*r*R(.11f,.89f);
-                g.At(p,Quaternion.Euler(0,17,0));
-                g.Box(Up*(h*.5f-1),V(w,h+3,w),Fade(slate,R(.8f,1.8f)));
-                for(int k=0;k<4;k++)
-                {
-                    var n=Compass(k*PI/2);
-                    g.Beam(n*w*.53f+Up*3,n*w*.53f+Up*h,.24f,.24f,k%2==0?gold:barrel);
-                    for(int j=2;j<h;j+=5)
-                        if(R()>.29f) g.Box(n*w*.501f+Up*j,V(k%2==0?.16f:w*.75f,.6f,k%2==0?w*.75f:.16f),gold);
-                }
-                g.Tube(Up*h,Up*(h+R(3,12)),.22f,.14f,salt,5);
-            }
-            g.Matrix=old;
         }
 
         void Bridge(float half,int number)

@@ -34,8 +34,8 @@ namespace Tidebreak
             return course.Id switch
             {
                 // Each strait starts just after a gate that can replenish the pilot's charge.
-                1=>new CourseChallenge[]{new(197,297),new(1_087,1_187),new(2_161,2_261),new(3_552,3_652)},
-                2=>new CourseChallenge[]{new(202,312),new(1_598,1_708),new(2_762,2_872),new(4_602,4_712)},
+                1=>new CourseChallenge[]{new(194,294),new(1_333,1_433),new(2_647,2_747),new(4_002,4_102)},
+                2=>new CourseChallenge[]{new(182,292),new(1_997,2_107),new(2_722,2_832),new(5_696,5_806)},
                 3=>new[]{Signal(211,1),Signal(2_703,-1),Signal(4_844,1),Signal(5_265,-1)},
                 4=>new[]{Rainbow(0),Rainbow(1),Rainbow(3),Rainbow(5)},
                 // Four existing neon arcades. The sweep starts after a barrier, never on it.

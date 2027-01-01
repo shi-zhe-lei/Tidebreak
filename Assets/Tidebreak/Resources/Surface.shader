@@ -74,7 +74,32 @@ Shader "Tidebreak/Enamel"
                     float label=step(.71,i.uv.x)*step(i.uv.x,.845)*step(.061,i.uv.y)*step(i.uv.y,.224);
                     col=lerp(col,float3(.89,.89,.78)*light,label*.83);
                 }
-                if(kind>.1)
+                // World-space strata continue across the ice vault seams and columns.
+                if(kind>.124 && kind<.182)
+                {
+                    float2 uv=float2(dot(i.ws.xz,float2(.024,.018)),i.ws.y*.044);
+                    float2 drift=tex2D(_BreakNoise,uv*.42).rg-.5;
+                    float band=tex2D(_BreakNoise,uv*float2(.63,3.6)+drift*.19).g;
+                    float wet=1-smoothstep(.3,3.7,i.ws.y+.85*drift.x);
+                    if(kind>.15)
+                    {
+                        float frost=smoothstep(.62,.81,band)*(.12+.18*sky);
+                        col=lerp(col,float3(.48,.84,1)*light,frost);
+                        col+=float3(.04,.19,.26)*(fresnel+.51*wet+.34*pow(highlight,18));
+                    }
+                    else col*=.96+.19*drift.x+.09*band-.25*wet;
+                }
+                // The same continuous UV runs over the cliff lip and both lava steps (material 233).
+                else if(kind>.91 && kind<.918)
+                {
+                    float2 p=i.uv*float2(1.37,.55)+float2(0,_Motion.x*.127);
+                    float2 fold=tex2D(_BreakNoise,p).rg;
+                    float crust=tex2D(_BreakNoise,p*float2(2.64,1.86)+fold*.11).g;
+                    float core=smoothstep(.28,.71,.47*fold.x+.35*crust+.18*fold.y);
+                    col=lerp(float3(.23,.043,.049),i.c.rgb*1.45,core);
+                    col+=float3(.39,.62,.18)*smoothstep(.58,.96,core);
+                }
+                else if(kind>.1)
                 {
                     float metal=1-step(.32,kind);
                     float gloss=lerp(.14,.40,metal);

@@ -206,19 +206,20 @@ namespace Tidebreak
         }
 
         /// <summary>One small particle batch per pool, animated and rewound by the course clock.</summary>
-        void WaterMist(Vector3 point,Quaternion rotation,float scale)
+        void WaterMist(Vector3 point,Quaternion rotation,float scale,bool tower=false)
         {
             mistMaterial??=Material("Mist");
             var m=new Geo();
             for(int i=0;i<64;i++)
             {
                 float a=i*2.39996f;
-                var source=V(Sin(a)*16.9f,1.31f,-17+Cos(a*3.11f)*1.8f);
-                var seed=new Color32((byte)(i*47%256),(byte)(i*7%256),(byte)(i*137%256),255);
+                var source=tower ? V(Sin(a)*5,.25f,Cos(a*3.11f)*5) :
+                    V(Sin(a)*16.9f,1.31f,-17+Cos(a*3.11f)*1.8f);
+                var seed=new Color32((byte)(i*47%256),(byte)(i*7%256),(byte)(i*137%256),tower?(byte)0:(byte)255);
                 m.Quad(source,source,source,source,seed);
             }
-            var mesh=m.Finish("Plunge pool mist",false);
-            mesh.bounds=new Bounds(V(0,4,-17),V(65,23,31));
+            var mesh=m.Finish(tower?"Cooling tower":id==1?"Steam":"Plunge pool mist",false);
+            mesh.bounds=tower?new Bounds(V(0,13,-4),V(45,52,49)):new Bounds(V(0,4,-17),V(65,23,31));
             var fog=Attach(root,mesh,mistMaterial).transform;
             fog.SetPositionAndRotation(point,rotation);
             fog.localScale=Vector3.one*scale;

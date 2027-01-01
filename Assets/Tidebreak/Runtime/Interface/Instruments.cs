@@ -222,7 +222,7 @@ namespace Tidebreak
             {
                 ui.Shade(edge+92,by-19,149,145,A(Ink,161));
                 RouteMap(race.Track,race,edge+92,by-19,157,A(Milk,212));
-                if(race.Track.Id>=3) Sector(race.Track,p.S,edge+92,by+60);
+                if(race.Track.Id!=0) Sector(race.Track,p.S,edge+92,by+60);
             }
             if(touch) by=TouchLayout.SpeedY(H,Tall);
             float kmh=p.V*3.6f;

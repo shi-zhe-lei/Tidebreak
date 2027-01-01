@@ -126,6 +126,43 @@ namespace Tidebreak.Tests
             Assert.AreEqual(0,store.Writes);
         }
 
+        [TestCase(1,Mode.TimeTrial)] [TestCase(1,Mode.Sprint)]
+        [TestCase(2,Mode.TimeTrial)] [TestCase(2,Mode.Cup)]
+        public void RebuiltCoursesKeepOldTimesAndLinesOutsideTheNewPool(int id,Mode mode)
+        {
+            var store=new MemoryRecords();
+            var race=Sail(new Course(id),mode);
+            bool solo=mode==Mode.TimeTrial;
+            string key=(solo?"tb.ghost.v1.":"tb.ghost.race.v1.")+id;
+            string score=(solo?"tb.pb.v2.solo.":"tb.pb.v2.race.")+id;
+            // Even a readable old tape and faster record must not compete on the new route.
+            var previous=Sail(race.Track,mode,boost:false);
+            string old=previous.Tape.Pack();
+            float best=race.Me.Finish-1;
+            store.Lines[key]=old;
+            store.Times[key+".time"]=previous.Me.Finish;
+            store.Times[score]=best;
+            Assert.IsNull(store.Load(mode,race.Track));
+            Assert.AreEqual(score+".r2",RegattaRun.RecordKey(mode,id));
+            Post(store,race,true,true);
+            CheckLine(store,race,mode);
+            if(!solo) CheckLine(store,race,mode==Mode.Sprint?Mode.Cup:Mode.Sprint);
+            Assert.AreEqual(race.Tape.Pack(),store.Lines[key+".r2"]);
+            Assert.AreEqual(race.Me.Finish,store.Times[score+".r2"]);
+            Assert.AreEqual(race.Me.Finish,store.Times[key+".r2.time"]);
+            Assert.AreEqual(old,store.Lines[key]);
+            Assert.AreEqual(best,store.Times[score]);
+            Assert.AreEqual(previous.Me.Finish,store.Times[key+".time"]);
+        }
+
+        [TestCase(0)] [TestCase(3)] [TestCase(4)] [TestCase(5)]
+        public void ExistingCoursesRetainTheirRecordAndGhostKeys(int id)
+        {
+            Assert.AreEqual(id.ToString(),GhostRecords.LayoutKey(id));
+            Assert.AreEqual("tb.pb.v2.solo."+id,RegattaRun.RecordKey(Mode.TimeTrial,id));
+            Assert.AreEqual("tb.pb.v2.race."+id,RegattaRun.RecordKey(Mode.Cup,id));
+        }
+
         [Test]
         public void FasterCupReplacesSprintOnlyOnTheNextStart()
         {

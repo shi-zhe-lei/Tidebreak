@@ -13,6 +13,22 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## 1.9.0 verification results
+
+All 462 EditMode and 40 PlayMode tests passed on Windows with Unity 6000.6.3f1 and a GeForce RTX 3070 Laptop GPU.
+
+| Rebuilt course | Lap | Marks per lap | Scoring gates over two laps | Assisted time | Reference time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ember Strait | 5,348 m | 28 | 40 | 129.474 s | 152.88 s |
+| Polar Sound | 6,136 m | 34 | 48 | 147.213 s | 174.73 s |
+
+- [Course tests](EditMode/CourseChecks.cs) check cross-channel occlusion every 2 m at heights of 1, 4, 7 and 10 m, plus spacing between recharge gates, optional zones and subsequent marks. With events enabled, [scene checks](PlayMode/FlowChecks.cs) found no static scenery intrusions on any course. Ember and Polar generated 98 and 77 scenery batches respectively.
+- The Windows player ran `-tidevista classic` and captured the bilingual chart, hangar, 42 course positions, results and replays. Assisted six-boat races completed both laps with every scoring gate, no impacts and eight stamps each. Reference recordings use unboosted time trials. The other four courses retained their tile pixels and reference data.
+- [Record tests](EditMode/GhostRecordChecks.cs) preserve previous records while isolating new results. [Discovery](EditMode/DiscoveryChecks.cs) and [room checks](EditMode/RoomChecks.cs) reject v4 announcements, join requests and stale snapshots.
+- Windows six-boat benchmarks sampled 12 seconds near the start at 1920 × 1080, High, 100% scale and 4× MSAA. Offscreen mean / P99 frame times were 3.498 / 9.031 ms on Ember and 3.247 / 7.832 ms on Polar. No separate GPU samples were available. The measurements exclude later sectors, display presentation and Mac.
+- Two independent Windows players on loopback used room discovery and four bots. One Ember versus match passed. A Polar relay guest timed out during a concurrent Web build. After the build, both a fresh match and a rematch agreed on standings, times, final ticks and all three crew link counts. The initial timeout remains unexplained. No multi-machine LAN test was run.
+- All three builds succeeded. Checks covered packaged reference recordings and fonts, desktop archives and offline Web payloads. Mac checks covered the cross-build, both architectures, ad hoc signatures and plug-in exports. Mac frame rates and cross-device play in a mobile browser remain untested.
+
 ## 1.8.3 verification results
 
 Windows, Unity 6000.6.3f1 and a GeForce RTX 3070 Laptop GPU. All 448 EditMode and 40 PlayMode tests passed.

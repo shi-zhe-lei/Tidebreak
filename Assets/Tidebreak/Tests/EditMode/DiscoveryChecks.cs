@@ -38,7 +38,7 @@ namespace Tidebreak.Tests
             board.Receive(packet,packet.Length-1,source,0);
             board.Receive(packet,packet.Length+1,source,0);
             foreach(var (index,value) in new[]{(0,0),(9,0),(10,Wire.Version+1),(11,10),
-                (10,3),(12,CourseSpec.Count),(13,2),(14,6),(14,8),(14,9),(14,18),(14,65),(15,47),(20,58)})
+                (10,3),(10,4),(12,CourseSpec.Count),(13,2),(14,6),(14,8),(14,9),(14,18),(14,65),(15,47),(20,58)})
             {
                 var bad=(byte[])packet.Clone();
                 bad[index]=(byte)value;

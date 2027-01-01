@@ -75,10 +75,15 @@ Press **Tab** or the right shoulder button at the title screen, or click the cha
 
 | Cup | Courses and lap distances | Total |
 | --- | --- | ---: |
-| Classic | Azure Keys 3.254 km, Ember Strait 4.351 km, Polar Sound 5.291 km | 25.792 km |
+| Classic | Azure Keys 3.254 km, Ember Strait 5.348 km, Polar Sound 6.136 km | 29.476 km |
 | Voyage | Harbour Works 6.404 km, Jade Falls 8.982 km, Neon Circuit 11.368 km | 53.508 km |
 
-All three long courses support quick races, time trials, versus and co-op. The minimap shows the current sector and distance left in the lap. Story mode keeps its original three stops.
+All six courses support quick races, time trials, versus and co-op. In landscape, the minimap shows the sector and distance left in the lap on every course except Azure Keys. Story mode keeps its three stops and moves the yellow sails with the routes.
+
+- **Ember Strait** has 28 marks per lap. Chain gates through Basalt Cut and the sweeping bend at Lava Falls. Line up with the Sun Ring as you leave the S-bend. The ramp comes just beyond the arch.
+- **Polar Sound** has 34 marks per lap. Reverse direction after the observatory. Hold a steady course over the turquoise water inside the Ice Vault. Clear the barrier after the second skylight. Watch the yellow arrows on the outside of the short turns along the ice shelf.
+
+From 1.9.0, both courses keep new records and personal ghosts separately. Older data stays on the device. Enable ghosts to follow a newly recorded reference boat until your first qualifying run. Collected stamps carry over.
 
 ## Course events
 
@@ -98,7 +103,7 @@ In LAN play, the host's setting at room creation applies to every heat, includin
 
 ## Invite a friend
 
-Tidebreak 1.8.3 uses LAN protocol v4. The host checks the protocol and course support. If a version warning appears, use the same game version on all devices. Connect all devices to the same trusted LAN and allow local network access if prompted.
+Tidebreak 1.9.0 uses LAN protocol v5. Update all clients and reopen mobile invitations from the new host. The host checks the protocol and course support. If a version warning appears, use the same game version on all devices. Connect all devices to the same trusted LAN and allow local network access if prompted.
 
 On Windows or Mac (1.6.2 or later), open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back from either page to choose again.
 
@@ -140,7 +145,7 @@ HDR on Windows and Mac requires a compatible display, system settings and graphi
 
 ### Advanced graphics
 
-In 1.8.3, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
+In 1.9.0, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
 
 Click a setting name or press **I** or **Y** on a controller to see what it does. Inside the guide, use **← →** to change the value and **↑ ↓** or **Previous / Next** to browse. Use Back to return.
 

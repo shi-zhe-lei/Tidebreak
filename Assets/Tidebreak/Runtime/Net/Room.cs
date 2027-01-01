@@ -34,7 +34,8 @@ namespace Tidebreak.Net
 
     public static class Wire
     {
-        public const int Version=4;
+        // Distance, steering and line indices refer to local geometry. Version 5 uses the rebuilt Ember and Polar.
+        public const int Version=5;
         public const int DefaultPort=37_691;
 
         /// <summary>Only literal private IPv4 addresses, plus loopback fixtures. No arbitrary web destinations.</summary>

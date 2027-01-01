@@ -15,6 +15,12 @@ namespace Tidebreak
             float s=Repeat(distance,track.Length);
             string sector=track.Id switch
             {
+                1=>s<480?T("地热港","STEAM PORT"):s<1_475?T("柱岩峡","BASALT CUT"):
+                    s<2_155?T("向阳湾","SUN BAY"):s<2_920?T("熔瀑","LAVA FALLS"):
+                    s<3_962?T("回火弯","CINDER S"):s<4_862?T("日轮直道","SUN RING"):T("地热港","STEAM PORT"),
+                2=>s<495?T("科考港","POLAR BASE"):s<1_115?T("观星台","STAR DOME"):
+                    s<2_420?T("碎冰湾","FLOE BAY"):s<3_277?T("蓝冰洞","ICE VAULT"):
+                    s<4_480?T("冰架弯","ICE SHELF"):s<5_802?T("极光湾","AURORA BAY"):T("科考港","POLAR BASE"),
                 3=>s<1_378?T("东码头","EAST QUAY"):s<2_142?T("风电湾","WIND FARM"):
                     s<3_189?T("装卸区","CARGO YARD"):s<4_245?T("外锚地","ROADSTEAD"):
                     s<5_442?T("造船厂","SHIPYARD"):T("归港线","HOME REACH"),

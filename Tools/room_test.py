@@ -8,7 +8,7 @@ import subprocess
 import time
 
 # Two laps of Gate and Air lines per CourseSpec. Booms and ramps cannot trigger a link.
-MAX_LINKS = (26, 32, 36, 50, 70, 88)
+MAX_LINKS = (26, 40, 48, 50, 70, 88)
 
 INVITE = re.compile(r"TIDEBREAK_INVITE http://127\.0\.0\.1:(3769[1-9]|37700)/\?join=(\d{6}) ")
 RESULT = re.compile(

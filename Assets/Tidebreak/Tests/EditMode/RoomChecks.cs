@@ -217,6 +217,30 @@ namespace Tidebreak.Tests
             Assert.AreEqual(1,room.Seats);
         }
 
+        [TestCase(1,Mode.Versus)]
+        [TestCase(2,Mode.Relay)]
+        public void RebuiltCoursesRejectThePreviousLayoutOnBothEnds(int id,Mode mode)
+        {
+            room=new Room(code,mode,new Course(id),0);
+            var guest=Guest();
+            guest.courseCount=CourseSpec.Count;
+            guest.version=4;
+            Assert.AreEqual("version",Send(guest).error);
+            Assert.AreEqual(1,room.Seats);
+
+            guest.version=Wire.Version;
+            Assert.AreEqual(1,Send(guest).seat);
+            Assert.IsTrue(room.Start());
+            var heat=Send(guest);
+            Assert.IsTrue(Follower.Valid(heat));
+            using var peer=new Follower("127.0.0.1:37691/"+code,0);
+            heat.version=4;
+            peer.Accept(JsonUtility.ToJson(heat),0);
+            Assert.AreEqual("version",peer.Error);
+            Assert.IsNull(peer.Last);
+            Assert.IsNull(peer.Run);
+        }
+
         [Test]
         public void InconsistentRoomRuleDoesNotReplaceTheLastSnapshot()
         {

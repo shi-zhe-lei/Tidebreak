@@ -1,4 +1,4 @@
-# Tidebreak 1.8.3 graphics guide
+# Tidebreak 1.9.0 graphics guide
 
 [简体中文](Graphics.md) · [Pilot guide](Play.en.md)
 

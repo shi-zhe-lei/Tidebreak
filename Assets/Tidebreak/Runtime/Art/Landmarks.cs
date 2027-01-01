@@ -102,16 +102,9 @@ namespace Tidebreak
         /// <summary>Place signature crossings using the same arc distances as the timing lines and HUD.</summary>
         void Landmarks()
         {
-            if(id<3)
+            if(id==0)
             {
-                var p=course.Frame(id==0?381:id==1?1_860:762);
-                if(id==0) Plane(p.Pos+Up*49,1.25f,81,-1.6f);
-                else if(id==1) Metro(p.Pos,p.Rotation,1);
-                else
-                {
-                    var station=course.Frame(120,-49);
-                    if(Berth(station,15,25)) Observatory(station.Pos,station.Rotation);
-                }
+                Plane(course.Frame(381).Pos+Up*49,1.25f,81,-1.6f);
                 return;
             }
             int j=0;

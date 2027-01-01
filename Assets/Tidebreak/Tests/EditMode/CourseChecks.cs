@@ -33,7 +33,69 @@ namespace Tidebreak.Tests
         }
 #endif
 
-        [TestCase(0,3_254)] [TestCase(1,4_351)] [TestCase(2,5_291)]
+        /// <summary>Keep the scoring rhythm clear of jumps and give a full-width approach after each recharge.</summary>
+        [TestCase(1,28,40)]
+        [TestCase(2,34,48)]
+        public void ClassicSignalsFollowGatesAndStayClearOfTheNextMark(int id,int marks,int links)
+        {
+            var course=new Course(id);
+            Assert.AreEqual(marks,course.Lines.Length);
+            int scoring=0;
+            foreach(var line in course.Lines)
+                if(line.Kind==Feature.Gate || line.Kind==Feature.Air) scoring++;
+            Assert.AreEqual(links,scoring*Race.Laps);
+            foreach(var zone in course.Challenges)
+            {
+                int gate=System.Array.FindLastIndex(course.Lines,l=>l.S<zone.Start);
+                Assert.That(gate,Is.InRange(0,marks-2));
+                Assert.AreEqual(Feature.Gate,course.Lines[gate].Kind);
+                Assert.AreEqual(32,zone.Start-course.Lines[gate].S);
+                Assert.GreaterOrEqual(course.Lines[gate+1].S-zone.End,30);
+            }
+        }
+
+        /// <summary>Probe the actual scenery at water level and through the space above a jumping pilot.</summary>
+        [TestCase(1,"Sun collector","Lava delta")]
+        [TestCase(2,"Blue ice vault 17","Polar observatories")]
+        public void NewCrossingsKeepTheWholeRaceChannelOpen(int id,string crossing,string shore)
+        {
+            var track=new Course(id);
+            var root=new GameObject("Clearance");
+            try
+            {
+                var coast=new Coast(root.transform,track,null,false);
+                coast.Tick(4);
+                var scenery=root.transform.GetChild(0);
+                Assert.IsNotNull(scenery.Find(crossing));
+                Assert.IsNotNull(scenery.Find(shore));
+                int faces=0;
+                var parts=scenery.GetComponentsInChildren<MeshFilter>();
+                foreach(var part in parts) faces+=(int)part.sharedMesh.GetIndexCount(0)/3;
+                Debug.Log($"TIDEBREAK_COAST {track.Spec.Code} meshes={parts.Length} triangles={faces}");
+                for(int i=0;i<track.Length;i+=2)
+                {
+                    var f=track.Frame(i);
+                    var edge=f.Right*(track.Width-1);
+                    for(int h=1;h<=10;h+=3)
+                    {
+                        var centre=f.Pos+Vector3.up*h;
+                        if(coast.Blocked(centre-edge,centre+edge))
+                            Assert.Fail($"Obstruction at {i} m, height {h} m");
+                    }
+                }
+            }
+            finally
+            {
+                // Only the steam has its own shared material in this fixture.
+                foreach(var draw in root.GetComponentsInChildren<MeshRenderer>(true))
+                    if(draw.sharedMaterial) Object.DestroyImmediate(draw.sharedMaterial);
+                foreach(var part in root.GetComponentsInChildren<MeshFilter>(true))
+                    Object.DestroyImmediate(part.sharedMesh);
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [TestCase(0,3_254)] [TestCase(1,5_348)] [TestCase(2,6_136)]
         [TestCase(3,6_404)] [TestCase(4,8_982)] [TestCase(5,11_368)]
         public void ContinuousDistanceAndClearInteractionOrder(int index,int metres)
         {

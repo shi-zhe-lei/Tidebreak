@@ -128,7 +128,9 @@ namespace Tidebreak
             }
         }
 
-        public static string RecordKey(Mode mode,int stage)=>"tb.pb.v2."+(mode==Mode.TimeTrial?"solo.":"race.")+stage;
+        /// <summary>Only compare times for the same layout and competition pool.</summary>
+        public static string RecordKey(Mode mode,int stage)=>
+            "tb.pb.v2."+(mode==Mode.TimeTrial?"solo.":"race.")+GhostRecords.LayoutKey(stage);
 
         /// <summary>Only the single crossing writes a record. Exhibition and LAN results cannot overwrite ghosts.</summary>
         public void Post(Tour cup,bool save=true)
