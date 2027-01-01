@@ -67,33 +67,82 @@ namespace Tidebreak.Tests
             var mesh=renderer.GetComponent<MeshFilter>().sharedMesh;
             try
             {
-                float w=Mathf.Min(826,width-Mathf.Max(34,width*.054f)*1.48f);
-                float dx=(w-98)*.25f+6;
-                for(int i=0;i<=(int)Effect.Count;i++)
+                float panel=Mathf.Min(826,width-Mathf.Max(34,width*.054f)*1.48f);
+                float span=panel-86,cell=(span-10)*.5f;
+                float x0=(width-panel)*.5f+43,y0=(height-734)*.5f;
+                var visited=new bool[(int)Effect.Count];
+                void Press(int group,float x,float y,Op command,int value)
                 {
                     var deck=new Deck(ui,prefs){Tab=3};
-                    float x=width*.5f+((i&1)==0?-dx:dx);
-                    float y=(height-734)*.5f+256+i/2*51;
+                    deck.SelectGroup(group);
                     ui.Begin(width,height,new Vector2(x,height-y),true);
                     ui.Postcard(0,0,0,width,height);
                     deck.Settings();
                     ui.End();
-                    Assert.AreEqual(Op.Tune,deck.Command);
-                    Assert.AreEqual(i+1,deck.Value);
-                    prefs.ChangeEffect(i);
+                    Assert.AreEqual(command,deck.Command,$"Panel {group} / {value}");
+                    Assert.AreEqual(value,deck.Value);
                 }
-                Assert.Zero(prefs.GraphicsOverrides);
-                var sample=new Deck(ui,prefs){Tab=3,Row=(int)Effect.Reflection};
-                prefs.ChangeEffect((int)Effect.Bloom);
-                prefs.ChangeEffect((int)Effect.Adaptive);
-                ui.Begin(width,height,Vector2.zero,false);
-                ui.Postcard(0,0,0,width,height);
-                sample.Settings();
-                ui.End();
-                foreach(var v in mesh.vertices)
-                    if(v.x<0 || v.x>1 || v.y<0 || v.y>1) Assert.Fail($"Menu outside window {v}");
-                string path=PathFor(language==0?"":"portrait.en");
-                if(path!=null) GhostHudChecks.Preview(path,renderer.sharedMaterial,mesh,width,height);
+                for(int group=0;group<Deck.Categories.Length;group++)
+                {
+                    Press(0,x0+span*(group+.5f)/Deck.Categories.Length,y0+249,Op.Display,3+group);
+                    var rows=Deck.Categories[group];
+                    for(int i=0;i<rows.Length;i++)
+                    {
+                        int id=(int)rows[i];
+                        visited[id]=true;
+                        float x=x0+(i%2)*(cell+10),y=y0+306+i/2*55;
+                        Press(group,x+cell*.50f,y,Op.Guide,id);
+                        Press(group,x+cell*.91f,y,Op.Tune,id+1);
+                        prefs.ChangeEffect(id,1);
+                        Press(group,x+cell*.60f,y,Op.Tune,-id-1);
+                        prefs.ChangeEffect(id,-1);
+                        prefs.GraphicsLevels[id]=Preferences.MaxLevel(rows[i])+1;
+                    }
+                    var sample=new Deck(ui,prefs){Tab=3};
+                    sample.SelectGroup(group);
+                    ui.Begin(width,height,Vector2.zero,false);
+                    ui.Postcard(0,0,0,width,height);
+                    sample.Settings();
+                    ui.End();
+                    foreach(var v in mesh.vertices)
+                        if(v.x<0 || v.x>1 || v.y<0 || v.y>1) Assert.Fail($"Group {group} outside window {v}");
+                    string suffix=language==0?"":"portrait.en";
+                    if(group>0) suffix=language==0?"group"+group:suffix+".group"+group;
+                    string path=PathFor(suffix);
+                    if(path!=null) GhostHudChecks.Preview(path,renderer.sharedMaterial,mesh,width,height);
+                    Press(group,x0+33,y0+574,Op.Tune,(int)Effect.Count+1);
+                    prefs.ChangeEffect((int)Effect.Count);
+                    Assert.Zero(prefs.GraphicsOverrides);
+                    foreach(var e in rows) Assert.IsFalse(prefs.Pinned(e));
+                }
+                CollectionAssert.DoesNotContain(visited,false);
+                var guide=new Deck(ui,prefs){Tab=3};
+                guide.OpenGuide((int)Deck.Categories[0][0]);
+                var explained=new HashSet<string>();
+                for(int i=0;i<visited.Length;i++)
+                {
+                    int row=guide.Row;
+                    Assert.IsTrue(guide.Reading);
+                    Assert.IsTrue(visited[row]);
+                    visited[row]=false;
+                    Assert.IsTrue(explained.Add(guide.Explain((Effect)row,false)));
+                    Assert.IsTrue(explained.Add(guide.Explain((Effect)row,true)));
+                    ui.Begin(width,height,Vector2.zero,false);
+                    ui.Postcard(0,0,0,width,height);
+                    guide.Settings();
+                    ui.End();
+                    if(row==(int)Effect.Finish || row==(int)Effect.Upscale)
+                    {
+                        string shot=PathFor("help-"+(Effect)row+(language==0?"":".en"));
+                        if(shot!=null) GhostHudChecks.Preview(shot,renderer.sharedMaterial,mesh,width,height);
+                    }
+                    guide.BrowseGuide(1);
+                }
+                Assert.AreEqual((int)Deck.Categories[0][0],guide.Row);
+                guide.BrowseGuide(-1);
+                Assert.AreEqual(Deck.Categories.Length-1,guide.Group);
+                guide.CloseGuide();
+                Assert.IsFalse(guide.Reading);
             }
             finally
             {
@@ -146,7 +195,9 @@ namespace Tidebreak.Tests
                 const float time=5.4f;
                 coast.Tick(time);
                 var frame=track.Frame(fraction*track.Length);
-                var craft=Attach(root.transform,Foil.Build(3),Material("Lacquer")).transform;
+                var finish=Material("Lacquer");
+                using var rig=new FlightRig(root.transform,finish);
+                var craft=Attach(root.transform,Foil.Build(3),finish).transform;
                 craft.SetPositionAndRotation(frame.Pos+Vector3.up*(.62f+track.Wave(frame.Pos,time)),frame.Rotation);
                 lens.transform.SetPositionAndRotation(craft.position+frame.Rotation*new Vector3(-2.6f,3.35f,-8.8f),
                     frame.Rotation*Quaternion.Euler(9,7,0));
@@ -166,14 +217,14 @@ namespace Tidebreak.Tests
                 Shot(path,true);
                 if(id==0 || id==2)
                 {
-                    prefs.GraphicsOverrides=(1<<(int)Effect.Count)-1;
-                    prefs.GraphicsValues=0;
+                    for(int i=0;i<(int)Effect.Count;i++) prefs.GraphicsLevels[i]=1;
                     Shot(PathFor("course"+id+".off"),false);
                 }
             }
             finally
             {
                 if(ocean!=null) ocean.PreviewQuality(3);
+                ocean?.ReleaseEffects();
                 RenderTexture.active=previous;
                 lens.targetTexture=null;
                 RenderTexture.ReleaseTemporary(target);

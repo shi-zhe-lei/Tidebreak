@@ -72,7 +72,7 @@ namespace Tidebreak
         }
 
         string Toggle(bool on)=>on?T("开启","ON"):T("关闭","OFF");
-        public string Preset(int n)=>n switch {0=>T("流畅","LOW"),1=>T("均衡","MEDIUM"),2=>T("高","HIGH"),_=>T("极致","ULTRA")};
+        public string Preset(int n)=>n switch {0=>T("流畅","LOW"),1=>T("均衡","MEDIUM"),2=>T("高","HIGH"),3=>T("极致","ULTRA"),_=>T("电影","CINEMA")};
 
         void ToggleRow(int row,string label,string value,bool enabled=true)
         {
@@ -104,6 +104,7 @@ namespace Tidebreak
 
         public void Settings(Mode mode=Mode.Sprint)
         {
+            if(Tab==3 && Reading) { Guide();return; }
             Modal("SYSTEM",T("设置","SETTINGS"),826,734);
             float w=(panelW-112)/4;
             for(int i=0;i<4;i++)
@@ -225,6 +226,17 @@ namespace Tidebreak
             }
             GhostSwitch(px+44,py+579,panelW-94,options.Event==2?Mode.TimeTrial:options.Event==1?Mode.Cup:Mode.Sprint);
             Button(px+43,py+654,panelW-100,61,T("确认赛事","CONFIRM"),Mark.Next,Op.Back,true);
+        }
+
+        internal void PhotoStatus(HangarPhoto photo)
+        {
+            string text=photo.Running?T("静帧渲染  ","TRACING  ")+RoundToInt(100*photo.Progress)+"%    F9  "+T("取消","CANCEL"):
+                photo.Status=="Saved"?T("已存至 Hangar  /  F9 再拍","SAVED IN HANGAR  /  F9 AGAIN"):
+                photo.Status=="Photo failed"?T("保存失败  /  F9 重试","SAVE FAILED  /  F9 RETRY"):
+                T("F9  /  拍摄静帧","F9  /  TRACE PHOTO");
+            float w=Min(W*.57f,ui.Measure(text,18)+36);
+            ui.Rect(Pad,H-347,w,42,Panel,5);
+            ui.Text(text,Pad+17,H-326,18,photo.Running?Lime:Ice,false,0,0,w-29);
         }
 
         public void Garage()

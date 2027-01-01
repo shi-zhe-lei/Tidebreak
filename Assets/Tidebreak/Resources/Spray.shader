@@ -10,7 +10,7 @@ Shader "Tidebreak/Spray"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 3.0
-            #include "../Shaders/Tide.hlsl"
+            #include "../Shaders/WaterSurface.hlsl"
             struct Input {float3 p:POSITION; float2 uv:TEXCOORD0; float4 c:COLOR;};
             struct Vary {float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 c:COLOR; float2 water:TEXCOORD1; float clearance:TEXCOORD2;};
             Vary vert(Input v)
@@ -19,8 +19,10 @@ Shader "Tidebreak/Spray"
                 float3 ws=TransformObjectToWorld(v.p);
                 // Both the surface mesh and the airborne spray start on the displaced water.
                 if(v.uv.x<1.5 || v.uv.x>3.5)
-                    ws.y+=seaLevel(ws.xz)+min(.14,.038+distance(_WorldSpaceCameraPos,ws)*.0015);
-                o.clearance=(v.uv.x>1.5 && v.uv.x<3.5)?ws.y-seaLevel(ws.xz):1;
+                    ws.y+=surfaceHeight(ws.xz)+min(.14,.038+distance(_WorldSpaceCameraPos,ws)*.0015);
+                o.clearance=(v.uv.x>1.5 && v.uv.x<3.5)?ws.y-surfaceHeight(ws.xz):1;
+                if(v.uv.x<1.5 || (v.uv.x>=6 && v.uv.x<8))
+                    ws.xz+=_WeatherWind.xy*_WeatherWind.z*max(0,v.p.y)*(v.uv.x<1.5?.33:.14);
                 o.pos=TransformWorldToHClip(ws);
                 o.water=ws.xz+_SurfaceTravel.xy;
                 o.uv=v.uv; o.c=v.c;
@@ -55,8 +57,26 @@ Shader "Tidebreak/Spray"
                 return float4(toLight(col),saturate(opacity)*i.c.a);
             }
 
+            // Thin sheets lift clear of the water and disintegrate into ribbons of foam.
+            float4 sideSheet(Vary i)
+            {
+                float u=i.uv.x-10;
+                float2 coord=float2(i.uv.y*.168+u*.036,i.c.b+u*.42);
+                float4 folds=tex2D(_BreakNoise,coord+_Motion.x*float2(.074,-.29));
+                float4 flecks=tex2D(_BreakNoise,coord*float2(4.2,3.3)+(folds.ba-.5)*.23);
+                float breakup=.51*folds.r+.31*flecks.g+.18*folds.b;
+                float thin=smoothstep(.21,.62,breakup+.13-u*.34);
+                float lace=1-smoothstep(.021,.09,abs(flecks.r+.15*folds.b-.58));
+                float edge=smoothstep(0,.24,u)*(1-smoothstep(.54,1,u));
+                float3 cold=lerp(_SeaLight.rgb,float3(.59,.88,.93),.72);
+                float3 rgb=lerp(cold,float3(.93,.98,1),saturate(.19+thin*.47+lace*.3+u*.21));
+                rgb*=lerp(.68,1,saturate(_Horizon.g+.22));
+                return float4(toLight(rgb),edge*thin*(.76+.24*lace)*i.c.a);
+            }
+
             float4 frag(Vary i):SV_Target
             {
+                if(i.uv.x>9.5) return sideSheet(i);
                 if(i.uv.x>3.5 && i.uv.x<5.5) return breakingWater(i);
                 float kind=floor((i.uv.x+.25)*.5);
                 float index=floor((i.uv.y+.25)*.5);

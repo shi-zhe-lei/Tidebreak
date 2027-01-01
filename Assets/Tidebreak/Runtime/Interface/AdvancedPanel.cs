@@ -1,60 +1,217 @@
 using static Tidebreak.Canvas2D;
+using static UnityEngine.Mathf;
 
 namespace Tidebreak
 {
     internal sealed partial class Deck
     {
+        internal static readonly Effect[][] Categories={
+            new[]{Effect.Antialias,Effect.Upscale,Effect.Scale,Effect.NativeHud,Effect.Adaptive,Effect.Target,Effect.Reflection,Effect.Cadence,Effect.Sky,Effect.Weather},
+            new[]{Effect.Light,Effect.Shadows,Effect.Cascades,Effect.Range,Effect.Soft,Effect.Contact,Effect.Occlusion,Effect.Indirect,Effect.SSR,Effect.Probe},
+            new[]{Effect.Waves,Effect.Caustics,Effect.Transparency,Effect.Refraction,Effect.Foam,Effect.ShoreFoam,Effect.OceanFFT,Effect.WaterInteraction},
+            new[]{Effect.Wake,Effect.Mist,Effect.Droplets,Effect.SprayCurtain,Effect.GpuSpray,Effect.LensDrops,Effect.GlassDrops,Effect.Wet},
+            new[]{Effect.Hull,Effect.Finish,Effect.Wear,Effect.Smoke,Effect.Heat,Effect.Motion,Effect.Depth,Effect.Flare},
+            new[]{Effect.Clouds,Effect.CloudShadow,Effect.Scattering,Effect.Beams,Effect.Fog,Effect.Rain,Effect.Lightning,Effect.Exposure},
+            new[]{Effect.Bloom,Effect.Grade,Effect.Tone,Effect.Fringe,Effect.Grain,Effect.Vignette,Effect.Distort,Effect.Sharpen}
+        };
+        internal int Group;
+        static readonly string[] ZhGroup={"显示","光影","海面","尾流","艇身","大气","镜头"};
+        static readonly string[] EnGroup={"DISPLAY","LIGHT","OCEAN","SPRAY","CRAFT","SKY","LENS"};
         string EffectLabel(Effect e)=>e switch
         {
-            Effect.Light=>T("立体光照","BOUNCE LIGHT"),
-            Effect.Shadows=>T("实时阴影","REALTIME SHADOWS"),
-            Effect.Bloom=>T(Preferences.Web?"高光增强":"泛光",Preferences.Web?"HIGHLIGHTS":"BLOOM"),
-            Effect.Antialias=>T("抗锯齿","ANTI-ALIASING"),
-            Effect.Waves=>T("波纹与焦散","RIPPLES & CAUSTICS"),
-            Effect.Transparency=>T("浅水通透","WATER CLARITY"),
-            Effect.Foam=>T("浪花","SEA FOAM"),
+            Effect.Antialias=>T("抗锯齿","ANTI-ALIAS"),
+            Effect.Upscale=>T("超分辨率","UPSCALING"),
+            Effect.Scale=>T("渲染比例","RENDER SCALE"),
+            Effect.NativeHud=>T("原生仪表","NATIVE HUD"),
+            Effect.Adaptive=>T("动态分辨率","DYNAMIC SCALE"),
+            Effect.Target=>T("动态目标","SCALE TARGET"),
             Effect.Reflection=>T("海面倒影","REFLECTIONS"),
-            Effect.Hull=>T("艇体细节","HULL DETAIL"),
-            Effect.Finish=>T("精细材质","FINE MATERIALS"),
+            Effect.Cadence=>T("倒影间隔","MIRROR RATE"),
             Effect.Sky=>T("高空云层","HIGH CLOUDS"),
             Effect.Weather=>T("赛道天气","WEATHER"),
-            Effect.Adaptive=>T("动态分辨率","DYNAMIC RESOLUTION"),
-            _=>T("恢复预设","USE PRESET")
+            Effect.Light=>T("立体光照","BOUNCE LIGHT"),
+            Effect.Shadows=>T("阴影精度","SHADOW MAP"),
+            Effect.Cascades=>T("阴影级联","CASCADES"),
+            Effect.Range=>T("阴影距离","SHADOW RANGE"),
+            Effect.Soft=>T("柔和阴影","PENUMBRA"),
+            Effect.Contact=>T("接触阴影","CONTACT"),
+            Effect.Occlusion=>T("环境遮蔽","OCCLUSION"),
+            Effect.Indirect=>T("屏幕间接光","SCREEN GI"),
+            Effect.SSR=>T("屏幕反射","SCREEN RAYS"),
+            Effect.Probe=>T("环境探针","PROBES"),
+            Effect.Waves=>T("波纹","RIPPLES"),
+            Effect.Caustics=>T("水底焦散","CAUSTICS"),
+            Effect.Transparency=>T("浅水通透","TRANSMISSION"),
+            Effect.Refraction=>T("水下折射","REFRACTION"),
+            Effect.Foam=>T("浪尖泡沫","WHITECAPS"),
+            Effect.ShoreFoam=>T("岸边泡沫","SHORE FOAM"),
+            Effect.OceanFFT=>T("频谱细浪","FFT WAVES"),
+            Effect.WaterInteraction=>T("局部波场","LOCAL WAVES"),
+            Effect.Wake=>T("艇后尾迹","WAKE"),
+            Effect.Mist=>T("水雾","MIST"),
+            Effect.Droplets=>T("飞溅水滴","SPLASH"),
+            Effect.SprayCurtain=>T("转弯水幕","SIDE SPRAY"),
+            Effect.GpuSpray=>T("显卡粒子","GPU SPRAY"),
+            Effect.LensDrops=>T("镜头挂水","LENS DROPS"),
+            Effect.GlassDrops=>T("座舱挂水","GLASS DROPS"),
+            Effect.Wet=>T("动态湿润","WET SURFACE"),
+            Effect.Hull=>T("艇体细节","HULL DETAIL"),
+            Effect.Finish=>T("精细材质","PBR FINISH"),
+            Effect.Wear=>T("表面损伤","WEAR"),
+            Effect.Smoke=>T("故障烟雾","SMOKE"),
+            Effect.Heat=>T("喷口热浪","HEAT HAZE"),
+            Effect.Motion=>T("动态模糊","MOTION BLUR"),
+            Effect.Depth=>T("景深","FOCUS"),
+            Effect.Flare=>T("镜头光斑","LENS FLARE"),
+            Effect.Clouds=>T("体积云","VOLUME CLOUD"),
+            Effect.CloudShadow=>T("云影","CLOUD SHADE"),
+            Effect.Scattering=>T("大气散射","SCATTERING"),
+            Effect.Beams=>T("体积光","LIGHT SHAFTS"),
+            Effect.Fog=>T("空间雾","FOG"),
+            Effect.Rain=>T("近景降雨","RAINFALL"),
+            Effect.Lightning=>T("闪电","LIGHTNING"),
+            Effect.Exposure=>T("明暗适应","ADAPTATION"),
+            Effect.Bloom=>Preferences.Web?T("高光增强","HIGHLIGHTS"):T("泛光","BLOOM"),
+            Effect.Grade=>T("电影调色","FILM LUT"),
+            Effect.Tone=>T("色调映射","TONEMAP"),
+            Effect.Fringe=>T("色差","FRINGE"),
+            Effect.Grain=>T("胶片颗粒","GRAIN"),
+            Effect.Vignette=>T("暗角","VIGNETTE"),
+            Effect.Distort=>T("镜头畸变","DISTORTION"),
+            Effect.Sharpen=>T("细节锐化","SHARPEN"),
+            _=>T("恢复预设","RESET")
         };
 
-        // Each row owns the whole hit area, including its status indicator.
+        static readonly string[] modes={"","2× MSAA","4× MSAA","8× MSAA","FXAA","SMAA","TAA","SSAA"};
+        static readonly string[] scale={"","100%","67%","75%","85%","115%"};
+        static readonly string[] rates={"","30","45","60","90","120","Hz"};
+        static readonly string[] up={"","FSR 1","STP","FSR 2","DLSS","DLAA"};
+        static readonly string[] weatherZh={"","自动","晴","阴","小雨","大雨","海雾","雷暴","风暴","极光"};
+        static readonly string[] weatherEn={"","AUTO","SUN","CLOUD","RAIN","HEAVY","FOG","THUNDER","STORM","AURORA"};
+
+        string DetailValue(Effect e)
+        {
+            int v=options.Level(e);
+            if(v==0) return e==Effect.Scale || e==Effect.Target?T("自动","AUTO"):
+                e==Effect.Cascades? "1":e==Effect.Cadence?T("每帧","FULL"):
+                e==Effect.Range?"30 m":Toggle(false);
+            return e switch
+            {
+                Effect.Antialias=>modes[v],
+                Effect.Upscale=>up[v],
+                Effect.Scale=>scale[v],
+                Effect.Target=>rates[v],
+                Effect.Weather=>En?weatherEn[v]:weatherZh[v],
+                Effect.Cascades=>(v+1).ToString(),
+                Effect.Shadows=>(512<<v).ToString(),
+                Effect.Range=>(v==1?50:v==2?95:145)+" m",
+                Effect.Soft=>v==1?"PCF":"PCSS",
+                Effect.Occlusion=>v==3?T("视域","HORIZON"):"SSAO "+v,
+                Effect.Cadence=>"1 / "+(v+1),
+                Effect.Tone=>v==1?T("自然","NEUTRAL"):"ACES",
+                _=>Preferences.MaxLevel(e)==1?Toggle(true):v==1?T("低","LOW"):v==2?T("中","MID"):T("高","HIGH")
+            };
+        }
+
+        internal void SelectGroup(int group)
+        {
+            Group=(group+Categories.Length)%Categories.Length;
+            Row=(int)Categories[Group][0];
+        }
+
+        internal void MoveChoice(int change)
+        {
+            var entries=Categories[Group];
+            int k=System.Array.IndexOf(entries,(Effect)Row);
+            int count=entries.Length+1;
+            int next=((k<0?entries.Length:k)+count+change)%count;
+            Row=next==entries.Length?(int)Effect.Count:(int)entries[next];
+        }
+
+        string Restriction(Effect e)
+        {
+            if((e==Effect.Upscale || e==Effect.Antialias || e==Effect.Scale || e==Effect.Target || e==Effect.Adaptive) &&
+                GraphicsSupport.Note(options,e,En) is string note) return note;
+            if(e==Effect.Soft && options.Level(e)==2 &&
+                UnityEngine.SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 &&
+                UnityEngine.SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Direct3D12)
+                return T("当前设备改用普通柔和阴影。","This device uses the regular soft shadow filter.");
+            if(Preferences.Web && (e is Effect.Probe or Effect.Occlusion or Effect.Contact or Effect.SSR or
+               Effect.Indirect or Effect.Flare or Effect.LensDrops or Effect.Sharpen or Effect.Exposure or
+               Effect.Motion or Effect.Depth or Effect.Tone or Effect.Grade or Effect.Fringe or Effect.Grain or
+               Effect.Vignette or Effect.Distort))
+                return T("网页版已停用此效果，请在桌面版体验。","This effect is available in the desktop game.");
+            if(Preferences.Web && (e==Effect.Refraction || e==Effect.Transparency || e==Effect.Heat))
+                return T("网页使用轻量近似，不读取场景颜色。","The browser uses a lightweight approximation without a scene colour copy.");
+            if((e==Effect.Soft || e==Effect.Range || e==Effect.Cascades) && !options.Enabled(Effect.Shadows))
+                return T("需要开启阴影精度。","Enable shadow maps first.");
+            if(e==Effect.Cadence && !options.Enabled(Effect.Reflection)) return T("需要开启海面倒影。","Enable reflections first.");
+            if((e==Effect.Lightning || e==Effect.Motion || e==Effect.Flare) && options.LessMotion)
+                return T("减少镜头晃动时抑制该效果。","Reduced motion suppresses this effect.");
+            if((e==Effect.Rain || e==Effect.Lightning) && options.Level(Effect.Weather)<1)
+                return T("需要开启赛道天气。","Enable course weather first.");
+            return null;
+        }
+
+        string Advice(Effect e)
+        {
+            if(Restriction(e) is string message) return message;
+            if(e==Effect.Count) return T("清除所有分组的单项设置。","Clear manual choices in all groups.");
+            return Group switch
+            {
+                0=>T("黄点表示手动设置，切换画质时保留。","Yellow dots mark choices kept across presets."),
+                1=>T("高精度阴影和屏幕光线需要更多显卡时间。","Fine shadows and screen rays cost more GPU time."),
+                2=>T("细浪、折射和波场只改变外观，关闭可减轻负载。","Waves and refraction add detail without changing handling."),
+                3=>T("近景水滴与水幕可单独降低，保留前方视野。","Lower spray and droplets for a clearer racing line."),
+                4=>T("损伤不影响速度。景深与模糊建议拍照时使用。","Wear is cosmetic. Focus and blur work best in photos."),
+                5=>T("云层与光束高档开销大。天气不改变比赛判定。","Clouds and shafts are costly. Weather is cosmetic."),
+                _=>T("镜头效果作用于场景。原生仪表可保持文字清晰。","Use a native HUD to keep text independent of camera effects.")
+            };
+        }
+
         string GraphicsPanel()
         {
-            float w=(panelW-98)*.5f;
-            ui.Text(Preset(options.Quality),px+panelW-103,py+103,24,Sky,false,1,1,panelW*.31f);
-            for(int i=0;i<=(int)Effect.Count;i++)
+            float span=panelW-86,cell=span/Categories.Length;
+            ui.Text(Preset(options.Quality),px+panelW-103,py+103,23,Sky,false,1,.7f,panelW*.29f);
+            for(int i=0;i<Categories.Length;i++)
             {
-                var effect=(Effect)i;
-                bool reset=effect==Effect.Count,selected=Row==i;
-                bool on=!reset && options.Enabled(effect);
-                float x=px+43+(i%2)*(w+12),y=py+256+(i/2)*51;
-                bool hot=ui.Hot(x,y-24,w,48);
-                ui.Rect(x,y-23,w,46,hot?Over:selected?C(0x17425c):C(0x0d2842));
-                if(selected) ui.Rect(x,y-18,4,36,Lime);
-                if(!reset && options.Pinned(effect)) ui.Dot(x+14,y,3.2f,Lime,10);
-                ui.Text(EffectLabel(effect),x+24,y,21,reset?Sky:Milk,false,0,.44f,w-110);
-                if(reset) ui.Chevron(x+w-35,y,19,1,Sky,3);
-                else
-                {
-                    float u=x+w-40;
-                    var track=on?Sky:C(0x49617a);
-                    ui.Rect(u-13,y-10,26,20,track);
-                    ui.Arc(u-13,y,10,10,90,270,track);
-                    ui.Arc(u+13,y,10,10,-90,90,track);
-                    ui.Dot(u+(on?13:-13),y,7,on?Ink:Milk,24);
-                }
-                if(ui.Click(x,y-24,w,48)) { Row=i;Choose(Op.Tune,i+1); }
+                float x=px+43+i*cell;
+                bool active=i==Group;
+                ui.Rect(x,py+229,cell-3,40,active?Sky:C(0x15334c));
+                ui.Text(En?EnGroup[i]:ZhGroup[i],x+cell*.5f-1,py+249,19,active?Ink:Ice,false,.5f,.26f,cell-9);
+                if(ui.Click(x,py+228,cell,43)) Choose(Op.Display,3+i);
             }
-            var focus=(Effect)Row;
-            if(focus==Effect.Adaptive) return T("持续掉帧时降低渲染分辨率，稳定后逐步恢复。",
-                "Lowers render resolution under load and gradually restores it.");
-            if(focus==Effect.Count) return T("清除单项选择，全部跟随当前画质。","Clear individual choices and follow the current quality preset.");
-            return T("黄点表示单独设置，切换画质时保留。","Yellow dots mark choices kept when you change presets.");
+            float w=(span-10)*.5f;
+            var entries=Categories[Group];
+            for(int i=0;i<entries.Length;i++)
+            {
+                var e=entries[i];int row=(int)e;
+                float x=px+43+(i%2)*(w+10),y=py+306+(i/2)*55;
+                bool hot=ui.Hot(x,y-26,w,52),on=options.Enabled(e);
+                ui.Rect(x,y-25,w,50,hot?Over:Row==row?C(0x164664):C(0x0d2842));
+                if(Row==row) ui.Rect(x,y-18,3,36,Lime);
+                if(options.Pinned(e)) ui.Dot(x+12,y,3.2f,Lime,10);
+                ui.Text(EffectLabel(e),x+20,y,21,hot?Sky:Milk,false,0,.15f,w*.414f);
+                float hint=x+w*.503f;
+                ui.Arc(hint,y,9,1,0,360,hot?Lime:Soft,18);
+                ui.Text("i",hint,y,14,hot?Lime:Ice,false,.5f);
+                float center=x+w*.79f;
+                ui.Text(DetailValue(e),center,y,20,on?Sky:Soft,false,.5f,.14f,w*.27f);
+                ui.Chevron(x+w-14,y,13,1,Ice,2.4f);
+                ui.Chevron(x+w*.60f,y,13,-1,Ice,2.4f);
+                if(ui.Click(x,y-26,w,52))
+                {
+                    Row=row;
+                    if(ui.Pointer.x<x+w*.55f) Choose(Op.Guide,row);
+                    else Choose(Op.Tune,(row+1)*(ui.Pointer.x<center-7?-1:1));
+                }
+            }
+            float left=px+44,bottom=py+574;
+            ui.Text(T("恢复全部预设","RESET ALL"),left+7,bottom,20,Row==(int)Effect.Count?Lime:Sky,false,0,.45f,span*.4f);
+            if(ui.Click(left,bottom-20,span*.40f,40)) Choose(Op.Tune,(int)Effect.Count+1);
+            ui.Text(T("点名称看说明  /  I","TAP NAME FOR INFO  /  I"),left+span*.48f,bottom,17,Ice,false,.5f,0,span*.38f);
+            ui.Text(T("分组","GROUP")+"   "+(Group+1)+" / "+Categories.Length+"    [  ]",px+panelW-48,bottom,18,Soft,false,1,.6f,span*.39f);
+            return Advice((Effect)Row);
         }
     }
 }

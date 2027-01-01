@@ -15,13 +15,15 @@ namespace Tidebreak
         General, Audio, Display, Tune, HostDuel, HostRelay, Join, Copy, BeginRoom, Leave, LanPrev, LanNext,
         LanHost, LanJoin, RefreshRooms, RoomPage, PickRoom, Visibility,
         Pause, Camera, Assist, Confirm, Watch, Freeze, Seek, Cut, Atlas, SelectCourse, Inspect, Ghost,
-        ToggleBot, MoveSeat, FillBots, ClearBots, BotSkill, EditCrews
+        ToggleBot, MoveSeat, FillBots, ClearBots, BotSkill, EditCrews, Guide, Browse
     }
 
     /// <summary>The deck draws from snapshots and posts one intent. Scene changes are owned by Regatta.</summary>
     internal sealed partial class Deck : IDisposable
     {
         readonly Canvas2D ui;
+        Horizon oceanView;
+        internal void Bind(Horizon ocean) { oceanView=ocean; ocean.Bind(ui); }
         readonly Preferences options;
         readonly Marks marks;
         public Op Command {get;private set;}

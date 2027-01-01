@@ -25,6 +25,9 @@ namespace Tidebreak
         readonly Mesh mesh;
         readonly Material paint;
         readonly MeshRenderer renderer;
+        internal Mesh Batch=>mesh;
+        internal Material InkMaterial=>paint;
+        internal bool Visible=>renderer && renderer.enabled;
         public float W {get;private set;}
         public float H {get;private set;}
         public float Scale {get;private set;}
@@ -218,6 +221,7 @@ namespace Tidebreak
                     // Negative U selects the red channel of the same atlas in Overlay.
                     float du=large?-texel:texel;
                     float u=(f.U-pad)*du, v=1-(f.V-pad)*texel, u1=(f.U+f.Width+pad)*du, v1=1-(f.V+f.Height+pad)*texel;
+                    if(letter>127 && glyphs.ContainsKey(2*65_536+letter)) { v=-v;v1=-v1; }
                     float a=(y-top)*slant,b=(y-bottom)*slant;
                     int idx=brush.Points.Count;
                     Pt(left+a,top,c,u,v);Pt(right+a,top,c,u1,v);

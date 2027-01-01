@@ -1,5 +1,14 @@
 Shader "Tidebreak/Racing finish"
 {
+    Properties
+    {
+        [NoScaleOffset] _Laminate("Pigment + emission",2D)="white"{}
+        [NoScaleOffset] _LaminateDetail("Normal + roughness + AO",2D)="gray"{}
+        [NoScaleOffset] _LaminateMask("Metal + seal + relief + brush",2D)="black"{}
+        [NoScaleOffset] _SprayFilm("Drops + wear",2D)="black"{}
+        [HideInInspector] _HullState("Water + travel + wear + side", Vector)=(0,0,0,0)
+        [HideInInspector] _HullTier("Wet + thrust + LOD direction + fraction", Vector)=(0,0,0,0)
+    }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" }
@@ -12,6 +21,8 @@ Shader "Tidebreak/Racing finish"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma target 3.0
             #include "../Shaders/Tide.hlsl"
+            sampler2D _Laminate, _LaminateDetail, _LaminateMask, _SprayFilm;
+            float4 _HullState, _HullTier;
             struct Input { float3 p:POSITION; float3 n:NORMAL; float4 c:COLOR; };
             struct Vary
             {
@@ -24,6 +35,10 @@ Shader "Tidebreak/Racing finish"
             Vary vert(Input v)
             {
                 Vary o;
+                // Shallow cosmetic indentation. The collider, simulation and replay path stay unchanged.
+                float3 q=v.p-float3(_HullState.w*2.37,.27,-.58);
+                float pit=saturate(1-dot(q*q,float3(1.4,3,.6)));
+                v.p.x-=_HullState.z*_HullState.w*.062*pit*pit;
                 o.ws=TransformObjectToWorld(v.p);
                 o.pos=TransformWorldToHClip(o.ws);
                 o.n=TransformObjectToWorldNormal(v.n);
@@ -31,8 +46,72 @@ Shader "Tidebreak/Racing finish"
                 return o;
             }
 
+            // Eight physical swatches share a fixed texel density. Explicit mip coordinates prevent
+            // derivatives from spanning atlas tiles and dragging unrelated materials across seams.
+            float3 swatch(float a,float3 rgb,float3 p,float3 n,float3 v,float3 env,float3 key,
+                          float3 light,float dist,float coat,float metal)
+            {
+                bool hot=a>.255 && a<.285;
+                bool glass=a>.565;
+                float idx=hot?7:glass?6:metal>.5?(rgb.b>.65?1:2):coat>.5?(a<.39?5:4):a>.08?0:3;
+                float3 localN=TransformWorldToObjectNormal(n);
+                float3 axis=abs(localN.z)>.88?float3(0,1,0):float3(0,0,1);
+                float3 t=normalize(cross(localN,axis));
+                float3 b=cross(t,localN);
+                float2 uv=float2(dot(p,t),dot(p,b))*2.2;
+                float pitch=max(.001,max(length(ddx(uv)),length(ddy(uv))));
+                float mip=clamp(log2(pitch*512),0,6);
+                float2 tile=float2(fmod(idx,4),floor(idx*.25));
+                float margin=exp2(ceil(mip))*.001;
+                float2 st=(tile+clamp(frac(uv),margin,1-margin))*float2(.25,.5);
+                float4 coord=float4(st,0,mip);
+                float4 surf=tex2Dlod(_LaminateDetail,coord);
+                float4 mask=tex2Dlod(_LaminateMask,coord);
+                if(_Lighting.y>2.5)
+                {
+                    float3 eye=TransformWorldToObjectDir(v);
+                    uv+=(mask.b-.5)*.019*float2(dot(eye,t),dot(eye,b));
+                    coord.xy=(tile+clamp(frac(uv),margin,1-margin))*float2(.25,.5);
+                    surf=tex2Dlod(_LaminateDetail,coord);
+                }
+                float4 tint=tex2Dlod(_Laminate,coord);
+                float2 bump=(surf.rg-.5)*.26;
+                float3 tangent=TransformObjectToWorldDir(t);
+                float3 perturbed=normalize(n+tangent*bump.x+TransformObjectToWorldDir(b)*bump.y);
+                float3 halfDir=normalize(v+key+float3(.0001,0,0));
+                float nl=saturate(dot(perturbed,key));
+                float nv=saturate(dot(perturbed,v));
+                float nh=saturate(dot(perturbed,halfDir));
+                float vh=saturate(dot(v,halfDir));
+                // GGX distribution, Schlick Fresnel and correlated Smith visibility in linear light.
+                float rough=clamp(surf.b+.065*saturate(pitch*12),.19,.92);
+                float a2=rough*rough*rough*rough;
+                float d=nh*nh*(a2-1)+1;
+                float D=a2/max(.00001,3.141593*d*d);
+                float G=.5/max(.001,nl*sqrt(nv*nv*(1-a2)+a2)+nv*sqrt(nl*nl*(1-a2)+a2));
+                float3 pigment=pow(max(.00001,rgb*tint.rgb*1.117),2.2);
+                float3 f0=lerp(float3(.04,.04,.04),pigment,mask.r);
+                float3 fresnel=f0+(1-f0)*pow(1-vh,5);
+                float strand=dot(halfDir,tangent);
+                float3 spec=fresnel*min(8,D*G)*(1+mask.a*exp(-strand*strand*36));
+                float3 reflection=pow(max(.00001,env),2.2);
+                float3 diffuse=pigment*pow(max(.01,light),2.2)*surf.a;
+                float3 layer=diffuse*(1-.48*mask.r)+
+                    reflection*(f0+(1-f0)*pow(1-nv,5))*(.53+.21*mask.r)+
+                    _SunTint.rgb*(spec*nl*.86+mask.g*pow(nh,240)*.24);
+                layer+=mask.g*(.04+.21*pow(1-nv,4))*reflection;
+                layer+=tint.a*float3(.68,.101,.015)*(.11+.89*_HullTier.y);
+                return toPaint(layer);
+            }
+
             float4 frag(Vary i):SV_Target
             {
+                // Complementary coverage lets both silhouettes trade pixels without transparent sorting.
+                if(_HullTier.z!=0)
+                {
+                    float noise=frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711,.005838))));
+                    clip((noise-_HullTier.w)*_HullTier.z);
+                }
                 if(_WorldSpaceCameraPos.y<-.1) clip(i.ws.y+.22);
                 float3 delta=_WorldSpaceCameraPos.xyz-i.ws;
                 float dist=max(.01,length(delta));
@@ -79,40 +158,40 @@ Shader "Tidebreak/Racing finish"
                     float3 tint=a<.65?float3(1,.43,.085):float3(.35,.71,.93);
                     color=base*.48+env*tint*(.62+.43*edge)+.37*ridge+.24*stripe;
                 }
-                // Object-space grain stays attached to the moving panel. Use the pixel footprint
-                // to retire each frequency before the grooves are smaller than a screen pixel.
-                if(_Lighting.y>.5 && dist<24 && a<.56)
+                if(_Lighting.y>.5 && dist<38 && a<.79)
                 {
-                    float nearWeight=1-smoothstep(12,24,dist);
-                    float3 p=i.local;
-                    float2 weave=float2(p.x+p.y+p.z,p.x-p.z-p.y)*22;
-                    float2 footprint=fwidth(weave);
-                    float coverage=1-smoothstep(.12,.48,max(footprint.x,footprint.y));
-                    if(metal>.5)
+                    float weight=1-smoothstep(15,38,dist);
+                    float3 pbr=swatch(a,base,i.local,n,v,env,key,irradiance,dist,coat,metal);
+                    color=lerp(color,pbr,weight*(a>.56?.14:_Lighting.y<1.5?.36:.61));
+                }
+                if(dist<32 && a<.56 && (_HullState.x>0 || _HullState.z>0))
+                {
+                    float nearWeight=1-smoothstep(16,32,dist);
+                    float2 deck=float2(i.local.x+.71*i.local.y,i.local.z);
+                    if(_HullState.z>0)
                     {
-                        float grain=(p.z+.21*p.y+.16*p.x)*57;
-                        float lines=sin(grain*6.283185)*.55+sin(grain*3.91)*.45;
-                        float brush=lines*(1-smoothstep(.14,.48,fwidth(grain)));
-                        float3 axis=TransformObjectToWorldDir(float3(.16,.21,1));
-                        float sweep=dot(r-key,axis);
-                        color+=nearWeight*(.071*brush+.11*exp(-sweep*sweep*16)*(.34+.66*sun))*env;
+                        float3 q=i.local-float3(_HullState.w*2.31,.33,-.58);
+                        float zone=saturate(1-dot(q*q,float3(.97,1.45,.26)));
+                        float chip=tex2D(_SprayFilm,deck*float2(.82,.5)).a;
+                        float score=smoothstep(.07,.54,chip)*nearWeight*zone*_HullState.z;
+                        color=lerp(color,lerp(float3(.06,.08,.11),float3(.69,.72,.76),smoothstep(.47,.82,chip)),score);
                     }
-                    else if(a>.08 && a<.14)
+                    if(_HullState.x>0)
                     {
-                        // A diagonal two-over-two pattern catches the light on alternate yarns.
-                        float2 yarn=.5+.5*cos(weave*6.283185);
-                        float over=smoothstep(-.3,.3,sin((weave.x+weave.y)*1.570796));
-                        float fibre=lerp(yarn.x,yarn.y,over);
-                        color+=nearWeight*coverage*(fibre-.42)*(.074+.084*edge)*float3(.77,.88,1);
-                    }
-                    else if(coat>.5)
-                    {
-                        // Clear lacquer reflects the horizon above the coloured base and keeps dark trim dark.
-                        float graze=.035+.25*edge;
-                        float highlight=exp(-abs(r.y-.04)*30);
-                        float3 clearFilm=env+float3(.49,.56,.62)*highlight;
-                        color=lerp(color,clearFilm,nearWeight*graze);
-                        color+=nearWeight*.13*pow(spec,174)*_SunTint.rgb;
+                        float film=_HullState.x*nearWeight*(1-smoothstep(.53,1.38,i.local.y));
+                        color=lerp(color,color*.91+env*(.082+.21*edge)+_SunTint.rgb*pow(spec,119)*.41,film);
+                        if(_HullTier.x>1.5 && dist<17)
+                        {
+                            float2 uv=deck*float2(1.15,.91)+float2(0,_HullState.y);
+                            float3 water=tex2D(_SprayFilm,uv).rgb;
+                            if(_HullTier.x>2.5)
+                            {
+                                float3 tiny=tex2D(_SprayFilm,uv*1.74+float2(.4,-.84*_HullState.y)).rgb;
+                                if(tiny.b>water.b) water=tiny;
+                            }
+                            float gleam=saturate(dot(water.xy-.5,float2(-1.3,1.1))+.21);
+                            color+=film*water.b*(gleam*.71-.15)*(1-smoothstep(9,17,dist));
+                        }
                     }
                 }
                 color=tideLight(color,i.ws,n,v,dist);
@@ -122,5 +201,15 @@ Shader "Tidebreak/Racing finish"
             ENDHLSL
         }
         UsePass "Tidebreak/Enamel/ShadowCaster"
+        Pass
+        {
+            Name "MotionVectors"
+            Tags { "LightMode" = "MotionVectors" }
+            Cull Off ColorMask RG
+            HLSLPROGRAM
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ObjectMotionVectors.hlsl"
+            ENDHLSL
+        }
     }
 }

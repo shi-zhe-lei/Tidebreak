@@ -50,13 +50,22 @@ python Tools/web.py Builds/Web Builds/Windows/Web --offline Builds/Tidebreak-Off
 
 ## 画面检查与预览片
 
-1.7.0 可[离屏导出多条赛道与高级设置样张](../Assets/Tidebreak/Tests/README.md)。将 `TIDEBREAK_SAMPLE_GRAPHICS` 设为完整的 PNG 输出路径，启用图形设备运行 EditMode，完成后清除变量。对比固定比例时请先选择 **恢复预设**，再关闭动态分辨率，并记录 F3 中的 `SCREEN` 和 `RENDER`。
+1.8.0 的档位 0–4 对应流畅、均衡、高、极致和电影。先跑电影原档，再用 `-tidefx` 覆盖单项。逗号连接的名称取自 [Effect 枚举](../Assets/Tidebreak/Runtime/Interface/GraphicsOptions.cs)。下例将动态湿润调高、表面损伤调低。基准测试默认关闭动态分辨率，显式加入 `Adaptive=1` 可开启。`-tideseconds` 在离屏基准中接受 12 到 120 秒。手动设置有条件依赖，检查 F3 和设置页提示，记录显卡型号、图形 API、内部渲染比例、目标帧率及实际生效模式。设备差异见[图形说明](../Graphics.md)。
+
+```sh
+Builds/Windows/Tidebreak.exe -batchmode -tidebench 4 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile Builds/Cinema.log
+Builds/Windows/Tidebreak.exe -batchmode -tidebench 4 -tidefx "Wet=3,Wear=1" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile Builds/Wet.log
+```
+
+桌面版执行 `Builds/Windows/Tidebreak.exe -batchmode -tidephoto 1 -logFile Builds/Photo.log` 可验证机库静帧。此命令用长边 384 像素、每像素 2 样本拍摄并写出文件。检查日志中的 `TIDEBREAK_PHOTO verified`，用 `-tidephoto full` 检查完整尺寸，另用 F9 检查取消。
+
+1.7.0 可[离屏导出多条赛道与高级设置样张](../Assets/Tidebreak/Tests/README.md)。将 `TIDEBREAK_SAMPLE_GRAPHICS` 设为完整的 PNG 输出路径，启用图形设备运行 EditMode，完成后清除变量。对比固定比例时请先选择 **恢复全部预设**，再关闭动态分辨率，并记录 F3 中的 `SCREEN` 和 `RENDER`。
 
 从 1.6.5 起，可在编辑器中[导出触屏驾驶样张](../Assets/Tidebreak/Tests/README.md)。请在多点触控设备上另行检查竖向滑杆的手感，以及同时转向、跳跃时的响应。
 
 1.6.4 可在编辑器中[导出尾迹样张](../Assets/Tidebreak/Tests/README.md)，对比相邻两帧的浪花，检查转弯和夜间双艇的尾迹。
 
-用有图形设备的桌面版运行下列示例。`-tidecapture` 逐页渲染 PNG。`-tidebench` 接受 0 到 3，先预热再测量约 12 秒，每四帧读取一次图像。它衡量离屏渲染，屏幕刷新、桌面合成和显示端延迟需单独实测。
+用有图形设备的桌面版运行下列示例。`-tidecapture` 逐页渲染 PNG。`-tidebench` 在 1.8.0 接受 0 到 4，先预热再测量约 12 秒，每四帧读取一次图像。它衡量离屏渲染，屏幕刷新、桌面合成和显示端延迟需单独实测。
 
 ```sh
 Builds/Windows/Tidebreak.exe -batchmode -tidecapture Builds/Views -screen-fullscreen 0 -screen-width 1440 -screen-height 900 -logFile Builds/Views.log

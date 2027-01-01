@@ -147,6 +147,93 @@ namespace Tidebreak.Tests
             Assert.IsTrue(original==null,"The pooled fittings must be released with the rig");
         }
 
+        [TestCase(0)] [TestCase(1)] [TestCase(2)]
+        [TestCase(3)] [TestCase(4)] [TestCase(5)]
+        public void DistantModelKeepsLiveryAndMajorDimensions(int skin)
+        {
+            var simple=Foil.Distant(skin);
+            var standard=Foil.Build(skin);
+            try
+            {
+                Assert.Less(Validate(simple)*3,Validate(standard));
+                Assert.Less(simple.vertexCount,3_500);
+                Assert.AreEqual(standard.bounds.size.x,simple.bounds.size.x,.16f);
+                Assert.AreEqual(standard.bounds.size.z,simple.bounds.size.z,.15f);
+                CollectionAssert.Contains(simple.colors32,Geo.Ink(Livery.All[skin].Body,Geo.Coat));
+                CollectionAssert.Contains(simple.colors32,Geo.Ink(Livery.All[skin].Stripe,Geo.Coat));
+            }
+            finally {Object.DestroyImmediate(simple);Object.DestroyImmediate(standard);}
+        }
+
+        [Test]
+        public void BlendsRespectLensMagnificationAndTier()
+        {
+            for(int level=0;level<4;level++)
+            {
+                float top=42+18*level;
+                Assert.AreEqual(0,FlightRig.DistantBlend(top-1,60,level));
+                Assert.AreEqual(.5f,FlightRig.DistantBlend(top+8,60,level),.0001f);
+                Assert.AreEqual(1,FlightRig.DistantBlend(top+17,60,level));
+                Assert.AreEqual(0,FlightRig.DistantBlend(top+17,26,level));
+            }
+        }
+
+        [Test]
+        public void AdditionalMechanicalPartsUseFiniteGeometryAndKeepRotorClear()
+        {
+            var collar=Foil.ThrustCollar();
+            var piston=Foil.PushRod();
+            var gauges=Foil.InspectionParts();
+            var jet=Foil.ExhaustVolume();
+            try
+            {
+                Assert.Less(Validate(collar),2_500);
+                Assert.Less(Validate(piston),850);
+                Assert.Less(Validate(gauges),3_500);
+                foreach(var p in collar.vertices) Assert.Greater(p.x*p.x+p.y*p.y,.36f*.36f);
+                Assert.AreEqual(96,jet.vertexCount);
+                Assert.Greater(jet.bounds.size.z,5);
+                Assert.Greater(1.2f,piston.bounds.size.z);
+            }
+            finally
+            {
+                Object.DestroyImmediate(collar); Object.DestroyImmediate(piston);
+                Object.DestroyImmediate(gauges); Object.DestroyImmediate(jet);
+            }
+        }
+
+        [Test]
+        public void WettingDryingAndWearDoNotDriveThePilot()
+        {
+            var p=new Pilot(0,2){V=63,X=-16,Energy=34,Bumps=2,Stun=.71f};
+            var film=new HullExposure();
+            void Sample(float t,float v,bool still=false)=>film.Sample(t,v,0,0,0,p,still,false);
+            film.Sample(4,p.V,0,1,1,p,false,false);
+            Assert.AreEqual(1,film.Water);
+            Assert.Less(film.Side,0);
+            Assert.Greater(film.Wear,.7f);
+            Assert.AreEqual(1,film.Smoke);
+            Sample(4.1f,p.V);
+            float distance=film.Travel;
+            Assert.Greater(distance,0);
+            Sample(4.1f,p.V);
+            Sample(4.2f,p.V,true);
+            Assert.AreEqual(distance,film.Travel);
+            Assert.AreEqual(63,p.V);
+            Assert.AreEqual(34,p.Energy);
+            Assert.AreEqual(.71f,p.Stun);
+            p.Stun=0;
+            for(int i=1;i<=60;i++) Sample(4.2f+i*.1f,0);
+            Assert.AreEqual(0,film.Water);
+            Assert.AreEqual(0,film.Smoke);
+            Assert.Greater(film.Wear,0);
+            p.Bumps=0;
+            Sample(0,0);
+            Assert.AreEqual(0,film.Wear);
+            Assert.AreEqual(0,film.Travel);
+            Assert.AreEqual(0,film.Side);
+        }
+
         [Test]
         public void CockpitGlazingFacesOutwardAndAllMovingPartsHaveArea()
         {

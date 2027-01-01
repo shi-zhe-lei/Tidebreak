@@ -17,6 +17,7 @@ float4 _TideMirror;   // x planar target is valid independently of the base qual
 #endif
 
 // The reflection camera has no shadow pass. Fade the atlas edge before the distance fog.
+float4 _TideShadow; // filter mode, texel width
 float tideShadow(float3 p)
 {
     float shade=0;
@@ -25,11 +26,47 @@ float tideShadow(float3 p)
     {
         float fade=GetMainLightShadowFade(p);
         if(fade<1)
-            shade=(1-MainLightRealtimeShadow(TransformWorldToShadowCoord(p)))*(1-fade);
+        {
+            float4 sc=TransformWorldToShadowCoord(p);
+            sc.w=1; // Orthographic directional atlas. Avoid a zero divisor in generic shadow helpers.
+            float occlusion=1-MainLightRealtimeShadow(sc);
+            if(_TideShadow.x>.5 && sc.z>0 && sc.z<1)
+            {
+                float width=1.12;
+                #if defined(SHADER_API_D3D11)
+                if(_TideShadow.x>1.5)
+                {
+                    // Blocker search on the directional depth atlas, then widen the comparison
+                    // kernel with the separation between blockers and the receiver.
+                    float total=0, count=0;
+                    [unroll] for(int k=0;k<8;k++)
+                    {
+                        float angle=k*.785398;
+                        float2 uv=sc.xy+float2(cos(angle),sin(angle))*_TideShadow.y*3.3;
+                        float z=SAMPLE_TEXTURE2D_LOD(_MainLightShadowmapTexture,sampler_PointClamp,uv,0).r;
+                        float dz=z-sc.z;
+                        total+=max(0,dz);count+=step(.00003,dz);
+                    }
+                    width=clamp(.64+total/max(1,count)*132,.64,4.25);
+                }
+                #endif
+                [unroll] for(int j=0;j<6;j++)
+                {
+                    float4 coord=sc;
+                    coord.xy+=float2(cos(j*2.4),sin(j*2.4))*sqrt((j+1)*.1667)*_TideShadow.y*width;
+                    occlusion+=1-MainLightRealtimeShadow(coord);
+                }
+                occlusion*=1.0/7.0;
+            }
+            shade=occlusion*(1-fade);
+        }
     }
 #endif
     return shade;
 }
+
+#include "Atmosphere.hlsl"
+#include "HarbourProbe.hlsl"
 
 // Materials use paint-space colours. Tint the key and sky separately so shadowed faces
 // retain sea bounce and a readable silhouette before the final linear conversion.
@@ -53,7 +90,8 @@ float3 tideLight(float3 rgb,float3 p,float3 n,float3 viewDir,float dist)
         rgb+=edge*edge*(.035+.17*back*back)*_SunTint.rgb*
              (1-shadow)*(1-smoothstep(36,190,dist));
     }
-    return rgb*lerp(float3(1,1,1),float3(.55,.59,.65)+_Shade.rgb*.16,shadow);
+    rgb*=lerp(float3(1,1,1),float3(.55,.59,.65)+_Shade.rgb*.16,shadow);
+    return harbourLight(rgb,p,n,viewDir,dist);
 }
 
 float3 toLight(float3 rgb)
@@ -81,7 +119,7 @@ float3 haze(float3 rgb,float3 view,float dist,float height)
     float tint=exp(-k*(.0027+.0000011*k));
     float3 fog=skyColor(-view)*float3(.93,.977,1);
     float rim=exp(-abs(height)*.043);
-    return lerp(fog,rgb,saturate(tint*(1-.26*rim*saturate(k*.006))));
+    return tideAir(lerp(fog,rgb,saturate(tint*(1-.26*rim*saturate(k*.006)))),view,dist);
 }
 
 // Identical to Course.Wave. All wake strips are displaced by the same surface.

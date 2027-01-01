@@ -22,7 +22,7 @@ namespace Tidebreak.Tools
         {
             PlayerSettings.companyName = "Tideline Team";
             PlayerSettings.productName = "TIDEBREAK";
-            PlayerSettings.bundleVersion = "1.7.0";
+            PlayerSettings.bundleVersion = "1.8.0";
             PlayerSettings.defaultScreenWidth = 1_440;
             PlayerSettings.defaultScreenHeight = 900;
             PlayerSettings.defaultWebScreenWidth = 1_440;
@@ -68,6 +68,10 @@ namespace Tidebreak.Tools
                 var filter = serialized.FindProperty("m_UpscalingFilter");
                 if (filter != null) filter.intValue = 1; // Linear, including WebGL without FSR support.
                 serialized.ApplyModifiedPropertiesWithoutUndo();
+#if ENABLE_UPSCALER_FRAMEWORK
+                // Recover the linear project default if a previous export serialized its temporary STP choice.
+                if (rp.isStpUsed) rp.upscalerName = "Bilinear";
+#endif
                 rp.msaaSampleCount = name == "PC" ? 4 : 2;
                 rp.renderScale = 1;
                 if (name == "PC") GraphicsSettings.defaultRenderPipeline = rp;
@@ -131,6 +135,17 @@ namespace Tidebreak.Tools
                 AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/Settings/Mobile_Renderer.asset")
             };
             var effects = Array.ConvertAll(renderers, r => r.postProcessData);
+            // Core's STPResourceStripper only checks isStpUsed on the assets included in the build.
+            // Our real selection happens at Regatta.Awake, after build-time stripping has already run.
+            var profiles = new [] {"PC", "Mobile"};
+            var nativePipelines = target == BuildTarget.WebGL ? Array.Empty<UniversalRenderPipelineAsset>() :
+                Array.ConvertAll(profiles, name =>
+                    AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>($"Assets/Settings/{name}_RPAsset.asset"));
+#if ENABLE_UPSCALER_FRAMEWORK
+            var selected = Array.ConvertAll(nativePipelines, rp => rp.upscalerName);
+#else
+            var selected = Array.ConvertAll(nativePipelines, rp => rp.upscalingFilter);
+#endif
             try
             {
                 // The web renderer cannot use FSR and does not require the native HDR presentation pass.
@@ -138,6 +153,17 @@ namespace Tidebreak.Tools
                 {
                     foreach (var renderer in renderers) { renderer.postProcessData = null; EditorUtility.SetDirty(renderer); }
                     AssetDatabase.SaveAssets();
+                }
+                // Unity can serialize active pipeline assets during a build. Restore them explicitly below.
+                foreach (var rp in nativePipelines)
+                {
+#if ENABLE_UPSCALER_FRAMEWORK
+                    rp.upscalerName = STPIUpscaler.upscalerName;
+#else
+                    rp.upscalingFilter = UpscalingFilterSelection.STP;
+#endif
+                    if (!rp.isStpUsed) throw new BuildFailedException($"Cannot retain STP resources for {rp.name}.");
+                    Debug.Log($"TIDEBREAK_KEEP_STP {rp.name}");
                 }
                 report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
@@ -147,15 +173,29 @@ namespace Tidebreak.Tools
             }
             finally
             {
+                for (int i = 0; i < nativePipelines.Length; i++)
+                {
+                    // The build can unload unused assets. Reacquire the live project asset by path.
+                    nativePipelines[i] = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(
+                        $"Assets/Settings/{profiles[i]}_RPAsset.asset");
+#if ENABLE_UPSCALER_FRAMEWORK
+                    nativePipelines[i].upscalerName = selected[i];
+#else
+                    nativePipelines[i].upscalingFilter = selected[i];
+#endif
+                    EditorUtility.SetDirty(nativePipelines[i]);
+                }
                 if (target == BuildTarget.WebGL)
                 {
                     for (int i = 0; i < renderers.Length; i++)
                     {
+                        renderers[i] = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(
+                            $"Assets/Settings/{profiles[i]}_Renderer.asset");
                         renderers[i].postProcessData = effects[i];
                         EditorUtility.SetDirty(renderers[i]);
                     }
-                    AssetDatabase.SaveAssets();
                 }
+                AssetDatabase.SaveAssets();
             }
             Debug.Log($"TIDEBREAK_BUILD {target} {report.summary.result} bytes={report.summary.totalSize} seconds={report.summary.totalTime.TotalSeconds:F1} errors={report.summary.totalErrors}");
             if (report.summary.result != BuildResult.Succeeded || report.summary.totalErrors != 0) throw new BuildFailedException("Tidebreak export did not succeed");

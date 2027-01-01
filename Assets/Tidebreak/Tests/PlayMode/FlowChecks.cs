@@ -445,23 +445,23 @@ namespace Tidebreak.Tests
         }
 
         [UnityTest]
-        public IEnumerator AllFourRenderingPresetsPreserveThePausedRaceAndReturnToTheCorrectMenu()
+        public IEnumerator AllRenderingPresetsPreserveThePausedRaceAndReturnToTheCorrectMenu()
         {
             app.Act(Op.Start);app.Current.Countdown=0;
             app.Current.Advance(1,new Controls {Throttle=true});
             app.Act(Op.Pause);app.Act(Op.Settings);
             int before=app.Current.Race.Ticks;
             var old=app.Options.Quality;
-            for(int i=0;i<4;i++)
+            for(int i=0;i<Preferences.Presets;i++)
             {
                 app.Act(Op.Tune,1);
                 yield return null;
-                Assert.AreEqual((old+i+1)%4,app.Options.Quality);
+                Assert.AreEqual((old+i+1)%Preferences.Presets,app.Options.Quality);
                 var limits=app.Lens.layerCullDistances;
-                Assert.AreEqual(new[]{540,690,840,1_060}[app.Options.Quality],limits[0]);
+                Assert.AreEqual(new[]{540,690,840,1_060,1_060}[app.Options.Quality],limits[0]);
                 Assert.Zero(limits[4],"Water keeps its full horizon.");
                 Assert.Zero(limits[5],"Interface visibility is independent of the detail preset.");
-                var reflected=System.Array.Find(app.GetComponentsInChildren<Camera>(true),c=>c!=app.Lens);
+                var reflected=System.Array.Find(app.GetComponentsInChildren<Camera>(true),c=>c.name=="Planar reflection");
                 Assert.NotNull(reflected);
                 Assert.AreEqual(limits[0]*.77f,reflected.layerCullDistances[0],.01f);
                 Assert.AreEqual(before,app.Current.Race.Ticks);

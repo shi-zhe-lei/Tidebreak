@@ -36,10 +36,93 @@ namespace Tidebreak.Tests
             finally {Object.DestroyImmediate(finish);}
         }
 
+        [TestCase("Laminate",2_048,1_024)]
+        [TestCase("LaminateDetail",2_048,1_024)]
+        [TestCase("LaminateMask",2_048,1_024)]
+        [TestCase("SprayFilm",512,512)]
+        public void MultiChannelDataUsesLinearSamplingAndPreservesAlpha(string name,int w,int h)
+        {
+            var map=Resources.Load<Texture2D>(name);
+            Assert.IsNotNull(map);
+            string path=AssetDatabase.GetAssetPath(map);
+            var importer=(TextureImporter)AssetImporter.GetAtPath(path);
+            Assert.IsTrue(importer.mipmapEnabled);
+            Assert.IsFalse(importer.alphaIsTransparency);
+            Assert.IsFalse(importer.sRGBTexture);
+            Assert.AreEqual(TextureWrapMode.Repeat,importer.wrapMode);
+            importer.GetSourceTextureWidthAndHeight(out int width,out int height);
+            Assert.AreEqual(w,width);
+            Assert.AreEqual(h,height);
+            Assert.IsTrue(importer.DoesSourceTextureHaveAlpha());
+        }
+
+        [TestCase("Exhaust")] [TestCase("Glaze")]
+        public void WetGlassAndPlumesHaveAValidShader(string key)
+        {
+            var shader=Resources.Load<Shader>(key);
+            Assert.IsNotNull(shader);
+            Assert.IsFalse(ShaderUtil.ShaderHasError(shader));
+        }
+
+        [Test]
+        public void InspectionRigRespondsToSteeringLoadAndReducedMotion()
+        {
+            var root=new GameObject("Flight rig contract");
+            var finish=Material("Lacquer");
+            var eye=root.AddComponent<Camera>();
+            eye.enabled=false;
+            eye.transform.position=Vector3.back*9;
+            var boat=new GameObject("Boat").AddComponent<MeshRenderer>();
+            var prefs=new Preferences{Quality=3};
+            prefs.GraphicsLevels[(int)Effect.Hull]=4;
+            prefs.GraphicsLevels[(int)Effect.Heat]=2;
+            prefs.GraphicsLevels[(int)Effect.Wear]=2;
+            prefs.GraphicsLevels[(int)Effect.Smoke]=2;
+            prefs.GraphicsLevels[(int)Effect.Wet]=1;
+            prefs.GraphicsLevels[(int)Effect.GlassDrops]=2;
+            try
+            {
+                using var rig=new FlightRig(root.transform,finish);
+                rig.Hull(3);
+                void Pose(float t,float steer,float power,bool quiet=false)=>
+                    rig.Pose(boat,t,62,steer,power,quiet,fine:prefs.Enabled(Effect.Hull),lens:eye,
+                        options:prefs,landing:.76f,impact:.8f);
+                Pose(0,0,0);
+                var group=boat.transform.Find("Flight surfaces");
+                var moving=group.Find("Hydraulics");
+                var actuator=moving.Find("Trim actuator");
+                var collar=moving.Find("Vectoring petals");
+                var angle=collar.localRotation;
+                float length=actuator.localScale.z;
+                Pose(.2f,-.7f,1);
+                Assert.Greater(Quaternion.Angle(angle,collar.localRotation),3);
+                Assert.Greater(Mathf.Abs(length-actuator.localScale.z),.005f);
+                var smoke=group.Find("Thermal wake").GetComponent<MeshRenderer>();
+                Assert.IsTrue(smoke.enabled);
+                var block=new MaterialPropertyBlock();
+                boat.GetPropertyBlock(block);
+                Assert.AreEqual(0,block.GetVector("_HullState").x);
+                var canopy=group.Find("Laminated canopy").GetComponent<MeshRenderer>();
+                Assert.Greater(canopy.sharedMaterial.GetVector("_GlassFilm").x,.5f);
+                Pose(.3f,.2f,1,true);
+                Assert.IsFalse(smoke.enabled);
+                prefs.GraphicsLevels[(int)Effect.Hull]=1;
+                Pose(.4f,0,0);
+                Assert.IsFalse(moving.gameObject.activeSelf);
+            }
+            finally
+            {
+                Object.DestroyImmediate(boat.gameObject);
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(finish);
+            }
+        }
+
         [Test]
         public void CaptureMatchingHangarViews()
         {
-            string path=System.Environment.GetEnvironmentVariable("TIDEBREAK_SAMPLE_BOAT");
+            string live=System.Environment.GetEnvironmentVariable("TIDEBREAK_SAMPLE_BOAT_LIVE");
+            string path=System.Environment.GetEnvironmentVariable("TIDEBREAK_SAMPLE_BOAT")??live;
             if(string.IsNullOrEmpty(path)) return;
             Assert.AreNotEqual(GraphicsDeviceType.Null,SystemInfo.graphicsDeviceType);
             path=Path.GetFullPath(path);
@@ -64,10 +147,11 @@ namespace Tidebreak.Tests
             lens.targetTexture=target;
             lens.aspect=(float)Width/Height;
             var finish=Material("Lacquer");
+            Horizon water=null;
             try
             {
                 var prefs=new Preferences{Quality=2,GraphicsOverrides=0,GraphicsValues=0};
-                var water=new Horizon(lens,prefs);
+                water=new Horizon(lens,prefs);
                 water.SetScene(0);
                 using var rig=new FlightRig(root.transform,finish);
                 var boat=Attach(root.transform,rig.Hull(3),finish);
@@ -75,13 +159,16 @@ namespace Tidebreak.Tests
                 boat.transform.position=Vector3.up*(.64f+new Course(0).Wave(Vector3.zero,time));
                 boat.transform.rotation=Quaternion.Euler(-1.4f,0,0);
 
-                void Render(string suffix,Vector3 aim,Vector3 offset,float fov)
+                void Render(string suffix,Vector3 aim,Vector3 offset,float fov,bool cockpit=false,
+                            float speed=0,float boost=0,float impact=0)
                 {
                     lens.transform.SetPositionAndRotation(boat.transform.TransformPoint(aim+offset),
                         boat.transform.rotation*Quaternion.LookRotation(-offset));
                     lens.fieldOfView=fov;
-                    rig.Pose(boat,time,0,0,0,true,fine:prefs.Enabled(Effect.Hull),lens:lens);
-                    water.Frame(time,boat.transform,0,0,0,moored:true);
+                    var pilot=new Pilot(0,3){X=5,Bumps=impact>0?3:0};
+                    rig.Pose(boat,time,speed,.24f*boost,boost,speed==0,cockpit,fine:prefs.Enabled(Effect.Hull),
+                        lens:lens,options:prefs,pilot:pilot,landing:speed>0?.91f:0,impact:impact,reset:true);
+                    water.Frame(time,boat.transform,0,speed,boost,moored:speed==0);
                     lens.Render();
                     RenderTexture.active=target;
                     image.ReadPixels(new Rect(0,0,Width,Height),0,0);
@@ -102,13 +189,31 @@ namespace Tidebreak.Tests
 
                 foreach(string suffix in new[]{"before.",""})
                 {
-                    prefs.ChangeEffect((int)Effect.Hull);
-                    prefs.ChangeEffect((int)Effect.Finish);
+                    int tier=suffix==""?4:1;
+                    prefs.GraphicsLevels[(int)Effect.Hull]=tier;
+                    prefs.GraphicsLevels[(int)Effect.Finish]=tier;
                     Pair(suffix);
+                }
+                if(!string.IsNullOrEmpty(live))
+                {
+                    path=Path.GetFullPath(live);
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    foreach(var e in new[]{Effect.Wet,Effect.Wear,Effect.Heat,Effect.GlassDrops,Effect.Smoke})
+                        prefs.GraphicsLevels[(int)e]=Preferences.MaxLevel(e)+1;
+                    water.PreviewQuality(2);
+                    var aft=V(.62f,.53f,-3.56f);
+                    var eye=V(3.61f,1.34f,-5.57f);
+                    Render("heat.",aft,eye,38,speed:74,boost:1);
+                    Render("hit.",aft,eye,38,speed:58,impact:.88f);
+                    Render("chip.",V(1.94f,.21f,-.33f),V(3.29f,1.82f,-1.42f),36,speed:58,impact:.88f);
+                    var seat=V(0,1.337f,-.274f);
+                    var gaze=Quaternion.Euler(5.6f,0,0)*Fwd;
+                    Render("canopy.",seat+gaze,-gaze,76,true,speed:63,impact:.85f);
                 }
             }
             finally
             {
+                water?.ReleaseEffects();
                 RenderTexture.active=previous;
                 lens.targetTexture=null;
                 RenderTexture.ReleaseTemporary(target);

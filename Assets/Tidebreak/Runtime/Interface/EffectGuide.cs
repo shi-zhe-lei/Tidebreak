@@ -1,0 +1,137 @@
+using UnityEngine;
+using static UnityEngine.Mathf;
+using static Tidebreak.Canvas2D;
+
+namespace Tidebreak
+{
+    internal sealed partial class Deck
+    {
+        internal bool Reading {get;private set;}
+        int wrappedRow=-1,wrappedLevel=-1;
+        float wrappedWidth;
+        bool wrappedLanguage;
+        string[] change,choice;
+
+        internal void OpenGuide(int id)
+        {
+            if((uint)id>=(uint)Effect.Count) return;
+            for(int g=0;g<Categories.Length;g++)
+            {
+                if(System.Array.IndexOf(Categories[g],(Effect)id)<0) continue;
+                Group=g;Row=id;Reading=true;
+                return;
+            }
+        }
+
+        internal void CloseGuide()=>Reading=false;
+
+        /// <summary>Follow the order on the panel, skipping reset and wrapping at the ends.</summary>
+        internal void BrowseGuide(int step)
+        {
+            int i=System.Array.IndexOf(Categories[Group],(Effect)Row)+step;
+            if(i<0)
+            {
+                Group=(Group+Categories.Length-1)%Categories.Length;
+                i=Categories[Group].Length-1;
+            }
+            if(i>=Categories[Group].Length) { Group=(Group+1)%Categories.Length;i=0; }
+            Row=(int)Categories[Group][i];
+        }
+
+        // Wrap on word boundaries for Latin text and keep punctuation with its preceding CJK glyph.
+        string[] Lines(string value,float width)
+        {
+            var rows=new System.Collections.Generic.List<string>();
+            while(value.Length>0)
+            {
+                int n=value.Length;
+                while(n>1 && ui.Measure(value.Substring(0,n),21)>width) n--;
+                if(n<value.Length)
+                {
+                    if(En)
+                    {
+                        int i=value.LastIndexOf(' ',n);
+                        if(i>0) n=i;
+                    }
+                    else if("，。）；、".Contains(value[n])) n++;
+                }
+                rows.Add(value.Substring(0,n).Trim());
+                value=value.Substring(n).TrimStart();
+            }
+            return rows.ToArray();
+        }
+
+        /// <summary>Relative cost of the selected feature, not a prediction for a particular device.</summary>
+        internal static int Cost(Effect e,int level)=>e switch
+        {
+            Effect.Target or Effect.Weather or Effect.Cadence or Effect.Scale or Effect.Upscale or Effect.Adaptive or
+                Effect.Antialias=>0,
+            Effect.Occlusion or Effect.SSR or Effect.Indirect or Effect.Probe or Effect.Reflection or
+                Effect.Clouds or Effect.Beams or Effect.Shadows or Effect.Depth=>level>=2?3:2,
+            Effect.Hull or Effect.Finish or Effect.Refraction or Effect.Bloom or Effect.Motion or
+                Effect.Contact or Effect.OceanFFT or Effect.WaterInteraction or Effect.Soft or Effect.Cascades or
+                Effect.Range or Effect.Rain or Effect.GpuSpray or Effect.Heat=>2,
+            _=>1
+        };
+
+        string Status(Effect e)
+        {
+            if(Restriction(e) is string message) return message;
+            if(e==Effect.Antialias || e==Effect.Upscale)
+                return T("当前画面处理    ","IN USE    ")+(oceanView?.Mode??DetailValue(e));
+            if(e==Effect.Scale && oceanView!=null)
+                return T("当前场景比例    ","CURRENT SCALE    ")+RoundToInt(oceanView.RenderScale*100)+"%";
+            if(e==Effect.Target) return T("当前目标    ","CURRENT GOAL    ")+options.BudgetGoal()+" FPS";
+            if(e==Effect.Weather) return T("只改变画面，不会影响操控或比赛成绩。","Weather changes the view. Handling and race times stay the same.");
+            return options.Pinned(e)?T("已单独设置。更换画质时保留。","Your choice stays when you change the preset."):
+                T("目前跟随画质预设。可以用上方箭头单独修改。","Follows your preset. Use the arrows above to set it separately.");
+        }
+
+        void Guide()
+        {
+            var e=(Effect)Row;
+            Modal(T("效果说明","EFFECT GUIDE")+"    /    "+(En?EnGroup[Group]:ZhGroup[Group]),EffectLabel(e),826,734);
+            float x=px+45,w=panelW-90;
+            if(wrappedRow!=Row || wrappedLevel!=options.Level(e) || wrappedWidth!=w || wrappedLanguage!=En)
+            {
+                wrappedRow=Row;wrappedLevel=options.Level(e);wrappedLanguage=En;wrappedWidth=w;
+                change=Lines(Explain(e,false),w-7);
+                choice=Lines(Explain(e,true),w-7);
+            }
+            int cost=Cost(e,options.Level(e));
+            string load=cost switch {1=>T("小","LOW"),2=>T("中","MEDIUM"),3=>T("大","HIGH"),_=>T("随模式变化","VARIES")};
+            ui.Rect(x,py+167,w,65,C(0x103652),5);
+            ui.Text(T("当前设置","SETTING"),x+21,py+199,21,Ice,false,0,.5f,w*.24f);
+            ui.Text(DetailValue(e),x+w*.74f,py+199,25,Lime,false,.5f,.4f,w*.30f);
+            for(int side=-1;side<=1;side+=2)
+            {
+                float u=x+w*.74f+w*.20f*side;
+                ui.Chevron(u,py+199,18,side,ui.Hot(u-34,py+168,68,62)?Lime:Milk,3);
+                if(ui.Click(u-34,py+168,68,62)) Choose(Op.Tune,side*(Row+1));
+            }
+            void Section(string title,string[] lines,float y)
+            {
+                ui.Text(title,x,py+y,19,Sky,false,0,1.1f);
+                for(int i=0;i<lines.Length;i++)
+                    ui.Text(lines[i],x,py+y+36+29*i,21,Milk,false,0,0,w);
+            }
+            Section(T("画面变化","WHAT CHANGES"),change,267);
+            Section(T("怎么选","WHEN TO USE IT"),choice,397);
+            ui.Rect(x,py+510,w,1,A(Ice,68));
+            ui.Text(T("性能开销    ","COST    ")+load,x,py+538,19,cost==3?Lime:Ice,false,0,.6f,w*.59f);
+            ui.Text(T("参考值","ESTIMATE"),x+w,py+538,17,Soft,false,1,1);
+            ui.Text(Status(e),x,py+577,20,Sky,false,0,0,w);
+            float gap=13,half=(w-gap)/2;
+            for(int i=0;i<2;i++)
+            {
+                float u=x+i*(half+gap);
+                bool hot=ui.Hot(u,py+607,half,47);
+                ui.Rect(u,py+607,half,47,hot?Over:C(0x143551),5);
+                ui.Chevron(u+(i==0?24:half-24),py+630,13,2*i-1,Ice);
+                ui.Text(i==0?T("上一项","PREVIOUS"):T("下一项","NEXT"),u+half*.5f,py+630,20,Milk,false,.5f,.5f);
+                if(ui.Click(u,py+607,half,47)) Choose(Op.Browse,2*i-1);
+            }
+            Button(x,py+668,w-10,48,T("返回高级设置","BACK TO ADVANCED"),Mark.Back,Op.Back,true);
+        }
+    }
+}

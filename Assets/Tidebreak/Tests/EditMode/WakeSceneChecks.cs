@@ -109,12 +109,13 @@ namespace Tidebreak.Tests
             lens.scene=scene;
             lens.targetTexture=target;
             lens.aspect=(float)Width/Height;
+            Horizon ocean=null;
             try
             {
                 bool turn=shot==Shot.Turn,night=shot==Shot.Night;
                 var track=new Course(night?2:0);
                 // Leave reflection quality at zero to avoid writing any project-wide URP settings.
-                var ocean=new Horizon(lens,new Preferences());
+                ocean=new Horizon(lens,new Preferences());
                 ocean.SetScene(track.Id);
                 var wake=new Wake(root.transform,lens);
                 wake.Reset(track);
@@ -159,6 +160,7 @@ namespace Tidebreak.Tests
             }
             finally
             {
+                ocean?.ReleaseEffects();
                 RenderTexture.active=previous;
                 lens.targetTexture=null;
                 RenderTexture.ReleaseTemporary(target);

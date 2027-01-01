@@ -20,17 +20,25 @@ In 1.6.3, the large boat number at the top left of the [hangar](Runtime/Interfac
 
 [DesktopWindow](Runtime/Interface/DesktopWindow.cs) handles fullscreen requests from F11, the home screen and settings. Borderless fullscreen uses the desktop pixel dimensions of the current display. The game corrects size mismatches after system shortcuts and restores the previous window size on the same display where possible. The [WebGL canvas](../../Tools/web.html) resizes automatically with a device pixel ratio cap of 1.5.
 
-[Horizon](Runtime/Art/Horizon.cs) sizes water reflections to the window within the preset limit, including resizes that preserve the aspect ratio. With dynamic resolution off, the four presets use fixed render scales of 70%, 87%, 100% and 115%.
+[Horizon](Runtime/Art/Horizon.cs) sizes planar reflections to the actual window. The five presets in 1.8.0 start at 70%, 87%, 100%, 115% and 125%. Manual scaling, adaptive limits, supersampling or upscaling can change the effective scale.
 
-### Advanced graphics in 1.7.0
+### Advanced graphics in 1.8.0
 
-The [fourth settings tab](Runtime/Interface/AdvancedPanel.cs) exposes 13 independent switches. Defaults depend on the preset and platform. [GraphicsOptions](Runtime/Interface/GraphicsOptions.cs) uses separate bit masks for individual choices and their values. Older saves follow the preset. Add new effects immediately before `Effect.Count` to preserve existing indices.
+The [fourth tab](Runtime/Interface/AdvancedPanel.cs) organizes 60 choices under Display, Light, Ocean, Spray, Craft, Sky and Lens. Up and down select an entry, left and right adjust it, and `[` or `]` changes groups. [GraphicsOptions](Runtime/Interface/GraphicsOptions.cs) keeps the 13 legacy bits from 1.7.0 and checks `GraphicsLevels` first. Zero follows the platform preset, one explicitly selects level zero and subsequent values store the selected level plus one. Append new IDs before `Effect.Count` and update limits, defaults, categories and both sets of labels together. RESET ALL clears the entire array and both legacy masks.
 
-Dynamic resolution defaults to on for Mac and Web. Windows players can enable it manually. `ResolutionBudget` sets a ceiling based on window size and quality, then adjusts the render scale using frame times. It aims for 60 FPS or the current frame target, whichever is lower. Window size, race logic and font atlases stay unchanged. The HUD shares a render target with the scene, so scaling can affect text sharpness.
+Native HUD is on by default. Dynamic scale defaults to on for Mac and Web and is optional on Windows. `ResolutionBudget` considers the pixel budget and average frame time. It lowers the scale under sustained load and raises it gradually after four stable windows. AUTO targets 60 FPS or the active cap if lower. Manual targets include 30, 45, 60, 90, 120 and the panel refresh rate. HDR output composites the HUD with the main view.
+
+[Device selection](Runtime/Art/GraphicsSupport.cs) resolves stored preferences into effective modes. FSR 1 is a spatial upscaler. STP uses temporal data and takes over anti-aliasing. MSAA follows supported sample counts. Unavailable upscalers fall back to standard scaling. SSAO and the simplified horizon-based mode use screen depth. SSR and SSGI rely on visible samples and can miss offscreen or hidden objects. See [graphics support](../../Graphics.en.md) for platform status, driver requirements and fallbacks.
+
+[Weather](Runtime/Art/Atmosphere.cs) cycles through four fronts per course, each holding for 32 seconds and blending into the next for 13. Wind direction and accumulated motion drive surface ripples, rain, clouds and cloud shade. Clouds use 5, 8 or 12 samples along the view ray. [Fog and shafts](Shaders/Atmosphere.hlsl) each take 2, 4 or 6 steps up to the visible surface. Shafts sample the directional shadow map when available. Lightning has a separate toggle and stays off in the hangar and with reduced motion.
+
+[HarbourProbe](Runtime/Art/HarbourProbe.cs) captures one direction at a time and swaps cube textures only after the sixth face. It excludes the ocean and HUD, samples coarser mips for indirect light and fills the lower hemisphere with sea colour. Web and devices without cross-type texture copies use analytic sky and sea lighting. Disabling the probe releases its camera and textures.
 
 [Close-up fittings](Runtime/Art/ServiceDetail.cs) share one cached mesh per livery. With hull detail enabled, duct frames, wing actuators and exhaust bands appear as the camera approaches and disappear as it moves away. Fine materials independently control the [hull finish](Resources/Lacquer.shader).
 
 The [sea shader](Resources/Sea.shader) controls ripples and caustics, water clarity, sea foam and reflections independently. On desktop, either water clarity or foam requests the main camera depth texture. Web builds approximate the shallows and boost highlights in materials to avoid a fullscreen bloom pass.
+
+[Hangar stills](Runtime/Art/HangarPhoto.cs) freeze the current lens and visible `Lacquer` and `Glaze` meshes on the main thread. Workers build a bounding volume hierarchy, trace up to four CPU bounces and write an RGB8 PNG. The hull uses vertex colours and material IDs. Water and sky are analytic. Workers check for F9 cancellation within each sample pass.
 
 ## Solo ghosts
 

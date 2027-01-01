@@ -7,7 +7,7 @@ using Object=UnityEngine.Object;
 namespace Tidebreak
 {
     /// <summary>Only the local seat needs articulated parts. Reparent a single rig on LAN seat changes.</summary>
-    internal sealed class FlightRig : IDisposable
+    internal sealed partial class FlightRig : IDisposable
     {
         readonly Mesh[] airframes=new Mesh[Livery.All.Length];
         readonly Mesh[] helmets=new Mesh[Livery.All.Length];
@@ -29,6 +29,7 @@ namespace Tidebreak
 
         public FlightRig(Transform owner,Material finish)
         {
+            PrepareFinish(finish);
             group=new GameObject("Flight surfaces").transform;
             group.SetParent(owner,false);
             parts[0]=Foil.Windscreen();
@@ -96,7 +97,8 @@ namespace Tidebreak
 
         /// <summary>Seekable animation. Bow view hides the rig along with its parent mesh.</summary>
         public void Pose(MeshRenderer parent,float t,float speed,float steer,float power,bool lessMotion,bool inside=false,
-                         float energy=40,bool fine=false,Camera lens=null)
+                         float energy=40,bool fine=false,Camera lens=null,Preferences options=null,Pilot pilot=null,
+                         float landing=0,float impact=0,bool reset=false)
         {
             if(group.parent!=parent.transform) group.SetParent(parent.transform,false);
             if(parent.enabled!=group.gameObject.activeSelf) group.gameObject.SetActive(parent.enabled);
@@ -126,8 +128,11 @@ namespace Tidebreak
                 float spool=speed>1?t*294:idle;
                 shafts[i].localRotation=Quaternion.Euler(0,0,k*Repeat(spool,360));
                 float trim=Clamp01(speed/57)*7.8f+Max(0,k*steer)*17-power*6;
+                if(fine && !lessMotion) trim+=landing*9;
                 tabs[i].localRotation=Quaternion.Euler(trim,0,0);
             }
+            if(options!=null)
+                FinishFrame(parent,options,t,speed,steer,power,lessMotion,inside,lens,pilot,landing,impact,reset);
         }
 
         static void Release(Object owned)
@@ -145,6 +150,7 @@ namespace Tidebreak
             foreach(var hull in airframes) if(hull) Release(hull);
             foreach(var m in helmets) if(m) Release(m);
             foreach(var m in fittings) if(m) Release(m);
+            DisposeFittings();
             Release(glass);
             Release(group.gameObject);
         }

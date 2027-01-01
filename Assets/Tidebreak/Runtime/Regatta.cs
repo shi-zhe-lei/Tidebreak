@@ -21,6 +21,7 @@ namespace Tidebreak
         readonly Telemetry stats=new Telemetry();
 #if UNITY_STANDALONE && !UNITY_EDITOR
         readonly DesktopWindow desktop=new DesktopWindow();
+        readonly HangarPhoto photo=new();
 #endif
         Flotilla world;
         Deck deck;
@@ -53,6 +54,7 @@ namespace Tidebreak
             Lens=GetComponentInChildren<Camera>();
             world=new Flotilla(transform,Lens,prefs);
             deck=new Deck(transform,prefs);
+            deck.Bind(world.Ocean);
             radio=new Radio(transform,prefs);
             prefs.ApplyDisplay(world.Ocean,loadSettings);
             GoHome();
@@ -204,7 +206,12 @@ namespace Tidebreak
                     if(run.Story!=null) deck.Briefing(run.Story.Chapter,run);
                     else deck.Result(run,cup,Hosting,Hosting && !room.CanReconfigure);
                     break;
-                case Page.Hangar: deck.Garage();break;
+                case Page.Hangar:
+                    deck.Garage();
+#if UNITY_STANDALONE && !UNITY_EDITOR
+                    deck.PhotoStatus(photo);
+#endif
+                    break;
                 case Page.Manual: deck.Manual(helm.Touch);break;
                 case Page.Event: deck.EventList();break;
                 case Page.Setting: deck.Settings(run?.Race.Mode??EventMode);break;
@@ -226,6 +233,9 @@ namespace Tidebreak
             float dt=Min(.2f,Time.unscaledDeltaTime);
 #if UNITY_STANDALONE && !UNITY_EDITOR
             if(!testing && Application.isFocused) desktop.Observe(Now);
+            photo.Poll();
+            if(!testing && page==Page.Hangar && UnityEngine.InputSystem.Keyboard.current?.f9Key.wasPressedThisFrame==true)
+                photo.Toggle(Lens,transform);
 #endif
             if(!testing) prefs.UpdateRate();
             stats.Tick(prefs.Stats==2);
@@ -259,6 +269,9 @@ namespace Tidebreak
         {
             Disconnect(false);
             UnbindKeyboard();
+            #if UNITY_STANDALONE && !UNITY_EDITOR
+            photo.Dispose();
+#endif
             deck?.Dispose();world?.Dispose();
         }
 

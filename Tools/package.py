@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from web import export
 
 REPO = Path(__file__).resolve().parents[1]
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 MAC_NAME = "Tidebreak-macOS-Universal"
 WINDOWS_NAME = "Tidebreak-Windows-x64"
 
@@ -72,7 +72,8 @@ def portable_windows(player, output):
     if (player / "Tidebreak.exe").read_bytes()[:2] != b"MZ":
         raise ValueError("Expected a Windows executable")
     for name in ("Tidebreak.exe", "UnityPlayer.dll", "UnityCrashHandler64.exe",
-                 "dstorage.dll", "dstoragecore.dll", "D3D12", "MonoBleedingEdge", "Tidebreak_Data"):
+                 "dstorage.dll", "dstoragecore.dll", "AMDUnityPlugin.dll", "NVUnityPlugin.dll",
+                 "nvngx_dlss.dll", "D3D12", "MonoBleedingEdge", "Tidebreak_Data"):
         source = player / name
         if source.is_dir():
             shutil.copytree(source, output / name)
@@ -122,8 +123,12 @@ def hash_file(path):
 
 def docs(folder):
     shutil.copytree(REPO / "ThirdParty", folder / "ThirdParty")
-    for name in ("Play.md", "Play.en.md"):
-        shutil.copyfile(REPO / name, folder / name)
+    for name in ("Play.md", "Play.en.md", "Graphics.md", "Graphics.en.md"):
+        # Keep the player guides offline. Only links to source files need the public repository.
+        text = (REPO / name).read_text(encoding="utf-8")
+        for source in ("Assets/", "Tools/"):
+            text = text.replace("](" + source, "](https://github.com/shi-zhe-lei/Tidebreak/blob/main/" + source)
+        (folder / name).write_text(text, encoding="utf-8", newline="\n")
 
 
 def main():

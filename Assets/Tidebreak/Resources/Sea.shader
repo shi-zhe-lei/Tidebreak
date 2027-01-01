@@ -5,7 +5,7 @@ Shader "Tidebreak/Channel"
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent-50" "RenderType"="Transparent" }
         Pass
         {
-            // Sample opaque depth once, then seal the surface before hull glass, signals and spray.
+            // Opaque geometry is available before the surface seals depth for hull glass and spray.
             Cull Off ZWrite On ZTest LEqual
             Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
             HLSLPROGRAM
@@ -13,19 +13,21 @@ Shader "Tidebreak/Channel"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma target 3.0
-            #include "../Shaders/Tide.hlsl"
+            #include "../Shaders/WaterSurface.hlsl"
             #if !defined(SHADER_API_GLES3) && !defined(SHADER_API_GLES)
                 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+                #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
             #endif
             sampler2D _SeaMirror;
-            float4 _Ocean; // ripple detail, readable camera depth, foam, transmission
+            float4 _Ocean; // ripples, camera depth, breaking crests, transmission
+            float4 _SeaOptics; // caustics, shoreline foam, native and procedural refraction
 
             struct Vary {float4 pos:SV_POSITION; float3 ws:TEXCOORD0; float4 screen:TEXCOORD1;};
             Vary vert(float3 position:POSITION)
             {
                 Vary o;
                 o.ws=TransformObjectToWorld(position);
-                o.ws.y=seaLevel(o.ws.xz);
+                o.ws.y=surfaceHeight(o.ws.xz);
                 o.pos=TransformWorldToHClip(o.ws);
                 o.screen=ComputeScreenPos(o.pos);
                 return o;
@@ -47,6 +49,43 @@ Shader "Tidebreak/Channel"
                 return path;
             }
 
+            #if !defined(SHADER_API_GLES3) && !defined(SHADER_API_GLES)
+            // Project Snell's transmitted ray into the opaque scene. A depth test rejects displaced
+            // samples on the near side of the interface, especially around the cockpit and piers.
+            float3 refractedScene(Vary i,float3 bent,float path,float3 lit,float visibility)
+            {
+                if(_SeaOptics.z<.5 || path>7.5 || visibility<.001) return lit;
+                float2 start=GetNormalizedScreenSpaceUV(i.pos);
+                float3 endPoint=i.ws+bent*min(path,5.5);
+                float4 probe=ComputeScreenPos(TransformWorldToHClip(endPoint));
+                float2 shift=clamp(probe.xy/max(.01,probe.w)-start,-.078,.078);
+                float2 uv=start+shift*(.28+.22*_SeaOptics.z);
+                float2 edge=min(uv,1-uv);
+                float valid=smoothstep(0,.025,min(edge.x,edge.y));
+                uv=clamp(uv,.002,.998);
+                float depth=LinearEyeDepth(SampleSceneDepth(uv),_ZBufferParams);
+                float gap=depth-i.screen.w;
+                valid*=smoothstep(.006,.15,gap)*(1-smoothstep(1.6,5.2,abs(gap-path)));
+                float3 underwater=SampleSceneColor(uv);
+                float3 absorption=exp2(-float3(1.29,.54,.36)*path);
+                float transmission=.39+.29*_Ocean.w+.045*_SeaOptics.z;
+                return lerp(lit,underwater,absorption*(transmission*valid*visibility));
+            }
+            #endif
+
+            // Rain strikes a different position in each cell. The single outward ring decays before it wraps.
+            float2 rainImpact(float2 p)
+            {
+                float2 cell=floor(p);
+                float4 seed=tex2Dlod(_BreakNoise,float4(cell*.087,0,0));
+                float2 ray=frac(p)-.5-(seed.rg-.5)*.36;
+                float radius=max(.001,length(ray));
+                float age=frac(_WeatherWind.w*2.18+seed.a*3);
+                float phase=radius-age*.32;
+                float ring=(1-smoothstep(.005,.065,abs(phase)))*(1-age);
+                return ray/radius*(ring*smoothstep(.32,.72,seed.b)*.128);
+            }
+
             float4 frag(Vary i):SV_Target
             {
                 float3 delta=_WorldSpaceCameraPos.xyz-i.ws;
@@ -57,7 +96,9 @@ Shader "Tidebreak/Channel"
                 float detail=1-smoothstep(.026,.23,span);
                 float nearField=1-smoothstep(25,120,dist);
                 float2 p=i.ws.xz+_SurfaceTravel.xy;
-                float2 drift=float2(.033,.017)*_Motion.x;
+                float2 drift=-_SeaWind.xy*(.028*_Motion.x)-.032*_WeatherFlow.xy;
+                float4 spectral=windWave(i.ws.xz)*nearField;
+                float4 impulse=crossingWake(i.ws.xz);
 
                 // All travel frequencies wrap on whole kilometres. Fade capillaries before they alias.
                 float4 swell=tex2D(_BreakNoise,p*.037+drift*.19);
@@ -67,14 +108,18 @@ Shader "Tidebreak/Channel"
                 if(_Ocean.x>.5)
                 {
                     ripple=tex2D(_BreakNoise,p*float2(.31,.51)+drift*1.84);
-                    slope+=(ripple.ba-.5)*.084*detail;
+                    slope+=(ripple.ba-.5)*(.047+.021*_Ocean.x)*detail;
                     if(_Ocean.x>1.5)
                     {
                         fine=tex2D(_BreakNoise,p*float2(.53,1.4)-drift*2.71);
                         slope+=(fine.ba-.5)*.056*detail*nearField;
                     }
                 }
-                float2 grad=seaSlope(i.ws.xz)+slope*_Motion.y*lerp(1,.69,_Motion.z);
+                if(_Climate.y>.015 && _Ocean.x>.5 && dist<32)
+                    slope+=rainImpact(p*1.65)*_Climate.y*detail*(1-smoothstep(16,32,dist));
+                float windGain=1+.36*_WeatherWind.z;
+                float2 grad=seaSlope(i.ws.xz)+slope*_Motion.y*lerp(1,.69,_Motion.z)*windGain;
+                grad+=(spectral.xy*windGain+impulse.xy)*lerp(.65,1,detail);
                 float3 n=normalize(float3(-grad.x,1,-grad.y));
                 float3 ray=reflect(-v,n);
                 float facing=saturate(dot(n,v));
@@ -94,7 +139,10 @@ Shader "Tidebreak/Channel"
 
                 // A world-anchored shelf gives open sea a bed even without underwater geometry.
                 float path=waterPath(i,dist);
-                float2 shelf=tex2D(_BreakNoise,i.ws.xz*.0046+slope*.021).rg;
+                float3 bent=refract(-v,n,.751);
+                float2 floorShift=bent.xz*(.5+.18*_SeaOptics.z)*nearField;
+                floorShift+=_SeaOptics.w*nearField*(bent.xz*.83+grad*3.6);
+                float2 shelf=tex2D(_BreakNoise,(i.ws.xz+floorShift)*.0046+slope*.021).rg;
                 float shoal=smoothstep(.21,.79,.76*shelf.r+.24*shelf.g);
                 float bottom=max(shoal,1-smoothstep(.25,4.4,path));
                 float passage=_Ocean.w*nearField*(1-fresnel);
@@ -103,35 +151,41 @@ Shader "Tidebreak/Channel"
                 body+=passage*(.27*bottom-.095);
                 float3 col=lerp(_SeaDeep.rgb,_SeaLight.rgb,saturate(body-.22*fresnel));
 
-                if(_Ocean.x>.5)
+                if(_SeaOptics.x>.5)
                 {
-                    // Refract the viewing direction into a shallow sand layer. Crossed folds form caustics.
-                    float3 bent=refract(-v,n,.751);
+                    // Fold the noise field over the submerged shelf independently of the ripple switch.
                     float2 bed=i.ws.xz+bent.xz*min(path,lerp(6.5,1.2,bottom))/max(.4,-bent.y);
+                    bed+=grad*_SeaOptics.w*.31;
                     float2 bands=tex2D(_BreakNoise,bed*.073+slope*.18+drift*.21).rg;
-                    if(_Ocean.x>2.5)
+                    if(_SeaOptics.x>1.5)
                     {
                         float2 weave=tex2D(_BreakNoise,bed.yx*.121+(bands-.5)*.16-drift*.37).gr;
                         bands=lerp(bands,weave,.37);
                     }
                     float2 lines=1-smoothstep(.004,.057+span*.18,abs(bands-.5));
                     float caustic=.36*(lines.x+lines.y)+.48*lines.x*lines.y;
-                    float visibility=bottom*detail*nearField*sunlight*(1-fresnel);
+                    float visibility=bottom*detail*nearField*sunlight*(1-fresnel)*(.45+.33*_SeaOptics.x);
                     col+=_SunTint.rgb*visibility*caustic*(.047+.126*passage);
                 }
 
                 float land=1-smoothstep(.32,.79,reflected.g);
                 col=lerp(col,reflected,saturate(.094+.62*fresnel+.28*land));
                 float foam=0;
-                if(_Ocean.z>.5)
+                if(_Ocean.z>.5 || _SeaOptics.y>.5)
                 {
-                    // Leave directional wakes to the fleet. Only breaking crests and solid contacts froth here.
-                    float crest=smoothstep(.13,.44,i.ws.y/max(.1,_Motion.y)+.33*(swell.g-.5));
-                    float shore=1-smoothstep(.04,.96,path+.35*(chop.g-.5));
+                    // Wave curvature, not just height, favours breaking faces travelling downwind.
+                    float steepness=dot(grad,_SeaWind.xy);
+                    float crest=smoothstep(.14,.47,i.ws.y/max(.1,_Motion.y)+.33*(swell.g-.5)
+                        +.61*spectral.w-.19*steepness+.084*_WeatherWind.z);
+                    crest*=_Ocean.z*.43;
+                    float shoreDepth=path*max(.31,v.y);
+                    float shore=1-smoothstep(.04,.82,shoreDepth+.35*(chop.g-.5));
+                    shore=max(shore,impulse.w)*_SeaOptics.y;
                     float lace=.31*swell.g+.27*chop.r+.26*ripple.g+.16*fine.r;
                     float cells=1-smoothstep(.012,.11,abs(ripple.r+.18*(fine.g-.5)-.5));
                     float froth=smoothstep(.5,.78,lace+.12*cells+.12*shore);
-                    foam=saturate(shore*(.14+.72*froth)+crest*crest*.57*froth*lerp(1,.45,_Motion.z));
+                    float pulse=.5+.5*sin(shoreDepth*7.6-_Motion.x*3.25+chop.r*3.14);
+                    foam=saturate(shore*(.14+.59*froth+.21*pulse*froth)+crest*crest*.57*froth*lerp(1,.45,_Motion.z));
                     foam*=detail*nearField;
                     col=lerp(col,lerp(_Horizon.rgb,float3(.93,.99,1),.64),foam);
                 }
@@ -148,8 +202,17 @@ Shader "Tidebreak/Channel"
                 float shimmer=pow(glint,112)*.61+pow(glint,1160)*2.85*detail;
                 float sparkle=smoothstep(.79,.953,.35*chop.a+.35*ripple.b+.30*fine.g+.08*chop.x);
                 float spec=(shimmer+sparkle*detail*(.13+.93*glint))*(1-.86*shadow)*(1-shade)*(1-foam);
+                col=tideAir(col,v,dist);
+                float3 lit=toLight(col);
                 float transmission=.64*passage*exp2(-1.42*path)*(1-foam);
-                return float4(toLight(col)+toLight(_SunTint.rgb)*spec,1-transmission);
+                #if !defined(SHADER_API_GLES3) && !defined(SHADER_API_GLES)
+                if(_SeaOptics.z>.5)
+                {
+                    lit=refractedScene(i,bent,path,lit,nearField*(1-fresnel)*(1-foam));
+                    transmission=0;
+                }
+                #endif
+                return float4(lit+toLight(_SunTint.rgb)*spec,1-transmission);
             }
             ENDHLSL
         }

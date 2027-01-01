@@ -12,6 +12,13 @@ Shader "Tidebreak/Overlay"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 3.0
+            #pragma multi_compile_local_fragment _ HDR_COLORSPACE_CONVERSION_AND_ENCODING
+            #if defined(HDR_COLORSPACE_CONVERSION_AND_ENCODING)
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/HDROutput.hlsl"
+            #endif
+            float4 _DisplayCurve;
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             sampler2D _MainTex, _Coasts;
             struct Input {float3 p:POSITION; float2 uv:TEXCOORD0; float4 c:COLOR;};
@@ -26,11 +33,18 @@ Shader "Tidebreak/Overlay"
             }
             float4 frag(Vary v):SV_Target
             {
-                if(v.uv.x>1.5) return float4(tex2D(_Coasts,v.uv-float2(2,0)).rgb,1);
-                // Only the large hangar digits use negative U. Keep one lookup for both masks.
-                float4 glyph=tex2D(_MainTex,abs(v.uv));
-                float mask=v.uv.x<0 ? glyph.r : glyph.a;
-                return float4(v.c.rgb,v.c.a*mask);
+                float4 pixel=v.c;
+                if(v.uv.x>1.5) pixel=float4(tex2D(_Coasts,v.uv-float2(2,0)).rgb,1);
+                else
+                {
+                    // Each atlas page occupies its own channel. Keep a single texture lookup.
+                    float4 glyph=tex2D(_MainTex,abs(v.uv));
+                    pixel.a*=v.uv.x<0 ? glyph.r : v.uv.y<0 ? glyph.g : glyph.a;
+                }
+                #if defined(HDR_COLORSPACE_CONVERSION_AND_ENCODING)
+                    pixel.rgb=OETF(ProcessUIForHDR(pixel.rgb,_DisplayCurve.y,_DisplayCurve.x),_DisplayCurve.x);
+                #endif
+                return pixel;
             }
             ENDHLSL
         }

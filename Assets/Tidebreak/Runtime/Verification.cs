@@ -1,7 +1,10 @@
 #if UNITY_STANDALONE && !UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
+using UnityEngine.Profiling;
 using System.IO;
 using UnityEngine;
 using Tidebreak.Net;
@@ -43,11 +46,26 @@ namespace Tidebreak
             string film=Option("-tidefilm");
             if(film!=null) captureRoot=film;
             string host=Option("-tidehost"),client=Option("-tidepeer"),level=Option("-tidebench");
-            if(level!=null || captureRoot!=null)
+            string recap=level==null?Option("-tiderecap"):null;
+            bool graphics=Option("-tidegraphics")!=null;
+            bool instrument=level!=null || recap!=null;
+            if(instrument && !ConfigureBench(level??recap,recap!=null)) {Application.Quit(2);yield break;}
+            if(instrument || graphics || captureRoot!=null)
             {
                 if(captureRoot!=null) Directory.CreateDirectory(captureRoot);
                 surface=new RenderTexture(Screen.width,Screen.height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
-                surface.antiAliasing=level=="0"?1:level=="1"?2:4;surface.Create();
+                int samples=4;
+                if(instrument)
+                {
+                    int aa=GraphicsSupport.Anti(prefs,GraphicsSupport.Upscale(prefs));
+                    samples=aa>=1 && aa<=3?1<<aa:1;
+                }
+                else if(graphics) samples=1;
+                var desc=surface.descriptor;
+                desc.msaaSamples=samples;
+                surface.antiAliasing=Mathf.Max(1,SystemInfo.GetRenderTextureSupportedMSAASampleCount(desc));
+                surface.Create();
+                if(instrument || graphics) Lens.enabled=false;
                 Lens.targetTexture=surface;
             }
             yield return null;
@@ -55,8 +73,10 @@ namespace Tidebreak
                 Debug.Log("TIDEBREAK_LAN adapters="+(LanAdapter.Available().Count-1));
             else if(film!=null) yield return RecordPreview(film);
             else if(host!=null || client!=null) yield return NetworkCheck(host,client);
-            else if(level!=null) yield return Benchmark(int.Parse(level));
-            else if(captureRoot!=null && Option("-tidegraphics")!=null) yield return GraphicsCheck();
+            else if(level!=null) yield return Benchmark(prefs.Quality);
+            else if(recap!=null) yield return RecapBench();
+            else if(graphics) yield return GraphicsCheck();
+            else if(Option("-tidephoto")!=null) yield return PhotoCheck();
             else if(captureRoot!=null && Option("-tidewater")!=null) yield return WaterCheck();
             else if(captureRoot!=null && Option("-tidecraft")!=null) yield return InspectCraft();
             else if(captureRoot!=null && Option("-tidevista")!=null) yield return LongViews();
@@ -235,7 +255,7 @@ namespace Tidebreak
         /// <summary>Ordinary presentation path with actual post-processing, without a manual render target.</summary>
         IEnumerator DisplayProfile()
         {
-            prefs.Quality=Mathf.Clamp(int.Parse(Option("-tideprofile")),0,3);
+            if(!ConfigureBench(Option("-tideprofile"))) {Application.Quit(2);yield break;}
             int cap=Option("-tidecap")==null?-1:Mathf.Clamp(int.Parse(Option("-tidecap")),30,360);
             prefs.Stats=2;prefs.Muted=true;world.Ocean.SetQuality(prefs.Quality);
             Application.targetFrameRate=cap;
@@ -247,7 +267,13 @@ namespace Tidebreak
             stats.Reset();
             int frames=0;
             start=Now;
-            while(Now-start<12) {yield return end;frames++;}
+            var series=new BenchSeries(benchSeconds);
+            while(Now-start<benchSeconds)
+            {
+                yield return end;frames++;
+                series.Tick(Now-start,world.Ocean.RenderScale);
+                if(run.Race.Finished) {Act(Op.Start);run.Countdown=0;}
+            }
             double duration=Now-start;
             var screenshot=ScreenCapture.CaptureScreenshotAsTexture();
             bool visible=false;
@@ -259,7 +285,7 @@ namespace Tidebreak
                 Debug.LogWarning("TIDEBREAK_PROFILE_UNAVAILABLE No presented picture. Use -tidebench for an offscreen check.");
                 yield break;
             }
-            Debug.Log($"TIDEBREAK_PROFILE {Screen.width}x{Screen.height} quality={prefs.Quality} mode={Screen.fullScreenMode} cap={cap} frames={frames} elapsed={duration:F2} fps={frames/duration:F1} p99ms={stats.Tail:F2} cpu={stats.Cpu:F2} gpu={stats.Gpu:F2} run={run.Race.Time:F2} displayHDR={Horizon.HdrActive}");
+            Debug.Log($"TIDEBREAK_PROFILE {Screen.width}x{Screen.height} quality={prefs.Quality} mode={Screen.fullScreenMode} cap={cap} frames={frames} elapsed={duration:F2} fps={frames/duration:F1} {series.Summary(duration)} scale={world.Ocean.RenderScale:F3} run={run.Race.Time:F2} displayHDR={Horizon.HdrActive}");
             string folder=Option("-tidecapture");
             if(folder!=null)
             {
@@ -275,30 +301,60 @@ namespace Tidebreak
             hold=true;
             AudioListener.pause=true;
             Act(Op.Settings);
-            Act(Op.Display,3);
-            yield return Shot("advanced");
-            for(int row=0;row<(int)Effect.Count;row++)
+            // Begin on the low preset. Roll back each tested row before raising another expensive effect.
+            prefs.Quality=0;
+            prefs.ChangeEffect((int)Effect.Count);
+            world.Ocean.SetQuality(0);
+            var seen=new bool[(int)Effect.Count];
+            for(int group=0;group<Deck.Categories.Length;group++)
             {
-                var effect=(Effect)row;
-                bool initial=prefs.Enabled(effect);
-                deck.Row=row;
-                Act(Op.Tune,row+1);
-                yield return null;
-                if(initial==prefs.Enabled(effect) || !prefs.Pinned(effect))
-                    throw new InvalidOperationException($"Graphics toggle failed: {effect}");
-                if(effect==Effect.Reflection && prefs.Enabled(effect)!=(world.Ocean.MirrorWidth>0))
-                    throw new InvalidOperationException("Mirror allocation did not follow the switch");
-                Render();
+                Act(Op.Display,3+group);
+                if(deck.Tab!=3 || deck.Group!=group) throw new InvalidOperationException("Wrong advanced tab");
+                yield return Shot(group==0?"advanced":"advanced-"+group);
+                int first=deck.Row;
+                Act(Op.Guide,first);
+                if(!deck.Reading) throw new InvalidOperationException("Missing graphics guide");
+                if(captureRoot!=null) yield return Shot("guide-"+group);
+                Act(Op.Browse,1);
+                Act(Op.Browse,-1);
+                Act(Op.Back);
+                if(deck.Reading || deck.Row!=first || page!=Page.Setting)
+                    throw new InvalidOperationException("Guide did not return to its row");
+                foreach(var effect in Deck.Categories[group])
+                {
+                    int row=(int)effect;
+                    if(seen[row]) throw new InvalidOperationException($"Duplicate effect {effect}");
+                    seen[row]=true;
+                    int initial=prefs.Level(effect);
+                    deck.Row=row;
+                    Act(Op.Tune,row+1);
+                    yield return null;
+                    int expected=(initial+1)%(Preferences.MaxLevel(effect)+1);
+                    if(prefs.Level(effect)!=expected || !prefs.Pinned(effect))
+                        throw new InvalidOperationException($"Graphics step failed: {effect}");
+                    Render();
+                    if(effect==Effect.Reflection && prefs.Enabled(effect)!=(world.Ocean.MirrorWidth>0))
+                        throw new InvalidOperationException("Mirror allocation did not follow the switch");
+                    Act(Op.Tune,-row-1);
+                    yield return null;
+                    if(prefs.Level(effect)!=initial || !prefs.Pinned(effect))
+                        throw new InvalidOperationException($"Graphics reversal failed: {effect}");
+                }
             }
+            if(Array.IndexOf(seen,false)>=0) throw new InvalidOperationException("A graphics row is unreachable");
             yield return Shot("individual");
             Act(Op.Display,0);
+            var pins=(int[])prefs.GraphicsLevels.Clone();
             int choices=prefs.GraphicsValues;
-            for(int i=0;i<4;i++)
+            for(int i=0;i<Preferences.Presets;i++)
             {
                 Act(Op.Tune,1);
                 yield return null;
-                if(prefs.GraphicsValues!=choices || prefs.GraphicsOverrides!=(1<<(int)Effect.Count)-1)
-                    throw new InvalidOperationException("Preset discarded an individual setting");
+                if(prefs.Quality!=(i+1)%Preferences.Presets || prefs.GraphicsValues!=choices || prefs.GraphicsOverrides!=8_191)
+                    throw new InvalidOperationException("Preset discarded a legacy setting");
+                for(int n=0;n<pins.Length;n++)
+                    if(prefs.GraphicsLevels[n]!=pins[n] || !prefs.Pinned((Effect)n))
+                        throw new InvalidOperationException($"Lost override {(Effect)n}");
                 Render();
             }
             Act(Op.Display,3);
@@ -307,16 +363,181 @@ namespace Tidebreak
             if(prefs.GraphicsOverrides!=0 || prefs.GraphicsValues!=0 ||
                 prefs.Enabled(Effect.Reflection)!=(world.Ocean.MirrorWidth>0))
                 throw new InvalidOperationException("Graphics reset failed");
+            for(int i=0;i<(int)Effect.Count;i++)
+                if(prefs.Pinned((Effect)i)) throw new InvalidOperationException($"Pin survived reset {(Effect)i}");
             Act(Op.Back);
             Act(Op.Start);
             Seek(5.15f);
             yield return Shot("race");
-            Debug.Log($"TIDEBREAK_GRAPHICS toggles={(int)Effect.Count} presets=4 reset=ok course={Track.Id}");
+            Debug.Log($"TIDEBREAK_GRAPHICS toggles={(int)Effect.Count} groups={Deck.Categories.Length} presets={Preferences.Presets} reset=ok course={Track.Id}");
+        }
+
+        int benchSeconds=12;
+
+        // Stable A/B runs use a fixed scale unless Adaptive is requested explicitly.
+        bool ConfigureBench(string level,bool recap=false)
+        {
+            bool Invalid(string text) {Debug.LogError("TIDEBREAK_BENCH_INVALID "+text);return false;}
+            if(!int.TryParse(level,out int q) || q<0 || q>=Preferences.Presets) return Invalid("quality="+level);
+            prefs.Quality=q;
+            prefs.GraphicsLevels[(int)Effect.Adaptive]=1;
+            int minimum=recap?10:12;
+            benchSeconds=minimum;
+            string duration=Option("-tideseconds");
+            if(duration!=null && (!int.TryParse(duration,out benchSeconds) || benchSeconds<minimum || benchSeconds>120))
+                return Invalid($"seconds={duration} expected {minimum}..120");
+            string values=Option("-tidefx");
+            if(values!=null)
+            {
+                var seen=new HashSet<Effect>();
+                foreach(string pair in values.Split(','))
+                {
+                    var parts=pair.Split('=');
+                    if(parts.Length!=2 || !Enum.TryParse(parts[0].Trim(),true,out Effect e) ||
+                       !string.Equals(e.ToString(),parts[0].Trim(),StringComparison.OrdinalIgnoreCase) ||
+                       (uint)e>=(uint)Effect.Count || !seen.Add(e) || !int.TryParse(parts[1],out int v) ||
+                       v<0 || v>Preferences.MaxLevel(e)) return Invalid("effect="+pair);
+                    prefs.GraphicsLevels[(int)e]=v+1;
+                }
+            }
+            Debug.Log($"TIDEBREAK_BENCH_CONFIG quality={q} seconds={benchSeconds} adaptive={prefs.Enabled(Effect.Adaptive)} fx={values??"preset"}");
+            return true;
+        }
+
+        /// <summary>Measure the entire interval, including present and readback stalls, independent of the HUD window.</summary>
+        sealed class BenchSeries
+        {
+            readonly List<double> times;
+            readonly FrameTiming[] timing=new FrameTiming[1];
+            double previous,cpu,gpu;
+            ulong lastStamp;
+            int cpuCount,gpuCount;
+            float low=float.MaxValue,high;
+            long peak;
+
+            public BenchSeries(int seconds) {times=new List<double>(seconds*240);}
+
+            public void Tick(double elapsed,float scale)
+            {
+                times.Add((elapsed-previous)*1_000);
+                previous=elapsed;
+                low=Mathf.Min(low,scale);high=Mathf.Max(high,scale);
+                if(times.Count%60==1) peak=Math.Max(peak,Profiler.GetTotalAllocatedMemoryLong());
+                if(FrameTimingManager.GetLatestTimings(1,timing)==0) return;
+                var sample=timing[0];
+                if(sample.frameStartTimestamp!=0 && sample.frameStartTimestamp==lastStamp) return;
+                lastStamp=sample.frameStartTimestamp;
+                if(sample.cpuFrameTime>0 && !double.IsInfinity(sample.cpuFrameTime)) {cpu+=sample.cpuFrameTime;cpuCount++;}
+                if(sample.gpuFrameTime>0 && !double.IsInfinity(sample.gpuFrameTime)) {gpu+=sample.gpuFrameTime;gpuCount++;}
+            }
+
+            public string Summary(double elapsed)
+            {
+                string Average(double sum,int count)=>count>0?(sum/count).ToString("F3",CultureInfo.InvariantCulture):"unavailable";
+                long used=Profiler.GetTotalAllocatedMemoryLong();
+                times.Sort();
+                int p99=Math.Max(0,(int)Math.Ceiling(.99*times.Count)-1);
+                return FormattableString.Invariant($"meanms={elapsed*1_000/times.Count:F3} p99ms={times[p99]:F3} cpu={Average(cpu,cpuCount)} gpu={Average(gpu,gpuCount)} cpuSamples={cpuCount} gpuSamples={gpuCount} memoryMB={used/1_048_576d:F1} peakSampleMB={Math.Max(peak,used)/1_048_576d:F1} scaleMin={low:F3} scaleMax={high:F3}");
+            }
+        }
+
+        // Keep the GPU queue short without changing the render target for the next camera.
+        Color32 ReadCentre(Texture2D sample)
+        {
+            var original=RenderTexture.active;
+            try
+            {
+                RenderTexture.active=surface;
+                sample.ReadPixels(new Rect(surface.width/2,surface.height/2,6,6),0,0,false);
+                return sample.GetPixel(3,3);
+            }
+            finally { RenderTexture.active=original; }
+        }
+
+        /// <summary>Split one timed interval across four hangar lenses and four parts of a real finish replay.</summary>
+        IEnumerator RecapBench()
+        {
+            prefs.Stats=2;
+            prefs.Muted=true;
+            hold=true;
+            world.Ocean.SetQuality(prefs.Quality);
+            var names=new[]{"hull","cockpit","duct","jet","aerial","tracking","line","chase"};
+            int[] start={0,0,0,0,50,2_390,5_150,100};
+            int[] stop={0,0,0,0,2_300,5_070,5_980,5_900};
+            double window=(double)benchSeconds/names.Length;
+            var end=new WaitForEndOfFrame();
+            var sample=new Texture2D(6,6,TextureFormat.RGB24,false);
+            Act(Op.Hangar);
+            int ticks=-1;
+            for(int i=0;i<names.Length;i++)
+            {
+                if(i<4) Act(Op.Inspect,i);
+                else
+                {
+                    if(i==4)
+                    {
+                        Act(Op.Back);
+                        Act(Op.Start);
+                        Seek(300);
+                        yield return null;
+                        ticks=run.Race.Ticks;
+                        Act(Op.Watch);
+                        if(page!=Page.Replay) throw new InvalidOperationException("Recap not recorded.");
+                    }
+                    if(run.Race.Recap.Chase!=(i==7)) Act(Op.Cut);
+                    Act(Op.Seek,start[i]);
+                }
+                for(int j=0;j<8;j++) {yield return end;Render();}
+                ReadCentre(sample);
+                stats.Reset();
+                int frames=0;
+                var series=new BenchSeries(benchSeconds);
+                var clock=Stopwatch.StartNew();
+                do
+                {
+                    if(i>=4)
+                    {
+                        float t=(float)(clock.Elapsed.TotalSeconds/window);
+                        Act(Op.Seek,Mathf.RoundToInt(Mathf.Lerp(start[i],stop[i],t)));
+                    }
+                    yield return end;
+                    Render();
+                    if(++frames%4==0) ReadCentre(sample);
+                    series.Tick(clock.Elapsed.TotalSeconds,world.Ocean.RenderScale);
+                }
+                while(clock.Elapsed.TotalSeconds<window || frames%4!=0);
+                clock.Stop();
+                double elapsed=clock.Elapsed.TotalSeconds;
+                Debug.Log(FormattableString.Invariant($"TIDEBREAK_RECAP view={names[i]} quality={prefs.Quality} frames={frames} elapsed={elapsed:F3} fps={frames/elapsed:F1} scale={world.Ocean.RenderScale:F3} {series.Summary(elapsed)}"));
+                Capture("recap-"+names[i]);
+            }
+            Destroy(sample);
+            if(run.Race.Ticks!=ticks) throw new InvalidOperationException("Replay advanced the race.");
+        }
+
+        /// <summary>Follow the real hangar camera and completion path at a small test size.</summary>
+        IEnumerator PhotoCheck()
+        {
+            Act(Op.Hangar);
+            yield return null;
+            yield return null;
+            bool full=Option("-tidephoto")=="full";
+            if(full) photo.Toggle(Lens,transform);else photo.Toggle(Lens,transform,384,2);
+            double start=Now;
+            while(photo.Running && Now-start<(full?300:60)) yield return null;
+            bool ok=!photo.Running && !string.IsNullOrWhiteSpace(photo.LastPath) && File.Exists(photo.LastPath);
+            long bytes=ok?new FileInfo(photo.LastPath).Length:0;
+            if(bytes<=0)
+            {
+                Debug.LogError($"TIDEBREAK_PHOTO failed running={photo.Running} status={photo.Status}");
+                Application.Quit(2);
+                yield break;
+            }
+            Debug.Log($"TIDEBREAK_PHOTO verified bytes={bytes} seconds={Now-start:F2} file={photo.LastPath}");
         }
 
         IEnumerator Benchmark(int preset)
         {
-            prefs.Quality=Mathf.Clamp(preset,0,3);
             prefs.Stats=2;world.Ocean.SetQuality(prefs.Quality);
             Act(Op.Start); run.Countdown=0;testPilot=true;
             var end=new WaitForEndOfFrame();
@@ -324,27 +545,26 @@ namespace Tidebreak
             Color32 last=default;int changed=0;
             void Fence()
             {
-                var original=RenderTexture.active;
-                RenderTexture.active=surface;
-                sample.ReadPixels(new Rect(surface.width/2,surface.height/2,6,6),0,0,false);
-                var colour=(Color32)sample.GetPixel(3,3);
+                var colour=ReadCentre(sample);
                 if(!colour.Equals(last)) changed++;
                 last=colour;
-                RenderTexture.active=original;
             }
             for(int i=0;i<96;i++) {yield return end;Render();if(i%4==3) Fence();}
             stats.Reset();
             int n=0; changed=0;
+            var series=new BenchSeries(benchSeconds);
             var clock=Stopwatch.StartNew();
-            while(clock.Elapsed.TotalSeconds<12 || n%4!=0)
+            while(clock.Elapsed.TotalSeconds<benchSeconds || n%4!=0)
             {
                 yield return end; Render();n++;
                 if(n%4==0) Fence();
+                series.Tick(clock.Elapsed.TotalSeconds,world.Ocean.RenderScale);
+                if(run.Race.Finished) {Act(Op.Start);run.Countdown=0;}
             }
             clock.Stop();
             Destroy(sample);
-            if(changed<12) throw new InvalidOperationException("No changing image from GPU readback.");
-            Debug.Log($"TIDEBREAK_BENCH {Screen.width}x{Screen.height} scale={world.Ocean.RenderScale:F2} mirror={world.Ocean.MirrorWidth} quality={prefs.Quality} msaa={surface.antiAliasing} changed={changed} frames={n} elapsed={clock.Elapsed.TotalSeconds:F2} fps={n/clock.Elapsed.TotalSeconds:F1} p99ms={stats.Tail:F2} cpu={stats.Cpu:F2} gpu={stats.Gpu:F2} run={run.Race.Time:F1}");
+            if(changed<Math.Min(12,Math.Max(1,n/8))) throw new InvalidOperationException("No changing image from GPU readback.");
+            Debug.Log($"TIDEBREAK_BENCH {Screen.width}x{Screen.height} scale={world.Ocean.RenderScale:F3} mirror={world.Ocean.MirrorWidth} quality={prefs.Quality} msaa={surface.antiAliasing} changed={changed} frames={n} elapsed={clock.Elapsed.TotalSeconds:F2} fps={n/clock.Elapsed.TotalSeconds:F1} {series.Summary(clock.Elapsed.TotalSeconds)} run={run.Race.Time:F1}");
             Capture("bench"+preset);
         }
 

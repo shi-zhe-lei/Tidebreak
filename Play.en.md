@@ -134,26 +134,41 @@ Select **Replay** or press R on a race results screen. Space pauses and resumes.
 
 On desktop, press **F11** or use the fullscreen icon on the home screen or **FULLSCREEN** in settings. Borderless fullscreen uses the current desktop resolution of the display containing the window. Toggle again on the same display to restore the previous window size where possible. System shortcuts still work. Alt+Enter and Option+Return no longer confirm menu actions.
 
-Switch among four quality levels in the home or pause settings. The desktop frame cap follows the display containing the game window. A 165 Hz screen sets a 165 FPS ceiling. Moving the window or changing the display rate updates the cap. Disable V-sync to select a lower rate. A saved limit above the current refresh rate is clamped. Actual performance depends on hardware and quality. Web builds follow the browser's refresh schedule.
+Switch among five quality levels in the home or pause settings. The desktop frame cap follows the display containing the game window. A 165 Hz screen sets a 165 FPS ceiling. Moving the window or changing the display rate updates the cap. Disable V-sync to select a lower rate. A saved limit above the current refresh rate is clamped. Actual performance depends on hardware and quality. Web builds follow the browser's refresh schedule.
 
 HDR on Windows and Mac requires a compatible display, system settings and graphics configuration. The game leaves system HDR settings unchanged. With HDR active, adjust peak brightness for highlights on water and paper white for text and ordinary white surfaces. Automatic values show the effective tone mapping parameters. When the reported peak falls below paper white, the game uses a conservative preset. You can also match the display manually. Browsers use SDR.
 
 ### Advanced graphics
 
-Starting in 1.7.0, open **SETTINGS** and select the fourth tab, **ADVANCED**, by clicking it or cycling with **Tab**. Tap a setting to toggle it, or select it with the arrow keys and press confirm. All four presets let you adjust these 13 options.
+In 1.8.0, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
 
-- **Lighting** — bounce light, real-time shadows, bloom and anti-aliasing.
-- **Water** — ripples and caustics, water clarity, sea foam and reflections.
-- **Craft and scenery** — hull detail, fine materials, high clouds and weather.
-- **Performance** — dynamic resolution.
+Click a setting name or press **I** or **Y** on a controller to see what it does. Inside the guide, use **← →** to change the value and **↑ ↓** or **Previous / Next** to browse. Use Back to return.
 
-Yellow dots mark individual choices that carry over when you switch quality levels. Select **USE PRESET** to clear all individual choices. Browsers approximate the shallows and simulate bloom through materials under **HIGHLIGHTS**.
+Yellow dots mark your choices. They carry over between presets. **RESET ALL** clears manual choices across all seven groups while keeping the current preset. The game still reads the 13 switches from 1.7.0.
 
-**Dynamic resolution** is on by default on Mac and in browsers. You can enable it on Windows too. It adjusts the internal render scale based on frame times and keeps the window size unchanged. The HUD may look softer at lower scales. It aims for 60 FPS or your frame target, whichever is lower. High-refresh displays can still run above 60 FPS.
+| Group | Controls |
+| --- | --- |
+| Display | Anti-alias, upscaling, render scale, native HUD, dynamic scale, scale target, reflections, mirror rate, high clouds, weather |
+| Light | Bounce light, shadow map, cascades, shadow range, penumbra, contact, occlusion, screen GI, screen rays, probes |
+| Ocean | Ripples, caustics, transmission, refraction, whitecaps, shore foam, FFT waves, local waves |
+| Spray | Wake, mist, splash, side spray, GPU spray, lens drops, glass drops, wet surface |
+| Craft | Hull detail, PBR finish, wear, smoke, heat haze, motion blur, focus, lens flare |
+| Sky | Volume cloud, cloud shade, scattering, light shafts, fog, rainfall, lightning, adaptation |
+| Lens | Bloom, film LUT, tonemap, fringe, grain, vignette, distortion, sharpen |
+
+**For a wet race**, select RAIN, HEAVY, THUNDER or STORM in **DISPLAY → WEATHER** and adjust nearby drops under **SKY → RAINFALL**. SUN, CLOUD, FOG, AURORA and OFF are also available. AUTO eases between fronts for each course. Wind moves rain and surface ripples without changing handling. Lightning has its own toggle. Reduced motion suppresses flashes. The hangar keeps nearby rain and lightning off.
+
+**For steadier frame times**, update the mirror every other frame, then try reducing volume clouds or screen reflections. Dynamic scale defaults to on for Mac and Web and is optional on Windows. The target can follow the refresh rate or use 30, 45, 60, 90 or 120 FPS. AUTO aims for 60 FPS, limited by the current frame cap. The window keeps its size.
+
+**For crisp gauges**, keep native HUD enabled and check the scale with **F3**. FSR 1 enlarges the current frame. STP also uses information from earlier frames. Temporal upscaling handles anti-aliasing. If the device or plug-in lacks support, check the panel for a fallback to standard scaling or a lighter anti-aliasing mode. Browsers use **HIGHLIGHTS** in place of bloom and approximate shallow water and refraction. See [graphics support](Graphics.en.md) for details.
+
+### Hangar stills
+
+In the desktop hangar, frame the boat and press **F9** to take a still. You can keep rotating the boat while it renders. Press **F9** again to cancel. Completed PNGs go to `Hangar` inside the game’s persistent data directory. Photos preserve the current aspect ratio with a 1,280-pixel long edge and 12 samples per pixel. The CPU traces light across the hull, moving parts, cockpit and glass. The sea and sky use the current course palette. The menu, coastline and some fine surface textures stay out of the photo.
 
 ### Read the performance overlay
 
-Press **F3** to reach the detailed overlay. `SCREEN` shows the output dimensions in pixels. `RENDER` shows the current internal render scale. Choose **HIGH** (100%) and turn off dynamic resolution to keep the scene at output resolution. Toggling fullscreen keeps your preset.
+Press **F3** to reach the detailed overlay. `SCREEN` shows the output dimensions in pixels. `RENDER` shows the current internal render scale. For a scene at output resolution, set render scale to 100%, disable dynamic scale and upscaling and choose an AA mode other than SSAA. Toggling fullscreen keeps your preset.
 
 The overlay shows refresh and target frame rate under `HZ / CAP` and internal rendering and final display output under `URP / DISPLAY`. Windows adds the OS color mode and bits per channel. Further metrics include FPS, average and P99 frame times and API. Unavailable hardware timings appear as `--`.
 

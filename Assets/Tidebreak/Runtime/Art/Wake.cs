@@ -3,45 +3,73 @@ using System.Collections.Generic;
 using UnityEngine;
 using static Tidebreak.Geo;
 using static UnityEngine.Mathf;
-using Object=UnityEngine.Object;
 
 namespace Tidebreak
 {
     /// <summary>One dynamic mesh for all hulls. UV bands explicitly separate spray, nozzles, foam and drops.</summary>
     internal sealed class Wake : IDisposable
     {
-        const float Mist=0,Jet=2,Foam=4,Drop=6,Impact=8;
+        const float Mist=0,Jet=2,Foam=4,Drop=6,Impact=8,Curtain=10;
         readonly Geo batch=new();
         readonly Mesh mesh=new Mesh{name="Spindrift and jets"};
         readonly Material material=Material("Spray");
         readonly Dictionary<Transform,WakePath> paths=new(6);
         readonly Vector4[] seeds=new Vector4[512];
         readonly Camera lens;
+        readonly Transform parent;
         readonly MeshRenderer draw;
         Course course;
         float time;
-        int level;
+        Coast coast;
+        WakeField field;
+        Plume plume;
+        int wake=2,mist=2,drops=2,curtain=2,interaction;
+        bool gpu,showroom;
         Vector3 eye,right,up,travel,look;
 
         public Wake(Transform parent,Camera cam)
         {
-            lens=cam;
+            lens=cam; this.parent=parent;
             var r=new System.Random(97);
             for(int i=0;i<seeds.Length;i++)
                 seeds[i]=new Vector4((float)r.NextDouble(),(float)r.NextDouble(),(float)r.NextDouble(),(float)r.NextDouble());
             mesh.MarkDynamic(); draw=Attach(parent,mesh,material,4);
         }
 
+        /// <summary>Apply changes before Begin. Disabled simulation buffers never leak into subsequent heats.</summary>
+        public void Configure(Preferences options,Coast scenery=null)
+        {
+            coast=scenery;
+            wake=options.Level(Effect.Wake);
+            mist=options.Level(Effect.Mist);
+            drops=options.Level(Effect.Droplets);
+            curtain=options.Level(Effect.SprayCurtain);
+            int level=options.Level(Effect.WaterInteraction);
+            if(interaction!=level)
+            {
+                field?.Dispose();
+                interaction=level;
+                field=level>0?new WakeField(level):null;
+            }
+            bool useGpu=options.Enabled(Effect.GpuSpray) && (mist>0 || drops>0);
+            if(useGpu) plume??=new Plume(parent);
+            else if(plume!=null) { plume.Dispose();plume=null; }
+            gpu=useGpu && plume.Supported;
+        }
+
         /// <summary>Clear all contacts on a restart, even if the venue and cached meshes are reused.</summary>
         public void Reset(Course track)
         {
             course=track;
+            field?.Reset();
+            plume?.End();
             foreach(var path in paths.Values) path.Clear();
         }
 
         public void Begin(float elapsed,int quality,Vector2 current=default)
         {
-            batch.Clear(); time=elapsed;level=quality;
+            batch.Clear(); time=elapsed;showroom=false;
+            field?.Begin();
             travel=V(current.x,0,current.y);
             eye=lens.transform.position;right=lens.transform.right;up=lens.transform.up;look=lens.transform.forward;
         }
@@ -102,15 +130,22 @@ namespace Tidebreak
             pivot.y=0;
             path.Observe(time,pivot+travel,across,wet,drive);
 
+            field?.Contact(path,local);
+            if(local) showroom=home;
             float distance=(t-eye).sqrMagnitude;
             if(distance>50_000 || Vector3.Dot(look,t-eye)<-1) return;
+            if(gpu && path.Active) plume.Emit(path,local?2:distance<4_200?1:0,mist,drops,travel,home,landing);
             for(int k=-1;k<=1;k+=2)
             {
                 if(path.Active)
                 {
-                    if(local || distance<10_000) Surface(path,k,local || distance<2_500?1:2);
-                    int count=local?74+level*52:distance<4_200?52:12;
-                    Spindrift(path,k,count,home,landing);
+                    if(wake>0 && (local || distance<10_000)) Surface(path,k,local || distance<2_500?1:2);
+                    if(curtain>0 && (local || distance<3_600)) Sheet(path,k,home,steer,landing);
+                    if(!gpu)
+                    {
+                        int count=local?230:distance<4_200?52:12;
+                        Spindrift(path,k,count,home,landing);
+                    }
                 }
                 if(!home) Exhaust(hull,k,speed,boost);
             }
@@ -132,7 +167,7 @@ namespace Tidebreak
                 if(age>1.10f || d>62) break;
                 float contact=k<0?s.Contact.x:s.Contact.y;
                 float fade=(1-SmoothStep(0,1,InverseLerp(.10f,1.07f,age)))*(1-InverseLerp(36,59,d));
-                float a=contact*fade*SmoothStep(0,1,Clamp01(d/1.7f));
+                float a=contact*fade*SmoothStep(0,1,Clamp01(d/1.7f))*(.37f+.21f*wake);
                 float crest=1.94f+.093f*d+age*(2.6f+2*s.Drive);
                 float outer=crest+.56f+Min(2.4f,.145f*d)+1.45f*age;
                 float inner=Max(.12f,1.55f-.22f*d);
@@ -157,13 +192,55 @@ namespace Tidebreak
             }
         }
 
+        // A broken sheet rolls up from the runner before separating into finer spray.
+        // Samples are world-anchored, so the outside wall of a turn continues on its old heading.
+        void Sheet(WakePath path,int k,bool home,float steer,float landing)
+        {
+            int previous=-1;
+            int rows=4+curtain*3;
+            const int segments=4;
+            for(int j=0;j<=rows;j++)
+            {
+                float along=(float)j/rows;
+                float age=along*(home?.32f:.16f);
+                if(!path.TrySample(age,out var p)) break;
+                float contact=k<0?p.Contact.x:p.Contact.y;
+                float power=p.Drive*contact;
+                float amount=power*(.55f+.31f*curtain)*(1+k*steer*.25f+landing*.36f);
+                float crest=Sin(PI*along);
+                float lift=crest*(.38f+.72f*power)*amount;
+                float shear=Sin(p.Metres*1.82f+2*k)*.15f+Cos(p.Metres*3.44f)*.09f;
+                var origin=p.Center-travel;
+                float alpha=Clamp01(amount*crest*.66f);
+                var data=new Color32((byte)(along*255),(byte)(power*255),(byte)(k<0?23:185),(byte)(alpha*255));
+                int row=batch.Points.Count;
+                for(int i=0;i<=segments;i++)
+                {
+                    float u=i/(float)segments;
+                    float offset=1.89f+along*(.49f+.92f*p.Drive)+u*(.36f+.66f*along+shear);
+                    var point=origin+p.Across*(offset*k);
+                    point.y=.006f+u*(1.42f-.42f*u)*lift*(1+shear);
+                    batch.Vertex(point,data,Curtain+u,p.Metres);
+                }
+                if(previous>=0 && (data.a>0 || batch.Colors[previous].a>0))
+                    for(int i=0;i<segments;i++)
+                    {
+                        int l=previous+i,r=row+i;
+                        batch.Triangle(l,r,l+1); batch.Triangle(l+1,r,r+1);
+                    }
+                previous=row;
+            }
+        }
+
         // Emit from past contact points. As the hull turns, droplets keep their original outward momentum.
         void Spindrift(WakePath path,int k,int count,bool home,float landing)
         {
-            for(int i=0;i<count;i++)
+            int mistCount=count*mist/3,dropCount=count*drops/3;
+            for(int i=0;i<Max(mistCount,dropCount);i++)
             {
                 var seed=seeds[i+(k+1)*121];
                 bool mist=i%4==0;
+                if(i>=(mist?mistCount:dropCount)) continue;
                 float life=(.094f+seed.z*.154f)*(home?1.65f:1)*(mist?.73f:1);
                 float phase=Repeat(time/life+seed.w,1);
                 float age=life*phase;
@@ -203,8 +280,9 @@ namespace Tidebreak
         public void Splash(Vector3 p,float strength)
         {
             if(strength<.01f) return;
+            field?.Impact(p,strength);
             float age=1-strength;
-            for(int i=0;i<96;i++)
+            for(int i=0;i<drops*32;i++)
             {
                 var v=seeds[i];
                 float a=v.x*Tau;
@@ -219,6 +297,8 @@ namespace Tidebreak
 
         public void End()
         {
+            field?.End(time,travel,coast,showroom);
+            plume?.End();
             draw.enabled=batch.Idx.Count>0;
             if(!draw.enabled) return;
             batch.Upload(mesh,false);
@@ -228,7 +308,10 @@ namespace Tidebreak
         }
         public void Dispose()
         {
-            Object.Destroy(mesh); Object.Destroy(material);
+            field?.Dispose();
+            plume?.Dispose();
+            SeaEffects.Release(mesh);
+            SeaEffects.Release(material);
         }
     }
 }

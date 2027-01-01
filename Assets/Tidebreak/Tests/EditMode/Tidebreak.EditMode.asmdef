@@ -5,6 +5,7 @@
     "Tidebreak",
     "Unity.InputSystem",
     "Unity.InputSystem.TestFramework",
+    "Unity.RenderPipelines.Universal.Runtime",
     "Unity.RenderPipelines.Core.Runtime"
   ],
   "includePlatforms": [

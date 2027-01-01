@@ -33,9 +33,13 @@ Press **Tab** or click the [chart](Media/Chart.png) at the lower right of the ti
 
 ## Fine-tune the graphics
 
-Version 1.7.0 adds [13 graphics switches](Play.en.md#advanced-graphics) under **SETTINGS → ADVANCED**. For example, you can keep caustics and foam in the shallows while turning off water reflections. Your choices carry over when you switch between the four quality levels. Select **USE PRESET** to clear all individual choices.
+**1.8.0** adds CINEMA alongside LOW, MEDIUM, HIGH and ULTRA. Open **SETTINGS → ADVANCED** for [60 choices in seven groups](Play.en.md#advanced-graphics). Try heavy rain at Jade Falls, keep shore foam and cloud shadows, then lower rainfall near the camera for a clearer view of the next gate.
 
-Dynamic resolution is on by default on Mac and in browsers. It adjusts the internal render scale under load while preserving window size and race speed.
+Use `[` or `]` to change groups, **↑ ↓** to select a setting and **← →** to adjust it. Yellow dots mark manual choices that survive preset changes. **RESET ALL** clears them across every group. The game still reads the 13 switches from 1.7.0.
+
+Click a setting name or press **I** or **Y** on a controller to see what it does. Inside the guide, use **← →** to change the value and **↑ ↓** or **Previous / Next** to browse. Use Back to return.
+
+Dynamic resolution defaults to on for Mac and Web. Windows players can enable it manually. Press **F3** to check the GPU model, render scale and frame times. See [rendering features and platform support](Graphics.en.md) for device-specific alternatives.
 
 ## Touch controls
 
@@ -64,6 +68,8 @@ Four sites per lap offer up to eight stamps in a race. Press **Tab** to check yo
 [View the bilingual HUD samples](Media/Venues.png). Each diagram uses the first event site on its course. The dashed line suggests one way through.
 
 ## Inside the hangar
+
+In the desktop hangar, frame the boat and press **F9** to take a still. You can keep rotating the boat while it renders. Press **F9** again to cancel. Completed PNGs go to `Hangar` inside the game’s persistent data directory.
 
 In 1.6.3, the large boat number in the upper left of the hangar has sharper curves and diagonals on high-resolution displays. No changes to your graphics settings are needed.
 
@@ -114,7 +120,7 @@ Steer with A and D, accelerate with W and brake with S. Hold Shift to boost and 
 
 Since 1.6.1, desktop players can press **F11** or use the fullscreen control on the home screen or in settings. Borderless fullscreen uses the current desktop resolution of the display containing the window. Exiting on the same display restores the previous window size where possible.
 
-The detailed **F3** overlay shows output dimensions under `SCREEN` and the internal render scale under `RENDER`. Four presets change render scale, reflection size, sampling and spray density. Physics advances at 120 Hz regardless of graphics choices. The desktop frame cap follows the refresh rate of the display containing the window. Lower caps and V-sync are available. Windows and Mac players check [HDR output](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/post-processing/hdr-output.html) availability. Browsers use SDR.
+The detailed **F3** overlay shows output dimensions under `SCREEN` and the internal render scale under `RENDER`. Five presets change render scale, reflection size, sampling and spray density. Physics advances at 120 Hz regardless of graphics choices. The desktop frame cap follows the refresh rate of the display containing the window. Lower caps and V-sync are available. Windows and Mac players check [HDR output](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/post-processing/hdr-output.html) availability. Browsers use SDR.
 
 ## Platforms
 

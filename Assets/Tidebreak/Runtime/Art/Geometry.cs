@@ -170,7 +170,8 @@ namespace Tidebreak
             draw.shadowCastingMode=solid?ShadowCastingMode.On:ShadowCastingMode.Off;
             draw.receiveShadows=solid;
             draw.lightProbeUsage=LightProbeUsage.Off; draw.reflectionProbeUsage=ReflectionProbeUsage.Off;
-            draw.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
+            draw.motionVectorGenerationMode=material && material.name=="Lacquer"?
+                MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera;
             return draw;
         }
         public static Material Material(string key)=>new Material(Resources.Load<Shader>(key)) {name=key};

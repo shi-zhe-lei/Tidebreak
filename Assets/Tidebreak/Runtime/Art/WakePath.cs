@@ -62,6 +62,18 @@ namespace Tidebreak
         /// <summary>Read backwards from the last completed tick, independent of display refresh rate.</summary>
         internal Point Tick(int back)=>history[(latest-back+Capacity)%Capacity];
 
+        /// <summary>15 poses at 32 Hz cover the longest spray flight. Missing history carries zero contact.</summary>
+        internal void SpraySamples(Vector3 travel,Vector4[] positions,Vector4[] contacts)
+        {
+            for(int i=0;i<positions.Length;i++)
+            {
+                bool valid=TrySample(i/32f,out var p);
+                if(!valid && Count>0) p=Tick(Count-1);
+                positions[i]=new Vector4(p.Center.x-travel.x,p.Center.z-travel.z,p.Across.x,p.Across.z);
+                contacts[i]=valid?new Vector4(p.Contact.x,p.Contact.y,p.Drive,1):Vector4.zero;
+            }
+        }
+
         /// <summary>Airborne droplets originate from the contact at emission time, including on a bend.</summary>
         public bool TrySample(float age,out Point point)
         {

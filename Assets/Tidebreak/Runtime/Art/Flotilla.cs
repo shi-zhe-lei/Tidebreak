@@ -120,8 +120,12 @@ namespace Tidebreak
 
         void Select(int i,int skin)
         {
-            var shell=i==local?rig.Hull(skin):hulls[skin];
-            if(filters[i].sharedMesh!=shell) filters[i].sharedMesh=shell;
+            // Remote mesh selection follows Chase, once the current camera and field of view are known.
+            if(i==local)
+            {
+                var shell=rig.Hull(skin);
+                if(filters[i].sharedMesh!=shell) filters[i].sharedMesh=shell;
+            }
             ships[i].enabled=true;
         }
 
@@ -209,6 +213,7 @@ namespace Tidebreak
             }
             else lens.transform.SetPositionAndRotation(V(0,2.72f+Sin(t*.814f)*.127f,-depth),
                 Quaternion.Euler(2.48f+tall*3.05f,0,settings.LessMotion?0:-1.6f));
+            spray.Configure(settings,coast);
             if(!settings.LessMotion && !hangar)
             {
                 spray.Begin(t,settings.Quality,displayCurrent);
@@ -216,7 +221,9 @@ namespace Tidebreak
             }
             else spray.Begin(t,settings.Quality);
             spray.End();
-            rig.Pose(ships[0],t,hangar?0:58,0,0,settings.LessMotion,fine:settings.Enabled(Effect.Hull),lens:lens);
+            rig.Fleet(ships,filters,hulls,null,local,lens,settings);
+            rig.Pose(ships[0],t,hangar?0:58,0,0,settings.LessMotion,fine:settings.Enabled(Effect.Hull),
+                lens:lens,options:settings,reset:hangar);
             ocean.Frame(t,hull,0,hangar?0:58,0,displayCurrent,hangar);
         }
 
@@ -421,6 +428,7 @@ namespace Tidebreak
 
         void DrawWake(float time,Pilot p,Pilot[] pilots,bool inside=false,Quaternion? waterPose=null)
         {
+            spray.Configure(settings,coast);
             spray.Begin(time,settings.Quality);
             foreach(var pilot in pilots)
             {
@@ -431,7 +439,9 @@ namespace Tidebreak
             }
             if(landing>0) spray.Splash(splashPoint,landing);
             spray.End();
-            rig.Pose(ships[p.Id],time,p.V,p.Steer,boost,settings.LessMotion,inside,p.Energy,settings.Enabled(Effect.Hull),lens);
+            rig.Fleet(ships,filters,hulls,pilots,local,lens,settings);
+            rig.Pose(ships[p.Id],time,p.V,p.Steer,boost,settings.LessMotion,inside,p.Energy,
+                settings.Enabled(Effect.Hull),lens,settings,p,landing,impact,initial);
             ocean.Frame(time,ships[p.Id].transform,visualH[p.Id],p.V,boost);
             initial=false;
         }

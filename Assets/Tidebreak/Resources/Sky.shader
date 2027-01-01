@@ -11,6 +11,7 @@ Shader "Tidebreak/Sky"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 3.0
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #include "../Shaders/Tide.hlsl"
 
             float4 _Weather; // x weather tier (0 off), y motion, z upper sky detail
@@ -89,21 +90,21 @@ Shader "Tidebreak/Sky"
                     float height=h-fold;
                     float curtain=smoothstep(-.024,.016,height)*exp(-max(0,height)*10);
                     float3 tint=lerp(float3(.08,1,.76),float3(.59,.29,1),saturate(height*7));
-                    sky+=tint*curtain*(.12+.47*light)*horizon;
+                    sky+=tint*curtain*(.12+.47*light)*horizon*_WeatherFlow.w;
                 }
                 else if(scene<3.5)
                 {
                     float fog=1-smoothstep(.045,.18+.075*gust,h);
-                    sky=lerp(sky,float3(1,.84,.69),fog*(.24+.44*gust)*horizon);
+                    sky=lerp(sky,float3(1,.84,.69),fog*(.24+.44*gust)*horizon*_Climate.z);
                     float drizzle=light*gust*(1-smoothstep(.105,.29,h))*horizon;
-                    sky=lerp(sky,float3(.64,.75,.81),drizzle*.32);
+                    sky=lerp(sky,float3(.64,.75,.81),drizzle*.32*_Climate.y);
                     bank=lerp(bank,float3(.61,.68,.74),.29*gust);
                 }
                 else if(scene<4.5)
                 {
                     // Rain falls from broken cloud, with turquoise light in the gaps.
                     float shower=gust*(.48+.52*light)*(1-smoothstep(.13,.34,h))*horizon;
-                    sky=lerp(sky,float3(.22,.53,.59),shower*.55);
+                    sky=lerp(sky,float3(.22,.53,.59),shower*.55*_Climate.y);
                     sky+=float3(.12,.16,.08)*(1-gust)*light*horizon;
                     bank=lerp(bank,float3(.27,.57,.63),gust*.42);
                 }
@@ -116,11 +117,61 @@ Shader "Tidebreak/Sky"
                 }
             }
 
+            // Bounded front-to-back integration in world space, shared by both cameras.
+            float3 cloudDeck(float3 sky,float3 ray,float3 baseColor,float3 rim,float halo)
+            {
+                float tier=_WorldSpaceCameraPos.y<-.1?1:_AirTiers.x;
+                int count=tier>2.5?12:tier>1.5?8:5;
+                float3 eye=_WorldSpaceCameraPos.xyz;
+                float elevation=max(.065,ray.y);
+                float2 slope=ray.xz/elevation;
+                float mip=1.9*(1-smoothstep(.08,.35,elevation));
+                float depth=4.3*rsqrt(elevation)/count;
+                float3 shadowColor=baseColor*(.94-.22*_Climate.y);
+                float3 cloudLight=rim*(1-.19*_Climate.y);
+                float3 sum=0;
+                float transmission=1;
+                [loop] for(int j=0;j<count;j++)
+                {
+                    float layer=(j+.5)/count;
+                    float2 p=eye.xz+slope*(110+layer*76-eye.y);
+                    float density=tideDensity(p,layer,mip,tier);
+                    float shade=density;
+                    UNITY_BRANCH if(tier>1.5)
+                        shade=tideDensity(p+_SunVector.xz*31,layer+_SunVector.y*.41,mip+1,1);
+                    UNITY_BRANCH if(tier>2.5)
+                        shade=lerp(shade,tideDensity(p+_SunVector.xz*61,layer+_SunVector.y*.8,mip+1,1),.34);
+                    float key=saturate(.19+layer*.76-shade*.45+halo*.36);
+                    float3 lit=lerp(shadowColor,cloudLight,key);
+                    lit+=_SunTint.rgb*halo*(1-shade)*.42;
+                    float opacity=1-exp(-depth*density);
+                    sum+=transmission*opacity*lit;
+                    transmission*=1-opacity;
+                }
+                return lerp(sky,sky*transmission+sum,smoothstep(.025,.12,ray.y));
+            }
+
+            // Local discharge below the cloud base. The clock supplies one gradual pulse per storm interval.
+            float3 lightning(float3 sky,float az,float h,float t)
+            {
+                float seed=floor((t+_Motion.w*2)/15);
+                float x=(az-.5)*6.283185+.37*sin(seed*7.24+1);
+                float2 uv=float2(h*2.4,seed*.27);
+                float2 forks=tex2Dlod(_BreakNoise,float4(uv,0,1)).rg-.5;
+                float bend=x+.044*forks.r+.021*forks.g+.23*(h-.14);
+                float stroke=1-smoothstep(.0004,.00265,abs(bend));
+                float branch=1-smoothstep(.0003,.002,abs(bend+.52*(h-.17)+forks.g*.009));
+                stroke+=branch*.65*smoothstep(.069,.13,h)*(1-smoothstep(.155,.17,h));
+                stroke*=smoothstep(.015,.067,h)*(1-smoothstep(.184,.26,h));
+                float glow=exp(-21*abs(bend)-9*abs(h-.20));
+                return sky+float3(.72,.86,1)*_Climate.w*(stroke*.82+glow*.49);
+            }
+
             float4 frag(Vary i):SV_Target
             {
                 float3 d=normalize(i.d);
                 float3 c=skyColor(d);
-                float t=_Motion.x*saturate(_Weather.y);
+                float t=_WeatherWind.w;
                 float az=atan2(d.x,d.z)*.159154943+.5;
                 float h=max(d.y,0);
                 float sun=dot(d,_SunVector.xyz);
@@ -128,7 +179,10 @@ Shader "Tidebreak/Sky"
                 float docks=1-step(.5,abs(_Motion.w-3));
                 float sunset=1-step(.5,abs(_Motion.w-1))+.42*docks;
                 float city=step(4.5,_Motion.w);
-                float night=polar+city;
+                float aurora=lerp(polar,_WeatherFlow.w,_FrontDetail.z);
+                float night=max(aurora,polar+city);
+                float3 polarSky=lerp(float3(.27,.45,.68),float3(.02,.064,.18),smoothstep(.0,.40,h));
+                c=lerp(c,polarSky,_WeatherFlow.w*(1-polar));
                 float sunEdge=distance(d,_SunVector.xyz);
                 float r=.042+.061*sunset+.015*night;
                 float halo=pow(saturate(sun),28);
@@ -148,14 +202,14 @@ Shader "Tidebreak/Sky"
                         points+=stars(float2(az*483,h*87)+.31,pixel*.5)*.63;
                     c+=points*smoothstep(.08,.4,h)*(1-halo);
                 }
-                if(polar>.5)
+                if(aurora>.001)
                 {
                     float2 bandUV=float2(az*6,t*.005);
                     float v=bankNoise(bandUV*.5).r;
                     float wave=.26+v*.17+.094*sin(az*25.13274+t*.16);
                     float flare=bankNoise(bandUV*float2(6,1)+h*.12).g;
                     float ribbon=smoothstep(wave-.03,wave+.024,h)*exp(-max(0,h-wave)*5.6);
-                    c+=lerp(float3(.15,.98,.72),float3(.50,.26,1),saturate((h-wave)*4))*ribbon*(.18+.55*flare);
+                    c+=lerp(float3(.15,.98,.72),float3(.50,.26,1),saturate((h-wave)*4))*ribbon*(.18+.55*flare)*aurora;
                 }
 
                 float2 st=float2(az*4+t*.0012,h*.88);
@@ -190,8 +244,16 @@ Shader "Tidebreak/Sky"
                     cumulus+=edge*relief*(.42-.17*night);
                 }
                 if(_Weather.x>.5) weather(d,az,h,t,halo,c,cumulus);
+                float front=saturate(.72*_Climate.x+.31*_Climate.y);
+                float3 overcast=lerp(float3(.59,.69,.774),float3(.125,.17,.29),night);
+                c=lerp(c,overcast,front*(.21+.34*_Climate.y));
+                cumulus=lerp(cumulus,overcast,front*.43);
+                cover*=1-.67*step(.5,_AirTiers.x)*smoothstep(.025,.14,h);
                 c=lerp(c,cumulus,mist*.24*(1-night*.6));
                 c=lerp(c,cumulus,cover*(1-.5*night));
+                UNITY_BRANCH if(_AirTiers.x>.5 && d.y>.025) c=cloudDeck(c,d,darkBase,edge,halo);
+                UNITY_BRANCH if(_Climate.w>.001) c=lightning(c,az,h,t);
+                if(d.y>-.02) c=tideAirVolume(c,d,1000);
                 return float4(toLight(c),1);
             }
             ENDHLSL

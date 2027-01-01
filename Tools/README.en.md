@@ -50,13 +50,22 @@ python Tools/web.py Builds/Web Builds/Windows/Web --offline Builds/Tidebreak-Off
 
 ## Check graphics and capture a preview
 
-Version 1.7.0 can [render offscreen previews of several courses and advanced settings](../Assets/Tidebreak/Tests/README.en.md). Set `TIDEBREAK_SAMPLE_GRAPHICS` to a full PNG output path, run EditMode with graphics enabled and unset it afterwards. To compare fixed scales, select **USE PRESET**, turn off dynamic resolution and record `SCREEN` and `RENDER` in the detailed F3 overlay.
+Presets 0–4 map to LOW, MEDIUM, HIGH, ULTRA and CINEMA. Run CINEMA first, then override individual settings with `-tidefx`. Separate [Effect names](../Assets/Tidebreak/Runtime/Interface/GraphicsOptions.cs) with commas. The second run below sets wet surfaces to high and wear to low. Benchmarks default to a fixed scale. Add `Adaptive=1` to test dynamic scaling. The offscreen `-tideseconds` range is 12 to 120 seconds. Check the settings hints and the F3 overlay. Record GPU model, graphics API, internal scale, target FPS and effective modes. See [graphics support](../Graphics.en.md) for platform differences.
+
+```sh
+Builds/Windows/Tidebreak.exe -batchmode -tidebench 4 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile Builds/Cinema.log
+Builds/Windows/Tidebreak.exe -batchmode -tidebench 4 -tidefx "Wet=3,Wear=1" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile Builds/Wet.log
+```
+
+Use `Builds/Windows/Tidebreak.exe -batchmode -tidephoto 1 -logFile Builds/Photo.log` for a desktop photo check. This writes an image with a 384-pixel long edge and two samples per pixel. Look for `TIDEBREAK_PHOTO verified`. Check full-size capture with `-tidephoto full` and cancellation separately with F9.
+
+Version 1.7.0 can [render offscreen previews of several courses and advanced settings](../Assets/Tidebreak/Tests/README.en.md). Set `TIDEBREAK_SAMPLE_GRAPHICS` to a full PNG output path, run EditMode with graphics enabled and unset it afterwards. To compare fixed scales, select **RESET ALL**, turn off dynamic resolution and record `SCREEN` and `RENDER` in the detailed F3 overlay.
 
 Starting with 1.6.5, you can [export a touch control preview](../Assets/Tidebreak/Tests/README.en.md) in the editor. On a multitouch device, check how the vertical slider responds while steering and jumping.
 
 In 1.6.4, [export wake samples](../Assets/Tidebreak/Tests/README.en.md) in the editor to compare spray in consecutive frames and inspect a turn and two boats at night.
 
-These examples require a graphics device. `-tidecapture` renders each screen to a PNG. `-tidebench` takes a preset from 0 to 3, warms up the renderer and times about 12 seconds with a GPU readback every fourth frame. This measures offscreen rendering. Screen refresh, compositing and presentation latency need separate measurements.
+These examples require a graphics device. `-tidecapture` renders each screen to a PNG. In 1.8.0, `-tidebench` takes a preset from 0 to 4, warms up the renderer and times about 12 seconds with a GPU readback every fourth frame. This measures offscreen rendering. Screen refresh, compositing and presentation latency need separate measurements.
 
 ```sh
 Builds/Windows/Tidebreak.exe -batchmode -tidecapture Builds/Views -screen-fullscreen 0 -screen-width 1440 -screen-height 900 -logFile Builds/Views.log

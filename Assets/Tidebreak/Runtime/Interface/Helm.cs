@@ -10,7 +10,8 @@ namespace Tidebreak
     {
         public Vector2 Point;
         public float Drag;
-        public bool Click,Touch,PadCursor,Held;
+        public int GroupStep;
+        public bool Info,Click,Touch,PadCursor,Held;
         public Controls Control;
         public bool Accept,Back,Left,Right,Up,Down,Tab,Pause,Jump,Camera,Auto,Sound,Stats,Expand,Replay,Ghost;
 
@@ -23,6 +24,8 @@ namespace Tidebreak
             var pad=Gamepad.current;
             var k=Keyboard.current;
             Drag=0;Click=Held=false;
+            GroupStep=k!=null && k.leftBracketKey.wasPressedThisFrame || pad!=null && pad.leftShoulder.wasPressedThisFrame?-1:
+                k!=null && k.rightBracketKey.wasPressedThisFrame || pad!=null && pad.buttonWest.wasPressedThisFrame?1:0;
             if(mouse!=null)
             {
                 Click=mouse.leftButton.wasPressedThisFrame;
@@ -79,6 +82,7 @@ namespace Tidebreak
             Up=k!=null && k.upArrowKey.wasPressedThisFrame || pad!=null && pad.dpad.up.wasPressedThisFrame;
             Down=k!=null && k.downArrowKey.wasPressedThisFrame || pad!=null && pad.dpad.down.wasPressedThisFrame;
             Tab=k!=null && k.tabKey.wasPressedThisFrame || pad!=null && pad.rightShoulder.wasPressedThisFrame;
+            Info=k!=null && k.iKey.wasPressedThisFrame || pad!=null && pad.buttonNorth.wasPressedThisFrame;
             Camera=k!=null && k.cKey.wasPressedThisFrame || pad!=null && pad.buttonNorth.wasPressedThisFrame;
             Auto=k!=null && k.pKey.wasPressedThisFrame || pad!=null && pad.leftShoulder.wasPressedThisFrame;
             Ghost=k!=null && k.gKey.wasPressedThisFrame && !k.ctrlKey.isPressed && !k.leftMetaKey.isPressed;

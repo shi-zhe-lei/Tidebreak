@@ -1,0 +1,75 @@
+# Tidebreak 1.8.0 graphics guide
+
+[简体中文](Graphics.md) · [Pilot guide](Play.en.md)
+
+In **Settings → Advanced**, select a name or press **I / gamepad Y**. The guide describes the visual change, when to use it and its approximate performance cost. Left and right change the level and update the explanation. Up and down browse adjacent entries. Back returns to the same row. Check **F3** for measured performance.
+
+- Low, Medium, High, Ultra and Cinema supply defaults. Yellow dots mark choices that carry across all five presets. **Reset all** returns all 60 controls across seven groups to the current preset. The original 13 settings from 1.7 still load.
+- Start with Medium or High. Keep the native HUD and try reducing reflections, volume clouds or shadows first. Cinema increases the render scale and enables additional screen effects for the hangar, close views and replays. Motion blur, depth of field and lightning still require explicit selection.
+- Race simulation runs at 120 Hz. Weather, visual waves, wear and camera effects leave LAN rules, ghost data and replay trajectories unchanged. Droplets and exposure use short histories, so seeking may change their appearance.
+
+## Lighting, shadows and reflections
+
+| Control | Behaviour |
+| --- | --- |
+| Bounce light | Approximate directional sun or moon, sky fill and light from the sea. Boats, bridges and buildings cast directional shadows on water and geometry. |
+| Shadow maps | 1024, 2048 or 4096 atlas, one to four cascades and a 30, 50, 95 or 145 metre range. PCF filters edges. Direct3D PCSS estimates blockers with eight samples and varies the filter radius. Other APIs use PCF. Thin rails and cascade boundaries may shimmer. |
+| Contact, occlusion and indirect light | Reconstruct visible geometry from depth and trace short contact rays. Low and medium use SSAO. High estimates the horizon in eight directions with three radii, a simplified alternative to full GTAO. Screen GI samples neighbouring colours to approximate one bounce. |
+| Reflections and probes | The planar camera is capped at 480, 832 or 1280 pixels wide and refreshes every one to four frames. Local cube probes use 64, 128 or 256 pixel faces, update one face at a time and swap after all six are complete. Without texture copy support, shading falls back to sky and sea colours. |
+| Screen rays | March 9, 15 or 24 steps with three binary refinements, biased towards horizontal wet surfaces. Edges, distant or missed rays retain the existing reflection. Without a material buffer a deck may look wet. Offscreen objects rely on mirrors and probes. |
+
+Routes are assembled at runtime and weather changes continuously. There are no baked lightmaps, separate diffuse probe grid or full scene dynamic GI. The custom URP materials have no real-time hardware ray tracing passes for reflections, shadows, occlusion, GI or denoising. An HDRP port would require new water, material and multi-camera implementations. The F9 still renderer is independent.
+
+## Water, spray and lens droplets
+
+- The wind field uses a seeded Phillips spectrum, course winds and sea state. A CPU two-dimensional inverse FFT produces slopes, height and curvature. A 20 m tile uses 32², 32² or 64² samples at up to 24, 36 or 48 Hz. The original race waves remain when disabled.
+- Ripples, procedural caustics, crest and shore foam, transmission and refraction have separate controls. Desktop refraction traces the transmitted direction through the actual opaque colour and depth, with distance-dependent absorption. Windows, droplets and objects outside the image cannot be recovered from this buffer. Web uses a procedural approximation.
+- The local wave equation runs at 30 steps per second on a 64², 96² or 128² grid following the player. Nearby hulls and landings inject disturbances into the same grid. Medium and High sample the banks for approximate reflections. Small posts can be missed. This is a local surface solver without full three-dimensional fluid simulation.
+- Wake, mist, splash and side spray are independent. GPU spray uses a reusable mesh and 15 emitter poses to compute trajectories in the vertex shader. CPU code tracks contact and builds foam ribbons. Rival spray can cross the lens. Lens wetness estimates rain, speed, boost and landing impacts without per-droplet collision tests.
+
+## Hull, materials and wet surfaces
+
+- **Hull detail** controls close-up fittings and the mesh transition on rival boats. The local craft has moving pushrods, thrust collars and inspection parts. Rods and collars appear within about 17 metres at medium and 24 metres at high. Rivals transition between two meshes based on distance and field of view.
+- **PBR finish** blends the [hull paint](Assets/Tidebreak/Resources/Lacquer.shader) with physically based highlights at close range. Atlases supply colour, normals, roughness, metallic and occlusion data. The shader combines a GGX distribution with a Fresnel approximation and fades fine detail between 15 and 38 metres. Base paint and simple reflections remain when disabled.
+- **Wet surface** responds to speed, height above water and landing impact. Medium and high add close-up beads. **Glass drops** controls canopy droplets separately, with a clearer central view from the cockpit. Impacts can trigger local scuffs, shallow dents, peripheral cracks and short smoke plumes. These visual effects leave collision shapes, handling and timing unchanged. Water film and fractures use texture and procedural approximations.
+
+## Sky, weather and wind
+
+Under **DISPLAY → WEATHER**, choose OFF, AUTO, SUN, CLOUD, RAIN, HEAVY, FOG, THUNDER, STORM or AURORA. Each course cycles through four fronts in AUTO, holding for 32 seconds and blending into the next for 13. [Wind direction and drift](Assets/Tidebreak/Runtime/Art/Atmosphere.cs) drive clouds, nearby rain and surface ripples together. The waves used by race physics stay unchanged.
+
+| Sky controls | Implementation and limits |
+| --- | --- |
+| Volume cloud, cloud shade | View rays take 5, 8 or 12 steps through a layer from 110 to 186 metres. Height-dependent 2D noise forms the volume. The mirror camera uses at most 5 steps. Cloud shade uses 1, 2 or 3 samples towards the main light. |
+| Scattering | The sky and halo approximate Rayleigh wavelength dependence and a forward scattering phase function for Mie scattering. |
+| Light shafts, fog | Each takes 2, 4 or 6 steps up to the visible surface, with a maximum integration length of 270 metres. Shafts account for clouds and also sample the directional shadow map when real-time shadows are on. |
+| Rainfall, lightning | The three tiers submit 600, 1,360 or 2,640 streaks. Weather and scene depth determine visibility. THUNDER and STORM can produce localized flashes. Lightning defaults to off and reduced motion suppresses it. The hangar hides nearby rain and flashes. |
+
+Finite sampling gives coarser cloud edges and shadows at low settings. Check appearance, nearby rain density and frame times on each target device.
+
+## Offline hangar stills
+
+In a Windows or Mac desktop build, press **F9** in the hangar to freeze the current view and visible craft. Press it again to cancel. Completed PNGs appear in the `Hangar` folder inside the game's persistent data directory. The default long edge is 1,280 pixels at the current aspect ratio, with 12 samples per pixel.
+
+The [CPU path tracer](Assets/Tidebreak/Runtime/Art/HangarPhoto.cs) builds a triangle bounding volume hierarchy in the background and traces up to four bounces. It models sun occlusion, diffuse bounce, painted and metallic reflections and thin glass transmission. The still uses vertex colours and material IDs, with an analytic ocean and sky. Coastline, interface, detailed real-time textures and screen post-processing are excluded. Two denoising steps use the first surface colour, normal, material and depth to preserve edges. Complex reflections can still show noise. This feature is unavailable in browsers.
+
+The [small capture check](Tools/README.en.md) uses `-tidephoto 1` with a 384-pixel long edge and two samples per pixel. Use `-tidephoto full` to time the default resolution and sample count. Cancellation and Mac output still require separate checks.
+
+## HDR and camera effects
+
+F3 **URP / DISPLAY** distinguishes internal dynamic range from active display output. The operating system, adapter, current window and display all matter. Offscreen captures are SDR. Peak and paper white apply during HDR output, which still requires a display transform even with artistic tonemapping off. The native HUD draws after scene scaling and optics and uses the display gamut and paper white in HDR. Turning it off includes UI in scene processing.
+
+Optics include bloom, a generated colour lookup strip, Neutral or ACES mapping, motion blur, far depth of field, chromatic aberration, film grain, vignette, distortion and sharpening. Exposure meters 48, 96 or 192 samples and blends the previous frame's estimate. Solar flare checks projected sun visibility and depth. Reduced motion suppresses flare, motion blur and lightning. Jet heat samples the opaque scene. Inactive optional full-screen effects skip the corresponding passes.
+
+## Resolution, hardware and performance
+
+| Control | Selection and fallback |
+| --- | --- |
+| Anti-aliasing | MSAA 2×, 4× or 8× falls back to supported samples. FXAA is light and SMAA preserves more edge detail. TAA uses history and motion vectors. Fast transparent spray may leave trails. SSAA renders at 150%. |
+| Upscaling | FSR 1 is spatial. STP, FSR 2, DLSS and native-resolution DLAA take over anti-aliasing. The last three use Windows Direct3D 12 engine plug-ins with feature detection. Unsupported combinations use ordinary scaling while retaining the preference. F3 shows the mode. |
+| Dynamic scale | Auto targets 60. Select 30, 45, 60, 90, 120 or follow the cap, bounded by the current monitor and frame limit. Sustained pressure lowers resolution and recovery is gradual. SSAA and fixed-size upscale modes pause adaptive scaling. |
+| Mac | New profiles consider processor, reported graphics memory and pixel count. A pixel budget limits dense displays. High uses a lighter water grid, less frequent reflections and reduced shadow cost. Saved choices take precedence. The Universal build targets Apple silicon and Intel. No physical Mac was available. |
+| Browser | Skips desktop post-processing, screen lighting, probes and vendor upscalers. Keeps basic lighting, lightweight highlights and available MSAA. Uses browser timing, SDR and touch input. |
+
+The game keeps SRP batching, merged venue geometry, distance culling, on-demand course creation and hull LOD. There is no baked course occlusion, wholesale GPU-driven rendering, instancing conversion, hardware tessellation or full asynchronous loading pipeline. Merged meshes already share submission costs. Additional buffers and subdivision require measured benefits. STP itself uses compute. The project has no validated integration for FSR 3, XeSS, MetalFX, frame generation, AI interpolation or ray reconstruction. The menu omits unavailable integrations. FPS counts game frames only.
+
+See [test instructions](Assets/Tidebreak/Tests/README.en.md). Batch results include offscreen rendering and periodic readback. They cannot predict presented desktop FPS. Missing GPU timings remain unavailable.

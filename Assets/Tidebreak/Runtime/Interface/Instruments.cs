@@ -277,7 +277,7 @@ namespace Tidebreak
             float left=playing?x:W-258;
             float width=full?240:133;
             if(!playing && !full) left=W-151;
-            int height=full?267:43;
+            int height=full?290:43;
 #if !UNITY_WEBGL || UNITY_EDITOR
             if(full) height+=23;
 #endif
@@ -301,16 +301,17 @@ namespace Tidebreak
             Pair(2,"SCREEN",$"{Screen.width} × {Screen.height}");
             Pair(3,"RENDER",$"{horizon.RenderScale*100:F0}%  /  "+Preset(options.Quality));
             Pair(4,"URP / DISPLAY",horizon.HdrInternal ?
-                (Horizon.HdrActive?"HDR / HDR":"HDR / SDR"):"-- / SDR");
+                (horizon.OutputHdr?"HDR / HDR":"HDR / SDR"):"-- / SDR");
             Pair(5,"UNITY MEM",performance.Memory>0?performance.Memory+" MB":"--");
             Pair(6,ping>=0?"LAN RTT":"CLOCK",ping>=0?ping+" ms":"120 Hz");
             Pair(7,"API",SystemInfo.graphicsDeviceType.ToString());
+            Pair(8,"AA / UPSCALE",horizon.Mode);
 #if !UNITY_WEBGL || UNITY_EDITOR
-            Pair(8,"HZ / CAP",options.Refresh>0?$"{options.Refresh} Hz / {options.FrameCap} FPS":"--");
+            Pair(9,"HZ / CAP",options.Refresh>0?$"{options.Refresh} Hz / {options.FrameCap} FPS":"--");
 #endif
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
             var display=WindowsDisplay.Current;
-            Pair(9,"WINDOWS",display.Output==WindowsDisplay.Mode.Unknown?"--":
+            Pair(10,"WINDOWS",display.Output==WindowsDisplay.Mode.Unknown?"--":
                 (display.Output==WindowsDisplay.Mode.Hdr?"HDR":"SDR")+"  /  "+display.Bits+" BIT");
 #endif
         }

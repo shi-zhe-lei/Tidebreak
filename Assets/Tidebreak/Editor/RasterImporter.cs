@@ -12,7 +12,9 @@ namespace Tidebreak.Tools
             var imp=(TextureImporter)assetImporter;
             imp.textureCompression=TextureImporterCompression.Uncompressed;
             imp.sRGBTexture=assetPath.EndsWith("/Icon.png") || assetPath.EndsWith("/Coasts.png");
-            imp.wrapMode=assetPath.EndsWith("Roughness.png") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+            bool tiled=assetPath.EndsWith("/Roughness.png") || assetPath.Contains("/Laminate") ||
+                assetPath.EndsWith("/SprayFilm.png");
+            imp.wrapMode=tiled?TextureWrapMode.Repeat:TextureWrapMode.Clamp;
             imp.filterMode=FilterMode.Trilinear;
             imp.alphaSource=TextureImporterAlphaSource.FromInput;
             imp.mipmapEnabled=true;

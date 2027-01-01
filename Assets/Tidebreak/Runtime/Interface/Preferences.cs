@@ -49,6 +49,13 @@ namespace Tidebreak
         public static Preferences Load()
         {
             var p=new Preferences();
+            if(Mac)
+            {
+                long pixels=(long)Screen.width*Screen.height;
+                bool intel=SystemInfo.processorType.Contains("Intel");
+                bool limited=SystemInfo.graphicsMemorySize>0 && SystemInfo.graphicsMemorySize<3_072;
+                p.Quality=(intel || limited) && pixels>4_500_000?0:intel || limited || pixels>7_000_000?1:2;
+            }
             if(PlayerPrefs.HasKey(Key))
             {
                 try { JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(Key),p); }
@@ -56,7 +63,8 @@ namespace Tidebreak
             }
             if(p.BestStamps==null || p.BestStamps.Length!=CourseSpec.Count) Array.Resize(ref p.BestStamps,CourseSpec.Count);
             for(int i=0;i<p.BestStamps.Length;i++) p.BestStamps[i]=Clamp(p.BestStamps[i],0,CourseChallenge.Total);
-            p.Limit=Clamp(p.Limit,0,FollowScreen); p.Quality=Clamp(p.Quality,0,3);
+            p.Limit=Clamp(p.Limit,0,FollowScreen); p.Quality=Clamp(p.Quality,0,Presets-1);
+            p.ValidateGraphics();
             p.Course=Clamp(p.Course,0,CourseSpec.Count-1); p.Class=Clamp(p.Class,0,2); p.Event=Clamp(p.Event,0,2);
             p.Skin=Clamp(p.Skin,0,5); p.Stats=Clamp(p.Stats,0,2); p.View=Clamp(p.View,0,3);
             p.Language=Clamp(p.Language,0,1); p.Music=Clamp(p.Music,0,10);p.Fx=Clamp(p.Fx,0,10);

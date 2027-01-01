@@ -3,56 +3,121 @@ using static UnityEngine.Mathf;
 
 namespace Tidebreak
 {
-    // Ordinals are persisted as bits. Append choices here rather than renumbering saves.
+    // The first thirteen IDs read 1.7 bit masks. Further levels use an append-only integer table.
     internal enum Effect
     {
-        Light,Shadows,Bloom,Antialias,Waves,Transparency,Foam,Reflection,Hull,Finish,Sky,Weather,Adaptive,Count
+        Light,Shadows,Bloom,Antialias,Waves,Transparency,Foam,Reflection,Hull,
+        Finish,Sky,Weather,Adaptive,Upscale,Scale,NativeHud,Target,Cadence,
+        Cascades,Range,Soft,Contact,Occlusion,Indirect,SSR,Probe,Caustics,
+        Refraction,ShoreFoam,OceanFFT,WaterInteraction,Wake,Mist,Droplets,SprayCurtain,GpuSpray,
+        LensDrops,GlassDrops,Wet,Wear,Smoke,Heat,Motion,Depth,Flare,
+        Clouds,CloudShadow,Scattering,Beams,Fog,Rain,Lightning,Exposure,Grade,
+        Tone,Fringe,Grain,Vignette,Distort,Sharpen,Count
     }
 
     internal sealed partial class Preferences
     {
-        // Zeroed fields in an older profile mean "follow the preset" for every setting.
         public int GraphicsOverrides,GraphicsValues;
+        // Zero follows the preset. One explicitly disables an effect.
+        public int[] GraphicsLevels=new int[(int)Effect.Count];
         internal static bool Web=>Application.platform==RuntimePlatform.WebGLPlayer;
         internal static bool Mac=>Application.platform==RuntimePlatform.OSXPlayer;
+        internal const int Presets=5;
+        static readonly int[] limits={1,3,3,7,3,1,3,3,3,3,1,9,1,5,5,1,6,3,3,3,2,3,3,3,3,3,3,3,1,3,3,3,3,3,3,1,3,1,3,1,1,1,3,3,3,3,3,3,3,3,3,1,3,3,2,3,3,3,3,3};
+        internal static int MaxLevel(Effect e)=>(uint)e<(uint)Effect.Count?limits[(int)e]:0;
 
-        internal static bool DefaultEffect(Effect effect,int quality,bool web,bool mac)
+        internal static bool DefaultEffect(Effect effect,int quality,bool web,bool mac)=>
+            Baseline(effect,quality,web,mac)>0;
+
+        static int Baseline(Effect e,int q,bool web,bool mac)
         {
-            return effect switch
+            bool portable=web || mac;
+            int tier=Clamp(q-(portable && q==2?1:0),1,3);
+            int value=e switch
             {
-                Effect.Light=>quality>=1,
-                Effect.Shadows=>quality>=(web || mac?3:2),
-                Effect.Reflection=>quality>=(web || mac?2:1),
-                Effect.Antialias=>quality>=1,
-                Effect.Foam=>quality>=1,
-                Effect.Waves=>quality>=1,
-                Effect.Transparency=>quality>=2,
-                Effect.Hull=>quality>=2,
-                Effect.Finish=>quality>=2,
-                Effect.Bloom=>quality>=2,
-                Effect.Sky=>quality>=1,
-                Effect.Weather=>quality>=1,
-                Effect.Adaptive=>mac || web,
-                _=>false
+                Effect.Antialias=>q==0?0:q==1 || portable && q==2?1:2,
+                Effect.Adaptive=>portable?1:0,
+                Effect.Shadows=>q>=(portable?3:2)?(q==4?3:2):0,
+                Effect.Range or Effect.Cascades=>q>=3?2:1,
+                Effect.Soft=>q>=3?1:0,
+                Effect.Reflection=>q>=(portable?2:1)?tier:0,
+                Effect.Cadence=>portable && q<=2?1:0,
+                Effect.Weather=>q>0?1:0,
+                Effect.Light or Effect.Foam or Effect.Waves or Effect.Sky or Effect.Caustics=>q>0?tier:0,
+                Effect.Hull or Effect.Finish or Effect.Transparency or Effect.Wet or Effect.ShoreFoam=>q>=2?tier:0,
+                Effect.Bloom=>q>=2?(q==2?1:2):0,
+                Effect.Wake or Effect.Droplets or Effect.Mist or Effect.SprayCurtain=>tier,
+                Effect.NativeHud=>1,
+                Effect.Rain or Effect.Scattering or Effect.Fog=>q>=2?1:0,
+                Effect.GlassDrops or Effect.Refraction or Effect.Heat or Effect.CloudShadow=>q>=3?1:0,
+                Effect.Clouds or Effect.Beams or Effect.Probe or Effect.WaterInteraction=>q>=3?(q==4?2:1):0,
+                Effect.Contact or Effect.Occlusion or Effect.Grade or Effect.Vignette or Effect.OceanFFT or
+                    Effect.SSR or Effect.Indirect or Effect.Exposure or Effect.Flare or Effect.LensDrops=>q==4?1:0,
+                Effect.Tone=>q==4?2:0,
+                _=>0
             };
+            return Min(MaxLevel(e),value);
         }
 
-        internal bool Pinned(Effect effect)=>(GraphicsOverrides & (1<<(int)effect))!=0;
-        internal bool Enabled(Effect effect)=>Pinned(effect)?
-            (GraphicsValues & (1<<(int)effect))!=0:DefaultEffect(effect,Quality,Web,Mac);
-
-        /// <summary>A manual selection survives changes to the base preset. Reset releases all pins.</summary>
-        internal void ChangeEffect(int row)
+        internal void ValidateGraphics()
         {
-            if(row==(int)Effect.Count) { GraphicsOverrides=GraphicsValues=0;return; }
+            if(GraphicsLevels==null || GraphicsLevels.Length!=(int)Effect.Count)
+                System.Array.Resize(ref GraphicsLevels,(int)Effect.Count);
+            for(int i=0;i<GraphicsLevels.Length;i++)
+                if((uint)GraphicsLevels[i]>MaxLevel((Effect)i)+1) GraphicsLevels[i]=0;
+            GraphicsOverrides&=8191; GraphicsValues&=GraphicsOverrides;
+        }
+
+        internal bool Pinned(Effect e)
+        {
+            int i=(int)e;
+            return (uint)i<(uint)Effect.Count &&
+                ((GraphicsLevels!=null && i<GraphicsLevels.Length && GraphicsLevels[i]>0) ||
+                 i<13 && (GraphicsOverrides & (1<<i))!=0);
+        }
+
+        internal int Level(Effect e)
+        {
+            int i=(int)e;
+            if((uint)i>=(uint)Effect.Count) return 0;
+            if(GraphicsLevels!=null && i<GraphicsLevels.Length && GraphicsLevels[i]>0)
+                return Min(MaxLevel(e),GraphicsLevels[i]-1);
+            if(i<13 && (GraphicsOverrides & (1<<i))!=0)
+                return (GraphicsValues & (1<<i))==0?0:Max(1,Baseline(e,Quality,Web,Mac));
+            return Baseline(e,Quality,Web,Mac);
+        }
+
+        internal bool Enabled(Effect e)=>Level(e)>0;
+
+        /// <summary>Store selections independently, including explicit off. Zero step toggles for diagnostics.</summary>
+        internal void ChangeEffect(int row,int step=0)
+        {
+            if(row==(int)Effect.Count)
+            {
+                GraphicsOverrides=GraphicsValues=0;
+                GraphicsLevels=new int[(int)Effect.Count];
+                return;
+            }
             if((uint)row>=(uint)Effect.Count) return;
+            ValidateGraphics();
+            var e=(Effect)row;
+            int n=MaxLevel(e)+1,old=Level(e);
+            int value=step==0?(old>0?0:1):(old+n+step)%n;
+            GraphicsLevels[row]=value+1;
+            if(row>=13) return;
             int bit=1<<row;
-            if(Enabled((Effect)row)) GraphicsValues&=~bit;
-            else GraphicsValues|=bit;
+            if(value!=0) GraphicsValues|=bit;
+            else GraphicsValues&=~bit;
             GraphicsOverrides|=bit;
         }
-    }
 
+        internal int BudgetGoal()
+        {
+            int hz=FrameCap;
+            int target=Level(Effect.Target) switch {1=>30,2=>45,3=>60,4=>90,5=>120,6=>hz>0?hz:120,_=>60};
+            return hz>0?Min(target,hz):target;
+        }
+    }
     /// <summary>Limit internal pixel cost on dense screens without changing the window or display mode.</summary>
     internal struct ResolutionBudget
     {
@@ -61,7 +126,7 @@ namespace Tidebreak
         public float Scale {get;private set;}
         public float Ceiling {get;private set;}
 
-        internal static float NativeScale(int quality)=>quality switch {0=>.7f,1=>.87f,2=>1f,_=>1.15f};
+        internal static float NativeScale(int quality)=>quality switch {0=>.7f,1=>.87f,2=>1f,3=>1.15f,_=>1.25f};
         internal static float Maximum(int quality,int width,int height,bool adaptive)
         {
             float fixedScale=NativeScale(quality);
@@ -74,17 +139,17 @@ namespace Tidebreak
         {
             this=default;
             Scale=Ceiling=ceiling;
-            // HUD and scene share a target. Preserve at least 720 pixels on the shorter
+            // Keep distant gates legible with at least 720 scene pixels on the shorter
             // axis when the chosen preset allows it. Never enlarge a low preset.
             int shorter=Min(width,height);
             floor=Min(ceiling,Max(Max(.5f,ceiling*.72f),shorter>0?720f/shorter:0));
         }
 
         /// <summary>Ignore loading stalls. Lower after sustained misses and recover slowly to avoid oscillation.</summary>
-        public bool Observe(float seconds,int cap)
+        public bool Observe(float seconds,int cap,int targetHz=60)
         {
             if(seconds<=0 || seconds>.15f || Ceiling<=0) return false;
-            float target=cap<=0?60:Min(60,cap);
+            float target=cap<=0?targetHz:Min(targetHz,cap);
             elapsed+=seconds;
             sum+=seconds*target;
             frames++;

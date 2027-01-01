@@ -70,12 +70,21 @@ namespace Tidebreak
                     if(ok) deck.Choose(Op.Back);
                     break;
                 case Page.Setting:
+                    if(deck.Tab==3 && deck.Reading)
+                    {
+                        if(ok || helm.Info || helm.Tab) deck.Choose(Op.Back);
+                        else if(vertical!=0) deck.Choose(Op.Browse,vertical);
+                        else if(side!=0) deck.Choose(Op.Tune,side*(deck.Row+1));
+                        break;
+                    }
                     int count=deck.Tab==0?(Horizon.HdrActive?8:6):deck.Tab==1?3:8;
                     if(helm.Tab) { deck.Choose(Op.Display,(deck.Tab+1)%4);break; }
                     if(deck.Tab==3)
                     {
-                        deck.Row=GraphicsRow(deck.Row,side,vertical);
-                        if(ok) deck.Choose(Op.Tune,deck.Row+1);
+                        if(helm.Info && deck.Row<(int)Effect.Count) { deck.Choose(Op.Guide,deck.Row);break; }
+                        if(helm.GroupStep!=0) deck.SelectGroup(deck.Group+helm.GroupStep);
+                        if(vertical!=0) deck.MoveChoice(vertical);
+                        if(side!=0 || ok) deck.Choose(Op.Tune,(side<0?-1:1)*(deck.Row+1));
                         break;
                     }
                     if(vertical!=0) deck.Row=Cycle(deck.Row,vertical,count);
@@ -122,7 +131,7 @@ namespace Tidebreak
                 case Page.Race: page=Page.Pause;break;
                 case Page.Pause: page=Page.Race;break;
                 case Page.Replay: page=Page.Finish;break;
-                case Page.Setting: page=returnTo;break;
+                case Page.Setting: if(deck.Reading) deck.CloseGuide();else page=returnTo;break;
                 case Page.Listening: reply=null; page=Page.Finish;break;
                 case Page.Lan:
                     if(NetworkRole==LanRole.Choose) {GoHome();break;}
@@ -150,7 +159,7 @@ namespace Tidebreak
                 case 0:
                     switch(row)
                     {
-                        case 0: prefs.Quality=Cycle(prefs.Quality,step,4); break;
+                        case 0: prefs.Quality=Cycle(prefs.Quality,step,Preferences.Presets); break;
                         case 1:
                             if(Browser||prefs.VSync) return;
                             prefs.StepLimit(step);break;
@@ -166,7 +175,7 @@ namespace Tidebreak
                     if(row<4) prefs.ApplyDisplay(world.Ocean,row==3);
                     break;
                 case 3:
-                    prefs.ChangeEffect(row);
+                    prefs.ChangeEffect(row,step);
                     world.Ocean.SetQuality(prefs.Quality);
                     break;
                 case 1:
@@ -179,7 +188,7 @@ namespace Tidebreak
                     {
                         case 0: prefs.Language=1-prefs.Language;break;
                         case 1: prefs.View=Cycle(prefs.View,step,4);break;
-                        case 2: prefs.LessMotion=!prefs.LessMotion;break;
+                        case 2: prefs.LessMotion=!prefs.LessMotion;world.Ocean.SetQuality(prefs.Quality);break;
                         case 3: prefs.Hint=!prefs.Hint;break;
                         case 4: prefs.Class=Cycle(prefs.Class,step,3);break;
                         case 5: prefs.Bearings=(BearingMode)Cycle((int)prefs.Bearings,step,3);break;
@@ -241,8 +250,13 @@ namespace Tidebreak
                 case Op.Manual: page=Page.Manual; break;
                 case Op.Hangar: deck.Detail=0;page=Page.Hangar;break;
                 case Op.Inspect: deck.Detail=Clamp(value,0,3);break;
-                case Op.Settings: deck.Tab=deck.Row=0; returnTo=page;page=Page.Setting;break;
-                case Op.Display: deck.Tab=value;deck.Row=0;break;
+                case Op.Guide: deck.OpenGuide(value);break;
+                case Op.Browse: deck.BrowseGuide(value);break;
+                case Op.Settings: deck.CloseGuide();deck.Tab=deck.Row=0; returnTo=page;page=Page.Setting;break;
+                case Op.Display:
+                    deck.CloseGuide();deck.Tab=Min(value,3);deck.Row=0;
+                    if(value>=3) deck.SelectGroup(value-3);
+                    break;
                 case Op.Tune: Tune(value);break;
                 case Op.Mute: prefs.Muted=!prefs.Muted;Save();break;
                 case Op.Expand: Fullscreen();break;
