@@ -46,7 +46,7 @@ namespace Tidebreak
     }
 
     /// <summary>Fixed-clock race. Neither the camera nor the HUD can advance it.</summary>
-    public sealed class Race
+    public sealed partial class Race
     {
         public const int Frequency=120, Laps=2;
         public const float Step=1f/Frequency;
@@ -70,23 +70,23 @@ namespace Tidebreak
         public bool Finished { get; private set; }
         public bool Assisted { get; private set; }
         public bool Challenges { get; private set; }
-        public int Links { get; private set; }
-        public int LinkTarget=>6+Track.Id*2;
-        readonly float[] linkTimes;
-        readonly int[] visitors;
-
-        /// <summary>Offline uses a staggered grid. A LAN match starts human crews abreast.</summary>
-        public Race(Course track,Mode mode=Mode.Sprint,int skin=0,int difficulty=1,int humans=2,int local=0,bool challenges=true)
+        /// <summary>Offline starts are staggered. A LAN grid compacts occupied seats and starts all boats abreast.</summary>
+        public Race(Course track,Mode mode=Mode.Sprint,int skin=0,int difficulty=1,int humans=2,int local=0,
+                    bool challenges=true,SeatGrid grid=default)
         {
             Track=track; Mode=mode; Difficulty=Clamp(difficulty,0,2); LocalId=local;
             Challenges=challenges && track.Challenges.Length>0 && mode!=Mode.Story;
-            Pilots=new Pilot[Network ? (mode==Mode.Relay ? 2 : Clamp(humans,2,6)) : mode==Mode.TimeTrial || mode==Mode.Story ? 1 : 6];
+            Grid=Network?(grid.Count>0?grid:SeatGrid.Full(Clamp(humans,2,6))):default;
+            if(Network && !Grid.Ready(mode==Mode.Relay)) throw new ArgumentException("Incomplete race grid.",nameof(grid));
+            Pilots=new Pilot[Network ? Grid.Count : mode==Mode.TimeTrial || mode==Mode.Story ? 1 : 6];
+            if((uint)local>=Pilots.Length) throw new ArgumentOutOfRangeException(nameof(local));
             for(int i=0;i<Pilots.Length;i++)
             {
                 var p=Pilots[i]=new Pilot(i,(skin+i)%6);
                 if(Network) { p.S=0; p.X=(i-(Pilots.Length-1)*.5f)*4.35f; }
             }
-            linkTimes=new float[track.Lines.Length*Laps]; visitors=new int[linkTimes.Length];
+            TeamLinks=mode==Mode.Relay?new int[Pilots.Length/2]:Array.Empty<int>();
+            linkGates=TeamCount>0?new LinkGate[TeamCount*track.Lines.Length*Laps]:Array.Empty<LinkGate>();
             Order=(Pilot[])Pilots.Clone();
             Rank(); Tape.Record(Me);
             if(mode!=Mode.Story)
@@ -181,31 +181,8 @@ namespace Tidebreak
             Notify(p,wall?Signal.Rail:Signal.Impact);
         }
 
-        /// <summary>Each unique gate has a four-second window per lap, shared only by this pair.</summary>
-        void Link(Pilot p)
-        {
-            if(Mode!=Mode.Relay) return;
-            int k=p.Next;
-            if(visitors[k]==0)
-            {
-                visitors[k]=p.Id+1; linkTimes[k]=Time;
-                var other=Pilots[1-p.Id];
-                other.Energy=Min(100,other.Energy+10);
-            }
-            else if(visitors[k]!=p.Id+1 && Time-linkTimes[k]<=4)
-            {
-                Links++;
-                foreach(var mate in Pilots)
-                {
-                    mate.Energy=Min(100,mate.Energy+22); mate.Score+=300;
-                    mate.Burst=1.15f;
-                    Notify(mate,Signal.Linked,Links);
-                }
-            }
-        }
-
         /// <summary>Resolve contact at the interpolated crossing, never a nearest-frame proximity test.</summary>
-        void Cross(Pilot p,Line line,float x,float h)
+        void Cross(Pilot p,Line line,float x,float h,float fraction)
         {
             // The listening route keeps only the blue markers. There is no compulsory jump.
             if(Mode==Mode.Story && line.Kind!=Feature.Gate) return;
@@ -241,7 +218,7 @@ namespace Tidebreak
                 p.Score+=score; p.Energy=Min(100,p.Energy+(air?40:clean?30:21));
                 p.Burst=air?1.1f:clean ? .62f : .36f;
                 Notify(p,air?Signal.Air:clean?Signal.Perfect:Signal.Gate,score);
-                Link(p);
+                if(Mode==Mode.Relay) Link(p,fraction);
             }
             else { p.Chain=0; Notify(p,Signal.Miss); }
         }
@@ -279,7 +256,7 @@ namespace Tidebreak
             else p.Energy=Min(100,p.Energy+dt*(p.Draft*8+(p.H<.5f?1.6f:0)));
 
             // Opponents never read the player's speed or teleport to catch up.
-            float governor=!Network && p.Id!=0 ?
+            float governor=(Network ? Grid.IsBot(p.Id) : p.Id!=0) ?
                 Skill[Difficulty]+Attitude[p.Id]+Sin(Time*.64f+p.Id*3)*.022f : 1;
             float cruise=(u.Brake?28:u.Throttle?67:53)*governor;
             float speed=cruise+(p.Boost?25:0)+(p.Burst>0?13:0)+p.Draft*3.5f
@@ -316,7 +293,7 @@ namespace Tidebreak
                 var row=Ahead(p,out float remaining);
                 if(remaining>0) break;
                 float f=Clamp01(1+remaining/Max(.0001f,p.S-start));
-                Cross(p,row,Lerp(x0,p.X,f),Lerp(h0,p.H,f));
+                Cross(p,row,Lerp(x0,p.X,f),Lerp(h0,p.H,f),f);
                 p.Next++;
             }
             if(Challenges && (Network || p.Id==LocalId)) CourseChallenge.Observe(Track,p,start,x0,h0);
@@ -357,7 +334,8 @@ namespace Tidebreak
             Ticks++;
             if(!Network && assist) Assisted=true;
             foreach(var p in Pilots)
-                p.Plan=Network ? crew[p.Id] : p.Id>0 ? Guide(p,false) : assist ? Guide(p,true) : input;
+                p.Plan=Network ? (Grid.IsBot(p.Id)?CrewGuide(p):crew[p.Id]) :
+                    p.Id>0 ? Guide(p,false) : assist ? Guide(p,true) : input;
             foreach(var p in Pilots) Drive(p);
             Contacts(); Rank();
             if(!Network && (Ticks%12==0 || Me.Finish>0)) Tape.Record(Me);
@@ -366,14 +344,17 @@ namespace Tidebreak
         }
 
         /// <summary>Apply a full authority snapshot. Drop stale packets and play each feedback cue at most once.</summary>
-        public void Receive(Pilot[] snapshot,int tick,int links,bool ended)
+        public void Receive(Pilot[] snapshot,int tick,int links,bool ended,int[] teamLinks=null)
         {
             if(!Network || tick<Ticks || snapshot==null || snapshot.Length!=Pilots.Length) return;
+            if(teamLinks!=null && teamLinks.Length!=TeamCount || teamLinks==null && TeamCount>1) return;
             for(int i=0;i<snapshot.Length;i++)
                 if(snapshot[i]==null || snapshot[i].Id!=i || snapshot[i].Skin<0 || snapshot[i].Skin>5) return;
             int serial=Me.EventSerial;
             for(int i=0;i<snapshot.Length;i++) Order[i]=Pilots[i]=snapshot[i];
-            Rank(); Ticks=tick; Links=links; Finished=ended;
+            if(teamLinks!=null) Array.Copy(teamLinks,TeamLinks,TeamCount);
+            else if(TeamCount==1) TeamLinks[0]=links;
+            Rank(); Ticks=tick; Finished=ended;
             Recap?.Record(this);
             if(Me.EventSerial>serial) Events.Enqueue(new RaceEvent(Me.LastEvent,Me.EventValue));
         }

@@ -13,6 +13,13 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## Team pairs in 1.6.0
+
+- [Room tests](EditMode/TeamRoomChecks.cs) cover filling incomplete pairs, adding AI crews, routing controls after a seat swap, replacing a disconnected pilot, taking three-crew snapshots, rematches and returning to the lobby. They include an empty middle column and a swap between two human pilots. A loopback HTTP test lets a guest join, move to team B, steer, receive the standings and return to the lobby.
+- [Race tests](EditMode/TeamRaceChecks.cs) check independent four-second windows for each crew and lap, rewards within a pair, qualification, tie breaking and the pace and finish of mixed and AI pairs.
+- [Bearing checks](EditMode/BearingChecks.cs) use each of the six slots as the local boat and check that four closer rivals on the same edge leave the partner visible as a separate marker. Leaving B open must preserve the original slots for C.
+- [Lobby checks](EditMode/CrewLobbyChecks.cs) cover all 243 valid rosters and simulate two mixed crews and an AI pair on each of the six courses. They can export the [lobby preview](../../../Media/Crews.png) and results screen. Set `TIDEBREAK_SAMPLE_CREWS` to an output path such as `Crews.png` before running the EditMode check with graphics enabled. The test also writes `Crews.results.png` alongside it. Clear the variable afterwards. These images check the interface. Joining from another device and input on hardware need separate verification.
+
 ## Solo ghosts in 1.5.0
 
 [HUD checks](EditMode/GhostHudChecks.cs) exercise the gap in portrait and landscape, event and pause switches, the eighth pilot setting and the hidden state. Set `TIDEBREAK_SAMPLE_GHOST` to an unused PNG path and run EditMode with graphics enabled to export the [race selector sample](../../../Media/Ghost.png) over a course chart still. Unset the variable afterwards.
@@ -36,21 +43,21 @@ Verification for 1.4.0 excludes game launches and Play Mode. The hardware and mu
 - [HUD checks](EditMode/VenueHudChecks.cs) cover portrait, landscape and touch controls. To generate the [indicator sheet](../../../Media/Venues.png), set `TIDEBREAK_SAMPLE_VENUES` to an unused PNG path, run EditMode with graphics enabled, then unset the variable. It uses course chart backgrounds and sample progress.
 - [Paired trials](EditMode/CourseChallengeChecks.cs) cover the [event rules](../Runtime/Core/CourseChallenge.cs) for split boosts, interrupted glides, lit-side crossings, rainbow height and consecutive lights. The same site should award another stamp on lap two, up to eight per race. Compare progress along the course, energy and finish times with identical input and events on and off.
 - [Scenery checks](EditMode/VenueArtChecks.cs) inspect mesh budgets, light path height, the lit bank at Harbour Works and pad placement at Neon Circuit.
-- [Room checks](EditMode/RoomChecks.cs) cover host settings, the starting course, missing legacy fields, guest progress, rematch resets and invalid snapshots.
+- [Room checks](EditMode/RoomChecks.cs) cover host settings, the starting course, guest progress, rematch resets and invalid snapshots.
 - On hardware, check that the chart shows each course's best single-race count and that autopilot leaves it unchanged. Hide markers on a guest and verify that the host rules and other boats' progress stay intact.
 
 ## Multiple native players
 
-Build a desktop player. From the project root, start separate player processes over loopback and compare finish order, times, links and final simulation tick across every participant. Choose new log directories.
+These commands launch desktop players. After building, run them from the project root with fresh log directories. The script starts a loopback room and one native process per human slot. The host simulates bots. Each heat compares the roster, individual finish order and times, crew link counts and final simulation tick. Pair tests require every crew to reach the course target.
 
 ```sh
 python Tools/room_test.py Builds/Windows/Tidebreak.exe --discover --course 0 --logs Builds/FindVs
 python Tools/room_test.py Builds/Windows/Tidebreak.exe --discover --relay --course 5 --logs Builds/FindTeam
 python Tools/room_test.py Builds/Windows/Tidebreak.exe --seats 6 --course 3 --heats 2 --logs Builds/CheckVs
-python Tools/room_test.py Builds/Windows/Tidebreak.exe --relay --course 5 --logs Builds/CheckTeam
+python Tools/room_test.py Builds/Windows/Tidebreak.exe --seats 6 --bots 4 --relay --heats 2 --course 5 --logs Builds/CheckTeam
 ```
 
-The first two commands use `--discover` to find the host through UDP announcements before joining. This option requires two players. The last two use direct invitations for a six-player rematch and a co-op race. Courses are numbered 0 through 5 for `--course`. For macOS, substitute `Builds/macOS/Tidebreak.app` as the first argument.
+`--seats` counts all 2–6 boats. `--bots` defaults to zero and fills slots after the human pilots, leaving at least one human host. `--relay` requires 2, 4 or 6 boats. `--discover` uses UDP announcements and requires exactly two human slots. Omit it to use an invitation URL. The last command runs just two processes for two heats with one human pair and two AI pairs. Courses are numbered 0 through 5 for `--course`. For macOS, substitute `Builds/macOS/Tidebreak.app` as the first argument.
 
 Loopback uses unicast. Check subnet broadcasts, client isolation and operating system permissions on separate devices.
 
@@ -59,6 +66,6 @@ Loopback uses unicast. Check subnet broadcasts, client isolation and operating s
 Cycle through all four cameras on wide and narrow screens. Check left and right for boats approaching from behind. Enable full F3 stats and touch controls to check for overlap. Switch between SMART, ALL and OFF with several boats on one side and check the count and visible boat labels. In co-op, compare the straight-line range to a teammate across a bend with the gap along the course.
 
 1. Select adapters on the same subnet on two devices. Check that a visible room appears automatically, stays unique after a refresh and opens when clicked. On another device, check that it disappears when full, racing or closed. After an unexpected host exit, the entry should expire in about 3.2 seconds.
-2. Check that an invite-only room stays off the list. Join by invitation from a desktop player and a browser. Finish versus, team and rematch sessions. Check that a disconnected pilot returns the room to the lobby.
+2. Check that an invite-only room stays off the list. Test a matching desktop build and the host's web page separately, with one guest at a time. Move the guest to C and pair up, leaving B open. Check slot labels on instruments, results and replays, plus the cyan partner marker on both maps. Rematch with the same grid, then edit crews and fill B with bots. Check standings for three crews and return to the lobby after a disconnection.
 3. On HDR-capable Windows and Mac devices, toggle game HDR. Check status, white text, glints on the water and fallback to SDR. Use F3 to monitor performance.
 4. On Intel and Apple silicon Macs, extract the full package and test first launch, audio, Metal rendering, local-network permission and browser joining. Cross-building and inspecting the bundle do not verify launch.

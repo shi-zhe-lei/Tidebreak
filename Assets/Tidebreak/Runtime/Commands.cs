@@ -66,7 +66,7 @@ namespace Tidebreak
                     if(!ok) break;
                     if(run.Story!=null) deck.Choose(run.Story.Chapter==2?Op.Reply:Op.Next);
                     else if(run.Race.Mode==Mode.Cup && cup.Leg<2) deck.Choose(Op.Next);
-                    else if(!Online || Hosting) deck.Choose(Op.Retry);
+                    else if(!Online || Hosting && room.CanStart) deck.Choose(Op.Retry);
                     break;
                 case Page.Replay:
                     if(helm.Replay) deck.Choose(Op.Watch);
@@ -77,7 +77,10 @@ namespace Tidebreak
                 case Page.Listening: if(helm.Jump || ok) deck.Choose(Op.Pick);break;
                 case Page.Finale: if(ok) deck.Choose(Op.Home);break;
                 case Page.Lan: if(ok && peer==null) deck.Choose(Op.Join);break;
-                case Page.Lobby: if(ok && Hosting) deck.Choose(Op.BeginRoom);break;
+                case Page.Lobby:
+                    if(ok && Hosting && room.CanStart && deck.ReadyToLaunch && deck.CurrentGrid(room.Grid))
+                        deck.Choose(Op.BeginRoom);
+                    break;
             }
         }
 
@@ -92,7 +95,7 @@ namespace Tidebreak
                 case Page.Replay: page=Page.Finish;break;
                 case Page.Setting: page=returnTo;break;
                 case Page.Listening: reply=null; page=Page.Finish;break;
-                case Page.Lobby: LeaveLobby();break;
+                case Page.Lobby: if(deck.MovingSeat) deck.CancelMove(); else LeaveLobby();break;
                 default: GoHome();break;
             }
         }
@@ -259,6 +262,11 @@ namespace Tidebreak
                     if(page==Page.Lan && value>=0 && value<nearby.Count) Connect(nearby[value].Url);
                     break;
                 case Op.Join: Connect(Browser?invite:address);break;
+                case Op.ToggleBot: case Op.MoveSeat: case Op.FillBots: case Op.ClearBots: case Op.BotSkill:
+                    ArrangeRoom(action,value);break;
+                case Op.EditCrews:
+                    if(page==Page.Finish && Hosting && room.ReturnToLobby()) ReturnToCrew(false);
+                    break;
                 case Op.BeginRoom: StartRoom();break;
                 case Op.Leave: LeaveLobby();break;
                 case Op.Copy: CopyInvite();break;

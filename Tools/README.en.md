@@ -10,7 +10,7 @@ Run these commands from the repository root. Replace `Unity` with the path to th
 
 ## Test and build
 
-The commands below use two Unity job workers. PlayMode requires a graphics device. The LAN test script requests 480×270 and one job worker per player, with below-normal priority on Windows. Use two players for routine checks and close the editor before running a six-player test.
+The commands below use two Unity job workers. PlayMode requires a graphics device. The LAN test script starts one process per human slot and requests 480×270 and one job worker per process, with below-normal priority on Windows. The host simulates the bots. Two processes can cover a six-boat grid for routine checks.
 
 ```sh
 Unity -batchmode -job-worker-count 2 -nographics -projectPath . -runTests -testPlatform EditMode -testResults Builds/EditMode.xml -logFile Builds/EditMode.log
@@ -32,7 +32,15 @@ Use Python 3.10 or later. Point `--out` at a new or empty directory. Either desk
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Browsers join by invitation URL. Run the [multi-process test](../Assets/Tidebreak/Tests/README.en.md) with `--discover` and two players to check desktop room discovery. Omit the flag to check direct invitations.
+The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Version 1.6.0 uses LAN protocol v4. Build matching Windows, Mac and Web players. Browsers join through the host's full invitation URL.
+
+This [loopback example](../Assets/Tidebreak/Tests/README.en.md) starts two desktop processes to check two heats with three crews.
+
+```sh
+python Tools/room_test.py Builds/Windows/Tidebreak.exe --seats 6 --bots 4 --relay --heats 2 --logs Builds/CheckCrews
+```
+
+`--seats` counts all 2–6 boats. `--bots` defaults to zero and fills slots after the human pilots. Keep at least one human host. `--relay` requires 2, 4 or 6 boats. The default uses a direct invitation. Add `--discover` to join by UDP announcement, which requires exactly two human slots.
 
 To wrap only the Web export, run the following command.
 

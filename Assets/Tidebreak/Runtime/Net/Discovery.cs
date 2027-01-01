@@ -12,13 +12,13 @@ namespace Tidebreak.Net
     public readonly struct Listing
     {
         public readonly string Url,Code,Host;
-        public readonly int Port,Course,Seats,Capacity;
+        public readonly int Port,Course,Seats,Capacity,Bots;
         public readonly bool Relay;
 
-        internal Listing(string host,int port,string code,int course,int seats,bool relay)
+        internal Listing(string host,int port,string code,int course,int seats,bool relay,int bots=0)
         {
             Host=host;Port=port;Code=code;Course=course;Seats=seats;Relay=relay;
-            Capacity=relay?2:6;
+            Capacity=SeatGrid.Capacity;Bots=bots;
             Url=$"http://{host}:{port}/?join={code}";
         }
     }
@@ -39,6 +39,9 @@ namespace Tidebreak.Net
 
         internal RoomBoard(LanAdapter adapter)=>network=adapter;
 
+        // Low three bits count occupied slots, the following three count computers. Zero withdraws the offer.
+        internal static byte Occupancy(SeatGrid grid)=>(byte)(grid.Count|(grid.BotCount<<3));
+
         internal static byte[] Encode(Room room,int port)
         {
             if(port<Wire.DefaultPort || port>=Wire.DefaultPort+10) throw new ArgumentOutOfRangeException(nameof(port));
@@ -48,7 +51,7 @@ namespace Tidebreak.Net
             bytes[11]=(byte)(port-Wire.DefaultPort);
             bytes[12]=(byte)room.Course.Id;
             bytes[13]=(byte)(room.Event==Mode.Relay?1:0);
-            bytes[14]=(byte)room.Seats;
+            bytes[14]=Occupancy(room.Grid);
             Encoding.ASCII.GetBytes(room.Code,0,6,bytes,15);
             return bytes;
         }
@@ -57,7 +60,9 @@ namespace Tidebreak.Net
         internal void Receive(byte[] bytes,int length,IPAddress source,double now)
         {
             if(length!=Size || bytes.Length<Size || bytes[10]!=Wire.Version || bytes[11]>=10 ||
-               bytes[12]>=CourseSpec.Count || bytes[13]>1 || bytes[14]>=(bytes[13]==1?2:6)) return;
+               bytes[12]>=CourseSpec.Count || bytes[13]>1) return;
+            int seats=bytes[14]&7,bots=bytes[14]>>3;
+            if(seats>=SeatGrid.Capacity || (seats==0?bots!=0:bots>=seats)) return;
             for(int i=0;i<Header.Length;i++) if(bytes[i]!=Header[i]) return;
             for(int i=15;i<Size;i++) if(bytes[i]<'0' || bytes[i]>'9') return;
             if(!network.Accept(source)) return;
@@ -73,7 +78,7 @@ namespace Tidebreak.Net
                 }
                 if(first || last) return;
             }
-            int port=Wire.DefaultPort+bytes[11],seats=bytes[14];
+            int port=Wire.DefaultPort+bytes[11];
             string host=source.ToString(),code=Encoding.ASCII.GetString(bytes,15,6);
             int at=0;
             while(at<entries.Count && (entries[at].Host!=host || entries[at].Port!=port)) at++;
@@ -83,7 +88,7 @@ namespace Tidebreak.Net
                 return;
             }
             if(at==Limit) return;
-            var entry=new Listing(host,port,code,bytes[12],seats,bytes[13]==1);
+            var entry=new Listing(host,port,code,bytes[12],seats,bytes[13]==1,bots);
             if(at==entries.Count) {entries.Add(entry);expiry.Add(now+Lifetime);}
             else {entries[at]=entry;expiry[at]=now+Lifetime;}
         }
@@ -162,15 +167,17 @@ namespace Tidebreak.Net
         public void Announce(Room room,int port,double now)
         {
             if(destination==null || disposed) return;
-            if(room.Run!=null || room.Seats>=room.MaxSeats) {Withdraw();return;}
+            var grid=room.Grid;
+            if(room.Run!=null || grid.Count>=room.MaxSeats) {Withdraw();return;}
+            byte occupancy=RoomBoard.Occupancy(grid);
             if(owner!=room || advertisedPort!=port)
             {
                 Withdraw();
                 beacon=RoomBoard.Encode(room,port);
                 owner=room;advertisedPort=port;
             }
-            else if(now<next && beacon[14]==room.Seats) return;
-            beacon[14]=(byte)room.Seats;
+            else if(now<next && beacon[14]==occupancy) return;
+            beacon[14]=occupancy;
             Send();
             next=now+Interval;
         }

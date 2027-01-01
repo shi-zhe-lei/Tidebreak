@@ -162,6 +162,8 @@ namespace Tidebreak
             }
             catch(SocketException) { problem="host";return; }
             room=match;
+            room.SetDifficulty(prefs.Class);
+            deck.ResetGrid();
             StartDiscovery(true);
             UpdateDiscovery();
             page=Page.Lobby;
@@ -180,6 +182,33 @@ namespace Tidebreak
             return dir?.Parent==null?null:Path.Combine(dir.Parent.FullName,"Web");
         }
 #endif
+
+        // Only the host edits seats, on the same thread that accepts joins and releases stale guests.
+        void ArrangeRoom(Op action,int value)
+        {
+            if(!Hosting || page!=Page.Lobby || room.Run!=null || !deck.CurrentGrid(room.Grid)) return;
+            switch(action)
+            {
+                case Op.ToggleBot: room.ToggleBot(value);break;
+                case Op.MoveSeat: room.Swap(value/6,value%6);break;
+                case Op.FillBots: room.FillBots();break;
+                case Op.ClearBots: room.ClearBots();break;
+                case Op.BotSkill: room.SetDifficulty(Cycle(room.Difficulty,value,3));break;
+            }
+            deck.CancelMove();
+#if !UNITY_WEBGL || UNITY_EDITOR
+            UpdateDiscovery();
+#endif
+        }
+
+        void ReturnToCrew(bool aborted)
+        {
+            problem=aborted?"left":"";
+            run=null; Track=Hosting?room.Course:peer.Track;
+            world.Open(Track,true);
+            deck.ResetGrid();
+            page=Page.Lobby;
+        }
 
         void StartRoom()
         {
@@ -254,10 +283,7 @@ namespace Tidebreak
                 return;
             }
             if(page==Page.Lobby) return;
-            problem=run==null?"":"left";
-            run=null; Track=Hosting?room.Course:peer.Track;
-            world.Open(Track,true);
-            page=Page.Lobby;
+            ReturnToCrew(Hosting?room.Alert=="left":peer.Last.aborted);
         }
 
         void DrawNetwork()
@@ -274,14 +300,14 @@ namespace Tidebreak
             if(Hosting)
             {
 #if !UNITY_WEBGL || UNITY_EDITOR
-                deck.Lobby(Track,true,room.Event==Mode.Relay,room.Seats,0,server.Url,Now<copied?"copied":room.Alert,
+                deck.Lobby(Track,true,room.Event==Mode.Relay,room.Grid,0,room.Difficulty,server.Url,Now<copied?"copied":room.Alert,
                     server.WebReady,0,inviteOnly,discoveryFailed,challenges:room.Challenges);
 #endif
             }
             else
             {
                 var msg=peer.Last;
-                deck.Lobby(Track,false,msg.mode==(int)Mode.Relay,msg.slots,msg.seat,peer.Url,problem,true,peer.Ping,
+                deck.Lobby(Track,false,msg.mode==(int)Mode.Relay,msg.Grid,msg.seat,msg.difficulty,peer.Url,problem,true,peer.Ping,
                     challenges:msg.challenges);
             }
         }

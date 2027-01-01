@@ -96,7 +96,7 @@ namespace Tidebreak
         }
 
         /// <summary>Rewind one moment from the results. The camera and timeline never issue gameplay inputs.</summary>
-        public void ShowReplay(FinishReplay clip)
+        public void ShowReplay(FinishReplay clip,Race race=null)
         {
             float margin=Min(Pad,61),bottom=H-64;
             ui.Fade(0,0,W,185,C(0x02162d,222),C(0x02162d,0),true);
@@ -106,8 +106,14 @@ namespace Tidebreak
             ui.Text(T("最后六秒","FINAL SIX"),margin+117,57,22,Milk,false,0,2);
             ui.Text(Timecode(clip.Time),W-margin-85,58,42,Milk,true,1,.7f);
             IconButton(W-margin-24,57,Mark.Close,Op.Back,52);
-            string number=Index(Livery.All[clip.Me.Skin].Number);
-            ui.Text("#"+number+"   /   "+RoundToInt(clip.Me.V*3.6f)+" KM/H",margin,H-126,27,Milk,true,0,1.1f);
+            string number="#"+Index(Livery.All[clip.Me.Skin].Number);
+            if(race?.Network==true)
+            {
+                number=PilotLabel(race,clip.Me);
+                if(race.Mode==Mode.Relay)
+                    number=PairLabel(race,clip.Me.Id)+"   /   "+number+" + "+PilotLabel(race,clip.Boats[race.MateOf(clip.Me.Id)]);
+            }
+            ui.Text(number+"   /   "+RoundToInt(clip.Me.V*3.6f)+" KM/H",margin,H-126,27,Milk,true,0,1.1f,W-2*margin-173);
             ui.Text((clip.Clock-FinishReplay.Duration).ToString("0.000")+" S",W-margin,H-123,23,Milk,false,1,1);
             IconButton(margin+25,bottom,clip.Paused?Mark.Resume:Mark.Pause,Op.Freeze,54);
             float w=Tall?142:204;
@@ -121,14 +127,67 @@ namespace Tidebreak
                 Choose(Op.Seek,RoundToInt(Clamp01((ui.Pointer.x-start)/width)*6_000));
         }
 
-        public void Result(RegattaRun game,Tour cup,bool host)
+        string Member(Race race,Pilot pilot)
+        {
+            string label=PilotLabel(race,pilot);
+            return race.Network && pilot==race.Me?label+T(" (你)"," (YOU)"):label;
+        }
+
+        /// <summary>Order by the race rules, but colour and name teams by their original lobby positions.</summary>
+        void TeamResults(Race race,float x,float w)
+        {
+            float heading=py+350,members=x+108,links=x+w*.62f,right=x+w-14;
+            ui.Text(T("队伍","TEAM"),x+13,heading,17,Soft,false,0,.8f);
+            ui.Text(T("成员","PILOTS"),members,heading,17,Soft,false,0,.8f);
+            ui.Text(T("同步门","LINKS"),links,heading,17,Soft,false,.5f,.8f);
+            ui.Text(T("双艇用时","TEAM TIME"),right,heading,17,Soft,false,1,.8f);
+            for(int team=0;team<race.TeamCount;team++)
+            {
+                int place=race.TeamPlace(team),letter=race.Grid.Team(team*2);
+                bool mine=race.TeamOf(race.LocalId)==team;
+                float y=py+394+(place-1)*59;
+                var accent=CrewInk(letter);
+                var ink=mine?Lime:Milk;
+                ui.Rect(x,y-24,w,48,mine?A(Lime,24):A(Ice,13));
+                ui.Text("#"+place,x+13,y,26,ink,true);
+                ui.Rect(x+53,y-16,33,32,accent,5);
+                ui.Text(CrewLetter(letter),x+72,y,24,Ink,true,.5f);
+                string crew=Member(race,race.Pilots[team*2])+" + "+Member(race,race.Pilots[team*2+1]);
+                ui.Text(crew,members,y,21,ink,false,0,.37f,links-members-64);
+                int total=race.TeamLinks[team];
+                ui.Text(total+" / "+race.LinkTarget,links,y,24,total>=race.LinkTarget?Sky:Soft,true,.5f,.38f,94);
+                ui.Text(Timecode(race.TeamTime(team)),right,y,27,ink,true,1,.45f,right-links-60);
+            }
+            ui.Text(T("达标队先比双艇用时。未达标先比同步数，再比用时。",
+                "Qualified teams rank by time. Others rank by links, then time."),
+                x,py+558,19,Soft,false,0,.24f,w);
+        }
+
+        // All three host actions stay below the stamp strip, including on a 700-unit portrait canvas.
+        void HostActions(float x,float w)
+        {
+            float y=py+642,span=w-54,width=span*.35f;
+            bool hot=ui.Hot(x,y,width,65);
+            ui.Rect(x,y,width,65,hot?Milk:Lime,12);
+            marks.Draw(Mark.Replay,x+32,y+32,29,Ink);
+            ui.Text(T("再来一场","REMATCH"),x+59,y+32,En?29:24,Ink,En,0,.7f,width-68);
+            if(ui.Click(x,y,width,65)) Choose(Op.Retry);
+            Button(x+width+21,y,width,65,T("调整阵容","EDIT CREWS"),Mark.Crew,Op.EditCrews);
+            Button(x+width*2+42,y,span-width*2,65,T("离开房间","LEAVE"),Mark.Home,Op.Home);
+        }
+
+        /// <summary>Keep the original single-pair target screen and use team standings only for multiple crews.</summary>
+        public void Result(RegattaRun game,Tour cup,bool host,bool waitingForResults=false)
         {
             var race=game.Race;var p=race.Me;
             bool tour=race.Mode==Mode.Cup, last=tour && cup.Leg==2;
             bool team=race.Mode==Mode.Relay, trial=race.Mode==Mode.TimeTrial;
+            bool crews=team && race.TeamCount>1;
+            int mine=race.TeamOf(p.Id);
             bool linked=race.Links>=race.LinkTarget;
             bool gold=last?cup.Position==1:p.Place==1;
-            string title=team?(linked?T("同步成功","IN SYNC"):T("再试一次","TRY AGAIN")):
+            string title=crews?(linked && race.TeamPlace(mine)==1?T("团队胜出","TEAM WIN"):T("团队完赛","TEAM FINISH")):
+                team?(linked?T("同步成功","IN SYNC"):T("再试一次","TRY AGAIN")):
                 trial?T("计时完成","TIME TRIAL"):last?T("杯赛结束","CUP COMPLETE"):gold?T("赢得比赛","VICTORY"):T("冲线","FINISH");
             Modal(T(race.Track.Spec.Chinese,race.Track.Spec.English.ToUpperInvariant())+
                 (tour?"    /    "+(cup.Leg+1)+" — 3":race.Network?"    /    LAN":""),title,933,744);
@@ -136,18 +195,20 @@ namespace Tidebreak
             if(race.Recap?.Ready==true)
                 Button(px+panelW-258,py+81,208,46,T("回看六秒  R","REPLAY   R"),Mark.Resume,Op.Watch);
             GhostResult(game,x,py+170,w);
-            string label=team?race.Links+" / "+race.LinkTarget:trial?Timecode(p.Finish):
+            string label=crews?"#"+race.TeamPlace(mine):team?race.Links+" / "+race.LinkTarget:trial?Timecode(p.Finish):
                 "#"+(last?cup.Position:p.Place);
             ui.Text(label,x,py+222,trial?68:92,Lime,true,0,-1,w*.46f);
-            ui.Text(team?T("同步穿门","LINKED GATES"):trial?T("个人用时","TOTAL TIME"):
+            ui.Text(crews?PairLabel(race,p.Id)+T("  /  队伍排名","  /  POSITION"):
+                team?T("同步穿门","LINKED GATES"):trial?T("个人用时","TOTAL TIME"):
                 last?T("杯赛总排名","CUP STANDING"):T("本场排名","POSITION"),x+3,py+292,20,Soft,false,0,1.09f);
-            string stats=trial?Mathf.RoundToInt(p.Top*3.6f)+" KM/H":Timecode(p.Finish);
+            string stats=trial?Mathf.RoundToInt(p.Top*3.6f)+" KM/H":Timecode(crews?race.TeamTime(mine):p.Finish);
             ui.Text(stats,px+panelW-46,py+222,65,Milk,true,1,.38f,w*.47f);
-            string tag=game.Auto||race.Assisted||(tour&&cup.Exhibited)?T("领航体验","ASSISTED"):game.Record?
+            string tag=crews?T("双艇用时","TEAM TIME"):game.Auto||race.Assisted||(tour&&cup.Exhibited)?T("领航体验","ASSISTED"):game.Record?
                 T("个人新纪录","NEW PERSONAL BEST"):trial?T("最高速度","PEAK SPEED"):T("用时","TIME");
             ui.Text(tag,px+panelW-47,py+292,20,game.Record?Lime:Ice,false,1,1);
             ui.Rect(x,py+327,w,1,A(Ice,100));
-            if(tour || race.Network)
+            if(crews) TeamResults(race,x,w);
+            else if(tour || race.Network)
             {
                 int count=race.Pilots.Length;
                 for(int i=0;i<count;i++)
@@ -157,7 +218,7 @@ namespace Tidebreak
                     var ink=boat==p?Lime:Ice;
                     if(boat==p) ui.Rect(x,sy-18,w,36,A(Lime,22));
                     ui.Text("#"+(i+1),x+16,sy,22,ink,true);
-                    ui.Text(PilotLabel(race,boat),x+78,sy,21,ink);
+                    ui.Text(Member(race,boat),x+78,sy,21,ink);
                     ui.Text(tour?"P"+boat.Place:boat.Gates+" "+T("门","GATES"),x+w*.55f,sy,20,ink);
                     ui.Text(tour?cup.Scores[boat.Id]+" PTS":Timecode(boat.Finish),x+w-15,sy,22,ink,false,1);
                 }
@@ -180,11 +241,17 @@ namespace Tidebreak
                 Stat(5,T("得分","SCORE"),p.Score.ToString());
             }
             if(race.Challenges && !options.ChallengesOff) VenueResult(game,x,py+605,w);
+            if(race.Network && host)
+            {
+                if(waitingForResults)
+                    ui.Text(T("正在同步各艇成绩…","Sharing results with pilots..."),x+w*.5f,py+674,23,Ice,false,.5f,.5f,w);
+                else HostActions(x,w);
+                return;
+            }
             bool toNext=tour&&!last;
-            string again=toNext?T("下一站","NEXT RACE"):race.Network?
-                (host?T("再来一场","REMATCH"):T("等待房主","WAITING")):T("再来一场","RETRY");
+            string again=toNext?T("下一站","NEXT RACE"):race.Network?T("等待房主","WAITING"):T("再来一场","RETRY");
             float half=(w-42)*.52f;
-            if(!race.Network||host) Button(x,py+642,half,65,again,toNext?Mark.Next:Mark.Replay,toNext?Op.Next:Op.Retry,true);
+            if(!race.Network) Button(x,py+642,half,65,again,toNext?Mark.Next:Mark.Replay,toNext?Op.Next:Op.Retry,true);
             else ui.Text(again,x+17,py+677,23,Lime);
             Button(x+half+25,py+642,w-half-37,65,race.Network?T("离开房间","LEAVE ROOM"):T("主菜单","HOME"),Mark.Home,Op.Home);
         }

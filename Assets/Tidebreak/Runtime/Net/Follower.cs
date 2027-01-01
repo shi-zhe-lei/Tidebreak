@@ -49,12 +49,23 @@ namespace Tidebreak.Net
         public static bool Valid(Snapshot snap)
         {
             if(snap==null || snap.version!=Wire.Version || snap.seat<1 || snap.seat>=snap.slots ||
-               snap.slots>6 || snap.course<0 || snap.course>=CourseSpec.Count || snap.skin<0 || snap.skin>5 ||
+               snap.slots>SeatGrid.Capacity || snap.course<0 || snap.course>=CourseSpec.Count ||
+               (uint)snap.skin>=6 || (uint)snap.difficulty>2 ||
                snap.tick<0 || snap.heat<0 || !(snap.countdown>=0 && snap.countdown<=3) ||
-               (snap.challenges && snap.course==0) ||
-               !(snap.mode==(int)Mode.Versus || snap.mode==(int)Mode.Relay && snap.slots==2)) return false;
-            if(!snap.started) return !snap.finished && (snap.boats==null || snap.boats.Length==0);
-            if(snap.boats==null || snap.boats.Length!=snap.slots) return false;
+               (snap.challenges && snap.course==0)) return false;
+            bool relay=snap.mode==(int)Mode.Relay;
+            if(!relay && snap.mode!=(int)Mode.Versus) return false;
+            var grid=snap.Grid;
+            if(!grid.Valid || grid.Count!=snap.slots || grid.IsBot(snap.seat)) return false;
+            int teams=snap.teamLinks?.Length??0;
+            // The lobby may have empty slots and half teams. Each guest must still occupy a human seat.
+            if(!snap.started) return !snap.finished && snap.tick==0 && snap.links==0 && teams==0 &&
+                (snap.boats==null || snap.boats.Length==0);
+            if(snap.aborted || snap.heat==0 || !grid.Ready(relay) || snap.boats==null || snap.boats.Length!=snap.slots ||
+               teams!=(relay?snap.slots/2:0) || snap.links!=(relay?snap.teamLinks[snap.seat/2]:0)) return false;
+            int limit=CourseSpec.List[snap.course].Lines.Length*Race.Laps;
+            for(int team=0;team<teams;team++)
+                if((uint)snap.teamLinks[team]>limit) return false;
             for(int i=0;i<snap.slots;i++)
             {
                 var p=snap.boats[i];
@@ -62,7 +73,7 @@ namespace Tidebreak.Net
                     (uint)p.Stamps>=(1u<<CourseChallenge.Total) || !(p.ChallengeFill>=0 && p.ChallengeFill<=1) ||
                     (!snap.challenges && (p.Stamps!=0 || p.ChallengeFill!=0)) ||
                     !(p.V>=0 && p.V<120) || !(Abs(p.X)<36) || !(Abs(p.Side)<256) ||
-                    !(p.H>=0 && p.H<30) || !(Abs(p.Vy)<100) || p.Next<0 || p.Next>512 ||
+                    !(p.H>=0 && p.H<30) || !(Abs(p.Vy)<100) || p.Next<0 || p.Next>limit ||
                     !(p.Energy>=0 && p.Energy<=100)) return false;
             }
             return true;
@@ -71,33 +82,49 @@ namespace Tidebreak.Net
         /// <summary>Apply the room's rules and authoritative per-seat progress regardless of local HUD choices.</summary>
         internal void Accept(string json,double now)
         {
-            Snapshot packet;
-            try { packet=JsonUtility.FromJson<Snapshot>(json); }
+            var packet=new Snapshot { version=0,difficulty=-1,bots=-1 };
+            try { JsonUtility.FromJsonOverwrite(json,packet); }
             catch(ArgumentException) { Error="malformed";return; }
-            if(packet!=null && !string.IsNullOrEmpty(packet.error)) { Error=packet.error;return; }
-            if(!Valid(packet)) { Error="version";return; }
+            if(!string.IsNullOrEmpty(packet.error)) { Error=packet.error;return; }
+            if(packet.version!=Wire.Version) { Error="version";return; }
             if(packet.heat<heat) return;
-            if(Last!=null && Last.challenges!=packet.challenges) { Error="malformed";return; }
+            if(!Valid(packet)) { Error="malformed";return; }
+            if(Last!=null)
+            {
+                if(Last.challenges!=packet.challenges || Last.mode!=packet.mode || Last.skin!=packet.skin ||
+                   Last.course!=packet.course) { Error="malformed";return; }
+                if(heat==packet.heat)
+                {
+                    if(Last.started!=packet.started) { Error="malformed";return; }
+                    // Joining, swapping, and leaving can change the dense id while waiting, even with the same masks.
+                    if(packet.started)
+                    {
+                        if(packet.tick<Last.tick) return;
+                        if(Last.seat!=packet.seat || Last.filled!=packet.filled || Last.bots!=packet.bots ||
+                           Last.difficulty!=packet.difficulty || Last.finished && !packet.finished)
+                        { Error="malformed";return; }
+                    }
+                }
+            }
+            var track=Track??new Course(packet.course);
+            if(packet.started)
+                foreach(var boat in packet.boats)
+                    if(boat.S>track.Length*Race.Laps+.1f) { Error="malformed";return; }
             int ms=RoundToInt((float)(now-sent)*1_000);
             Ping=Ping<0 ? ms : RoundToInt(Lerp(Ping,ms,.23f));
             received=now; command.join=false;
-            Last=packet;
-            if(Track==null || Track.Id!=packet.course) Track=new Course(packet.course);
-            if(packet.started)
-                foreach(var boat in packet.boats)
-                    if(boat.S>Track.Length*Race.Laps+.1f || boat.Next>Track.Lines.Length*Race.Laps)
-                    { Error="malformed";return; }
+            Last=packet; Track=track;
             command.heat=packet.heat;
             if(!packet.started) Run=null;
             else
             {
                 if(heat!=packet.heat || Run==null)
-                    Run=new RegattaRun(new Race(Track,(Mode)packet.mode,packet.skin,1,packet.slots,packet.seat,
-                        challenges:packet.challenges),false);
+                    Run=new RegattaRun(new Race(Track,(Mode)packet.mode,packet.skin,packet.difficulty,packet.slots,packet.seat,
+                        challenges:packet.challenges,grid:packet.Grid),false);
                 int before=CeilToInt(Run.Countdown);
                 Run.Countdown=packet.countdown;
                 if(before!=CeilToInt(Run.Countdown)) Run.Beep?.Invoke(CeilToInt(Run.Countdown));
-                Run.Race.Receive(packet.boats,packet.tick,packet.links,packet.finished);
+                Run.Race.Receive(packet.boats,packet.tick,packet.links,packet.finished,packet.teamLinks);
             }
             heat=packet.heat;
         }

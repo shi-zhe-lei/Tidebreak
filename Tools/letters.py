@@ -27,7 +27,7 @@ for face,(source,letters,height) in enumerate([(args.regular,latin,68),(args.con
     font=ImageFont.truetype(str(source),height)
     if face==3:
         face=1
-        y+=row+8
+        y+=row+6
         row=0
         x=6
     if face==2:
@@ -35,15 +35,15 @@ for face,(source,letters,height) in enumerate([(args.regular,latin,68),(args.con
     for c in letters:
         left,top,right,bottom=font.getbbox(c,anchor='ls')
         w,h=right-left,bottom-top
-        if x+w+8>=page.width:
+        if x+w+6>=page.width:
             x=4
-            y+=row+8
+            y+=row+6
             row=0
         if y+h+4>page.height:
             raise RuntimeError('Text atlas is full')
         draw.text((x-left,y-top),c,font=font,anchor='ls',fill='white')
         table.extend(struct.pack('<BHHHHHhhff',face,ord(c),x,y,w,h,left,top,font.getlength(c),height))
-        x+=w+8
+        x+=w+6
         row=max(row,h)
 page.save(dest/'Letters.png')
 (dest/'Metrics.bytes').write_bytes(table)

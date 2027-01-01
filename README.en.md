@@ -33,7 +33,7 @@ Press **Tab** or click the [chart](Media/Chart.png) at the lower right of the ti
 
 ## Solo ghosts
 
-In 1.5.0, press **G** during event selection, in a solo race or while paused to toggle the [ghost](Play.en.md#ghosts). Time Trial starts with ghosts on. Quick Race and Tour Cup share a separate switch that starts off.
+Since version 1.5.0, **G** toggles the [ghost](Play.en.md#ghosts) during event selection, in a solo race or while paused. Time Trial starts with ghosts on. Quick Race and Tour Cup share a separate switch that starts off.
 
 Follow a cyan demo boat to learn the line on a new course. Once you have a recording, race against yourself and see how much time you have gained or lost at the same point. The ghost fades when you get close. You can pass straight through it.
 
@@ -71,8 +71,8 @@ Drag with a finger or mouse. The near side of the hull follows your movement. Us
 | Classic or Voyage Cup | Begin at your chosen coast and score points over three races |
 | Time trial | Beat your best two-lap time with an optional ghost for practice |
 | Six Seconds | Three single-lap trips. Missing a sound never blocks the story. Leave a rhythm at the end if you like |
-| LAN versus | Race 2–6 human pilots, ranked by crossing time |
-| Team up | Go through the same gate within four seconds of each other to earn a link. Finish both laps and reach the crew target |
+| LAN versus | Race 2–6 boats, including optional AI rivals. First across the line wins |
+| Team pairs | Race in 1–3 pairs. Cross the same gate within four seconds of your partner to earn a link |
 
 Version 1.3.0 adds [bearings](Play.en.md#bearings). Edge markers show the direction and straight-line distance to rivals or teammates who are off screen, too far away to see clearly or hidden behind shoreline structures or other boats. Choose **SMART**, **ALL** or **OFF** under **SETTINGS → PILOT → BEARINGS**.
 
@@ -108,9 +108,11 @@ F3 cycles the performance overlay. Four presets change render scale, reflection 
 
 ## Find a friend's room
 
-Starting with 1.2.0, Windows and Mac players can open **LAN PLAY** to see **NEARBY ROOMS**. The host picks a course, keeps **VISIBLE ON LAN** selected and chooses **VERSUS** or **TEAM UP**. Guests can check the course, mode and player count, then click the row to join. Full rooms and races in progress disappear from the list.
+Version 1.6.0 uses LAN protocol v4. Use the same version on Windows and Mac. The host picks a course, opens **LAN PLAY** and chooses **VERSUS** or **TEAM PAIRS**. Anyone on the same subnet can join through **NEARBY ROOMS**. To play by invitation, select **INVITE ONLY** before hosting and share the full URL. Browser players join through the page served by the host.
 
-Anyone on the same subnet can see and join a listed room. For a game with friends, select **INVITE ONLY** before hosting and share the URL. Browsers and older desktop players join by URL. Voyage races require 1.1.0 or later. Version 1.0 guests can join the classic courses. See the [multiplayer guide](Play.en.md#invite-a-friend).
+![Team pairs lobby with a column for each of crews A, B and C](Media/Crews.png)
+
+The host can click an open slot to add a bot or click a bot to remove it. Each column in **TEAM PAIRS** holds two partners. Team up with a friend to reach the link target, or each take an AI partner and race a third pair of bots. Full rooms and races in progress disappear from the list. See the [multiplayer guide](Play.en.md#invite-a-friend).
 
 Use a trusted IPv4 subnet and do not forward ports. Room announcements use UDP broadcasts on port 37690. Races use plain HTTP. The host runs the simulation and clients submit controls. The host listens on the selected address using the first available TCP port from 37691 through 37700. Closing the room stops the listener.
 

@@ -10,7 +10,7 @@
 
 ## 测试和导出
 
-下面的命令把 Unity 作业线程数限制为 2。PlayMode 需要图形设备。联机脚本每个测试进程使用 480×270 的窗口和 1 个作业线程，在 Windows 上以低于正常的优先级运行。日常验证可用两名玩家，六人测试请等编辑器关闭后再运行。
+下面的命令把 Unity 作业线程数限制为 2。PlayMode 需要图形设备。联机脚本只为真人席位启动进程，每个进程使用 480×270 的窗口和 1 个作业线程，在 Windows 上以低于正常的优先级运行。电脑艇由房主模拟。日常复核可用两个进程覆盖六艘艇。
 
 ```sh
 Unity -batchmode -job-worker-count 2 -nographics -projectPath . -runTests -testPlatform EditMode -testResults Builds/EditMode.xml -logFile Builds/EditMode.log
@@ -32,7 +32,15 @@ Mac 版同时包含 Intel 和 Apple 芯片代码。构建后写入局域网用�
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。浏览器通过邀请网址加入。验证桌面版自动找房时，给[多进程脚本](../Assets/Tidebreak/Tests/README.md)加上 `--discover`，使用两名玩家。省略此参数可复核邀请地址直连。
+输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。1.6.0 使用联机协议 v4。请同步构建 Windows、Mac 和网页版本，浏览器玩家可通过房主分享的完整网址加入。
+
+以下[回环联机示例](../Assets/Tidebreak/Tests/README.md)会启动两个桌面进程，检查两场三队比赛。
+
+```sh
+python Tools/room_test.py Builds/Windows/Tidebreak.exe --seats 6 --bots 4 --relay --heats 2 --logs Builds/CheckCrews
+```
+
+`--seats` 是包含电脑的总艇数，范围为 2–6。`--bots` 默认 0，电脑填在真人之后，至少保留一名真人房主。`--relay` 仅接受 2、4、6 艘艇。默认通过邀请地址直连。附加 `--discover` 后会通过 UDP 公告找房，要求恰好两个真人席位。
 
 只需导出网页时运行以下命令。
 

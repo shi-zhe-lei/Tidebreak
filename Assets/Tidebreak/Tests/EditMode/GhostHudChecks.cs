@@ -83,8 +83,8 @@ namespace Tidebreak.Tests
             }
         }
 
-        // Render only the race selector over an atlas still, without a game scene.
-        static void Preview(string path,Material material,Mesh mesh)
+        // Render a UI mesh over an atlas still, without a game scene.
+        internal static void Preview(string path,Material material,Mesh mesh)
         {
             var target=RenderTexture.GetTemporary(1_260,900,0,RenderTextureFormat.ARGB32);
             var old=RenderTexture.active;

@@ -94,6 +94,8 @@ namespace Tidebreak
             while(elapsed>=Race.Step-1e-9 && !Race.Finished)
             {
                 input.Jump=jumped; jumped=false;
+                // The host drives seat zero through the crew array, even between two 120 Hz ticks.
+                if(Race.Network && input.Jump && crew!=null && crew.Length>0) crew[0].Jump=true;
                 Race.Tick(input,Auto,crew);
                 if(crew!=null) for(int i=0;i<crew.Length;i++) crew[i].Jump=false;
                 if(Story!=null && Story.Listen(Race.Me,input)) Listen?.Invoke(Story.Chapter);

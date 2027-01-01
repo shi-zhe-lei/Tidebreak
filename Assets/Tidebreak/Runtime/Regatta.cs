@@ -196,10 +196,10 @@ namespace Tidebreak
                     if(peer!=null && peer.Stalled(Now)) deck.Reconnecting();
                     break;
                 case Page.Pause: deck.Paused(Online,run);break;
-                case Page.Replay: deck.ShowReplay(clip);break;
+                case Page.Replay: deck.ShowReplay(clip,run.Race);break;
                 case Page.Finish:
                     if(run.Story!=null) deck.Briefing(run.Story.Chapter,run);
-                    else deck.Result(run,cup,Hosting);
+                    else deck.Result(run,cup,Hosting,Hosting && !room.CanReconfigure);
                     break;
                 case Page.Hangar: deck.Garage();break;
                 case Page.Manual: deck.Manual();break;

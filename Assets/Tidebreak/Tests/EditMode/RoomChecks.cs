@@ -62,7 +62,7 @@ namespace Tidebreak.Tests
         }
 
         [TestCase(Mode.Versus,6)]
-        [TestCase(Mode.Relay,2)]
+        [TestCase(Mode.Relay,6)]
         public void CapacityAndRepeatedJoins(Mode mode,int count)
         {
             room=new Room(code,mode,new Course(1),2);
@@ -89,6 +89,25 @@ namespace Tidebreak.Tests
             Assert.IsTrue(room.Start()); Assert.Greater(room.Heat,1);
             second.leave=true; Send(second,18);
             Assert.IsNull(room.Run);Assert.IsFalse(room.Start());
+        }
+
+        [Test]
+        public void HostTapBetweenSimulationTicksSurvivesOnceWithBotRivals()
+        {
+            Assert.IsTrue(room.ToggleBot(5));
+            Assert.IsTrue(room.Start());
+            var host=room.Run.Race.Me;
+            host.V=54;
+            room.Update(.002,.002f,new Controls {Jump=true});
+            room.Run.Countdown=0;
+            room.Update(.012,.01f,default);
+            Assert.AreEqual(0,host.Jumps);
+            room.Update(.013,.001f,new Controls {Jump=true});
+            Assert.AreEqual(0,host.Jumps);
+            room.Update(.023,.01f,default);
+            Assert.AreEqual(1,host.Jumps);
+            room.Update(2,1.9f,default);
+            Assert.AreEqual(1,host.Jumps);
         }
 
         [Test]
@@ -131,7 +150,7 @@ namespace Tidebreak.Tests
         {
             room=new Room(code,mode,new Course(course),0,challenges:enabled);
             var guest=Guest();
-            // Older guests can still join a classic course without reporting a course count.
+            // A peer with no declared course count can still select the original cup on the current protocol.
             if(course>=3) guest.courseCount=CourseSpec.Count;
             using var peer=new Follower("127.0.0.1:37691/"+code,0);
             void Sync(int now)
@@ -183,17 +202,19 @@ namespace Tidebreak.Tests
         }
 
         [Test]
-        public void LegacyHostOmitsBothRoomAndPilotChallengeFields()
+        public void VersionThreeCannotReserveASeatOrSupplyANewRoomSnapshot()
         {
             const string oldHeat="{\"version\":3,\"seat\":1,\"course\":1,\"slots\":2,\"mode\":3,"+
                 "\"heat\":1,\"started\":true,\"boats\":[{\"Id\":0},{\"Id\":1}]}";
             using var peer=new Follower("127.0.0.1:37691/"+code,0);
             peer.Accept(oldHeat,0);
-            Assert.IsNull(peer.Error);
-            Assert.IsFalse(peer.Last.challenges);
-            Assert.IsFalse(peer.Run.Race.Challenges);
-            Assert.AreEqual(0,peer.Run.Race.Me.Stamps);
-            Assert.AreEqual(0f,peer.Run.Race.Me.ChallengeFill);
+            Assert.AreEqual("version",peer.Error);
+            Assert.IsNull(peer.Last);
+            Assert.IsNull(peer.Run);
+            var guest=Guest();
+            guest.version=3;
+            Assert.AreEqual("version",Send(guest).error);
+            Assert.AreEqual(1,room.Seats);
         }
 
         [Test]

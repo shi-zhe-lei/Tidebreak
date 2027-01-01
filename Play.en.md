@@ -50,13 +50,13 @@ The ghost fades when boats overlap. It cannot collide, provide a slipstream, tak
 
 ## Bearings
 
-In quick races, cups and LAN races, edge markers appear when another boat is off screen, too far away to see clearly or hidden behind shoreline structures or other boats. Each marker shows an arrow and distance. Rival markers turn from white to orange within 15 m. Computer rivals show a name, LAN rivals a seat number such as P2, and your teammate a cyan **ALLY** label.
+In quick races, cups and LAN races, edge markers appear when another boat is off screen, too far away to see clearly or hidden behind shoreline structures or other boats. Each marker shows an arrow and distance. Rival markers turn from white to orange within 15 m. Solo rivals show a name. LAN labels match the lobby slots. P2 is the pilot in slot 2 and AI3 is a bot in slot 3. The cyan **ALLY** label identifies your partner.
 
 Imagine your boat at the centre, with the camera facing up the screen. The arrow points towards the other boat across the water. The number shows the straight-line distance between the boats in metres or kilometres. Two boats across a bend can be close together yet far apart along the course. Follow the channel through turns. In co-op, **COURSE GAP** compares your progress along the course.
 
 During a race, open **SETTINGS → PILOT → BEARINGS** to switch modes.
 
-- **SMART** (default) prioritises the nearest boat on each of the four screen edges. `+2` means two more boats in that direction.
+- **SMART** (default) prioritises the nearest rival on each of the four screen edges. `+2` means two more rivals in that direction. Your partner gets a separate marker.
 - **ALL** gives each boat that needs a marker its own arrow.
 - **OFF** hides edge markers. Regular on-screen labels and co-op calls remain.
 
@@ -87,20 +87,36 @@ All three long courses support quick races, time trials, versus and co-op. The m
 
 Each of the four sites awards one stamp per lap, up to eight over two laps. Stamps have no effect on standings, times or energy. Boost still uses energy as usual. Press **Tab** to see your best single-race count on each course. Runs with autopilot or with course events turned off at the results screen do not update your best.
 
-In LAN play, the host's setting at room creation applies to every heat, including rematches. You can hide the prompts and course markers locally. The lobby will show **HIDDEN HERE**. Rooms hosted by older versions have no course events.
+In LAN play, the host's setting at room creation applies to every heat, including rematches. You can hide the prompts and course markers locally. The lobby will show **HIDDEN HERE**.
 
 ## Invite a friend
 
-For automatic discovery, both players need version 1.2.0 or later on Windows or Mac. Connect to the same trusted LAN and allow local network access if prompted.
+Version 1.6.0 uses LAN protocol v4. Use the same version on Windows and Mac. Browser players join through the host's web page. Connect all devices to the same trusted LAN and allow local network access if prompted.
 
 1. **Host** a race by choosing a course on the home screen and opening **LAN PLAY**. Use the arrows to select the right adapter. **THIS DEVICE** is for testing on one computer.
-2. With **VISIBLE ON LAN** selected by default, anyone on the same subnet can find and join the room. For a game by invitation, switch to **INVITE ONLY** first. Then choose **VERSUS** or **TEAM UP** to create the room.
-3. **Guests** open **LAN PLAY**, choose their adapter and watch **NEARBY ROOMS** update automatically. Check the course, mode and player count, then click a row to join. Use the six-digit code below the course name to distinguish similar rooms. The arrows below the list appear when there are more than three rooms. Full rooms and races in progress disappear from the list.
-4. The host starts the race. Versus supports 2–6 people. In co-op, both players must cross the same gate within four seconds to earn a link. Reach the link target and finish both laps. Opening a menu keeps a network race running.
+2. With **VISIBLE ON LAN** selected by default, anyone on the same subnet can find and join the room. For a game by invitation, switch to **INVITE ONLY** first. Then choose **VERSUS** or **TEAM PAIRS** to create the room.
+3. **Guests** open **LAN PLAY**, choose their adapter and watch **NEARBY ROOMS** update automatically. Check the course, mode and slots, then click a row to join. Use the six-digit code below the course name to distinguish similar rooms. The arrows below the list appear when there are more than three rooms. Full rooms and races in progress disappear from the list.
 
-**Joining by invitation** works for unlisted rooms, browsers and older desktop clients. The host selects **COPY** and shares the full URL. On desktop, open **LAN PLAY**, paste with Ctrl+V or ⌘V and select **JOIN**. In a browser, open the URL directly. Version 1.0 guests can join classic courses. For a Voyage course, upgrade or use the host's web invitation. Closing the room ends the invitation.
+**Joining by invitation** starts with the host selecting **COPY** and sharing the full URL. On desktop, open **LAN PLAY**, paste with Ctrl+V or ⌘V and select **JOIN**. When the lobby shows **Browser ready**, browser players can open the URL directly. Closing the room ends the invitation.
 
 **If the list is empty**, check that both adapters are on the same subnet, the room is visible and a seat is open. Click the refresh icon next to the adapter address. If the network blocks broadcasts, try the invitation URL. If it blocks all traffic between devices, switch to a trusted network that allows peer connections. LAN races use plain HTTP. Do not forward ports.
+
+### Set up the grid
+
+The host stays in P1. Click an open slot to add a bot or a bot to remove it and make room for a friend. To move a guest, select their slot and click the destination. Click the same slot again to cancel. **CLEAR AI** keeps all human pilots in place. The host chooses one skill level for all bots, from Rookie through Sport to Expert.
+
+- **VERSUS** accepts 2–6 boats. First across the line after two laps wins.
+- **TEAM PAIRS** allows up to three crews. Each column A, B or C holds a pair. Leave unused columns empty. **PAIR UP** adds a bot to each crew missing a partner. Once all crews have partners, **FILL WITH AI** adds pairs of bots to empty columns.
+
+To race a friend with one AI partner each, move P2 to slot 3 in column B and select **PAIR UP**. To race together against two AI pairs, stay in column A and select **FILL WITH AI**. A host can also race with bots alone.
+
+### Links and results
+
+The grid locks when the host selects **START**. The race continues while menus are open. Both partners must cross the same gate on the same lap within four seconds to earn one link and regain energy. Each crew has its own link count. The lobby shows the target, which ranges from 6 to 16 links by course.
+
+With one crew, meet the target and finish both laps. With several crews, those that reach the target rank first, in order of their second boat's finish time. Other crews rank by links, then by the same team time. Exact ties go in A, B, C order.
+
+On the results screen, the host can select **REMATCH** to keep the grid or **EDIT CREWS** to return to the lobby.
 
 ## Your last six seconds
 

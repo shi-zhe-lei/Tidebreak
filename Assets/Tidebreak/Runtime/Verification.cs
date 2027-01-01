@@ -342,22 +342,27 @@ namespace Tidebreak
             testPilot=true;
             multiplier=Option("-tidespeed")==null?1:Mathf.Clamp(int.Parse(Option("-tidespeed")),1,5);
             int target=Option("-tideseats")==null?2:Mathf.Clamp(int.Parse(Option("-tideseats")),2,6);
+            int bots=Option("-tidebots")==null?0:Mathf.Clamp(int.Parse(Option("-tidebots")),0,target-1);
             int heats=Option("-tideheats")=="2"?2:1;
             OpenLan();
             if(host!=null)
             {
                 Host(host=="relay"?Mode.Relay:Mode.Versus);
                 if(!Hosting) {Debug.LogError("TIDEBREAK_NET Host failed");Application.Quit(2);yield break;}
+                for(int slot=target-bots;slot<target;slot++)
+                    if(!room.ToggleBot(slot)) throw new InvalidOperationException("Invalid fixture bot slot.");
                 Debug.Log($"TIDEBREAK_INVITE {server.Url} web={server.WebReady} target={target}");
             }
             else if(client=="discover")
             {
                 double until=Now+12;
-                while(nearby.Count==0 && !discoveryFailed && Now<until) yield return null;
-                if(nearby.Count!=1 || nearby[0].Host!="127.0.0.1")
+                bool Listed()=>nearby.Count==1 && nearby[0].Host=="127.0.0.1" &&
+                    nearby[0].Seats==1+bots && nearby[0].Bots==bots;
+                while(!Listed() && !discoveryFailed && Now<until) yield return null;
+                if(!Listed())
                     throw new InvalidOperationException("Expected one discoverable loopback room.");
                 if(captureRoot!=null) yield return Shot("nearby");
-                Debug.Log($"TIDEBREAK_DISCOVERED course={nearby[0].Course} relay={nearby[0].Relay} seats={nearby[0].Seats}");
+                Debug.Log($"TIDEBREAK_DISCOVERED course={nearby[0].Course} relay={nearby[0].Relay} seats={nearby[0].Seats} bots={nearby[0].Bots}");
                 Act(Op.PickRoom,0);
             }
             else
@@ -394,7 +399,7 @@ namespace Tidebreak
                         var r=run.Race;
                         string order=string.Join(",",Array.ConvertAll(r.Order,p=>$"{p.Id}:{p.Finish:F3}"));
                         if(!r.Recap.Ready) throw new InvalidOperationException("Missing local crossing.");
-                        Debug.Log($"TIDEBREAK_NET_COMPLETE {r.Mode} seat={r.LocalId} heat={heat} links={r.Links} order={order} tick={r.Ticks} course={r.Track.Id}");
+                        Debug.Log($"TIDEBREAK_NET_COMPLETE {r.Mode} seat={r.LocalId} heat={heat} links={r.Links} order={order} tick={r.Ticks} course={r.Track.Id} bots={r.Grid.Bots} teams={string.Join(",",r.TeamLinks)}");
                         Capture((Hosting?"host":"peer")+"-finish");
                         if(heat<heats && !Hosting) Act(Op.Watch);
                     }

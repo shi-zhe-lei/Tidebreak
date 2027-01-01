@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using static UnityEngine.Mathf;
 
@@ -25,15 +24,17 @@ namespace Tidebreak.Net
         public int version=Wire.Version;
         public string error;
         public int seat,course,skin,slots,heat,mode,links,tick;
-        public bool started,finished;
-        public bool challenges; // Older v3 hosts omit this field. Guests then play without stamps.
+        public int filled,bots,difficulty;
+        public int[] teamLinks;
+        public bool started,finished,challenges,aborted;
+        public SeatGrid Grid=>new(filled,bots);
         public Pilot[] boats;
         public float countdown;
     }
 
     public static class Wire
     {
-        public const int Version=3;
+        public const int Version=4;
         public const int DefaultPort=37_691;
 
         /// <summary>Only literal private IPv4 addresses, plus loopback fixtures. No arbitrary web destinations.</summary>
@@ -76,6 +77,7 @@ namespace Tidebreak.Net
     public sealed class Room
     {
         public const float Timeout=16;
+        internal const double ResultGrace=1.5;
         sealed class Guest
         {
             public string Key;
@@ -84,15 +86,34 @@ namespace Tidebreak.Net
             public int LastJump,LastSerial;
         }
 
-        readonly List<Guest> guests=new(5);
-        readonly Controls[] current=new Controls[6];
+        // The physical slot follows the guest across lobby updates. Only simulation arrays use dense ids.
+        readonly Guest[] guests=new Guest[SeatGrid.Capacity];
+        readonly Controls[] current=new Controls[SeatGrid.Capacity];
+        int bots;
+        int pendingResults;
+        double resultDeadline;
         public readonly string Code;
         public readonly Mode Event;
         public readonly Course Course;
         public readonly int Skin;
         public readonly bool Challenges;
-        public int Seats=>guests.Count+1;
-        public int MaxSeats=>Event==Mode.Relay?2:6;
+        public int Difficulty {get;private set;}=1;
+        public SeatGrid Grid
+        {
+            get
+            {
+                int filled=1|bots;
+                for(int slot=1;slot<guests.Length;slot++)
+                    if(guests[slot]!=null) filled|=1<<slot;
+                return new SeatGrid(filled,bots);
+            }
+        }
+        public int Seats=>Grid.Count;
+        public int MaxSeats=>guests.Length;
+        /// <summary>Keep a terminal snapshot available to each guest before changing heats.</summary>
+        public bool CanReconfigure=>Run!=null && Run.Race.Finished && pendingResults==0;
+        public bool CanStart=>(Run==null || CanReconfigure && Grid.Filled==Run.Race.Grid.Filled) &&
+            Grid.Ready(Event==Mode.Relay);
         public int Heat {get;private set;}
         public RegattaRun Run {get;private set;}
         public string Alert {get;private set;}="";
@@ -105,49 +126,115 @@ namespace Tidebreak.Net
             Challenges=challenges && course.Challenges.Length!=0;
         }
 
-        /// <summary>Start or replay only with live humans. Epochs reject commands still in flight from the last heat.</summary>
-        public bool Start()
+        bool Editable(int slot)=>Run==null && slot>0 && slot<MaxSeats;
+
+        /// <summary>Toggle an empty or computer slot. Human seats cannot be overwritten.</summary>
+        public bool ToggleBot(int slot)
         {
-            if(Seats<2 || (Run!=null && !Run.Race.Finished)) return false;
-            Run=new RegattaRun(new Race(Course,Event,Skin,1,Seats,0,challenges:Challenges),false);
-            Heat++;Alert="";
-            Array.Clear(current,0,current.Length);
-            foreach(var guest in guests) guest.Input=default;
+            if(!Editable(slot) || guests[slot]!=null) return false;
+            bots^=1<<slot;
             return true;
         }
 
-        void Depart(int index)
+        /// <summary>Move the guest identity and its input sequence together, including swaps between two humans.</summary>
+        public bool Swap(int a,int b)
         {
-            if(Run!=null) { Run=null; Heat++; Alert="left"; }
-            guests.RemoveAt(index);
+            if(!Editable(a) || !Editable(b) || a==b) return false;
+            bool different=((bots>>a)&1)!=((bots>>b)&1);
+            if(!different && guests[a]==null && guests[b]==null) return false;
+            if(different) bots^=(1<<a)|(1<<b);
+            (guests[a],guests[b])=(guests[b],guests[a]);
+            return true;
         }
 
-        /// <summary>No substitution by a bot on disconnect. Return everyone to the same live lobby.</summary>
+        /// <summary>Complete half teams first. A second press may add full computer teams.</summary>
+        public bool FillBots()
+        {
+            if(Run!=null) return false;
+            var grid=Grid;
+            int missing=Event==Mode.Relay && grid.Missing!=0?grid.Missing:SeatGrid.All&~grid.Filled;
+            bots|=missing;
+            return missing!=0;
+        }
+
+        /// <summary>Leave every connected human in their chosen physical slot.</summary>
+        public bool ClearBots()
+        {
+            if(Run!=null || bots==0) return false;
+            bots=0;
+            return true;
+        }
+
+        public void SetDifficulty(int skill)
+        {
+            if(Run==null) Difficulty=Clamp(skill,0,2);
+        }
+
+        /// <summary>Freeze the lineup for this heat. A direct rematch keeps the same people and computers.</summary>
+        public bool Start()
+        {
+            if(!CanStart) return false;
+            var grid=Grid;
+            Run=new RegattaRun(new Race(Course,Event,Skin,Difficulty,grid.Count,0,challenges:Challenges,grid:grid),false);
+            Heat++;Alert="";
+            pendingResults=grid.Filled&~(grid.Bots|1);
+            Array.Clear(current,0,current.Length);
+            foreach(var guest in guests) if(guest!=null) guest.Input=default;
+            return true;
+        }
+
+        /// <summary>Unlock the roster after a finish without disconnecting guests or abandoning a live heat.</summary>
+        public bool ReturnToLobby()
+        {
+            if(!CanReconfigure) return false;
+            Run=null;Heat++;Alert="";
+            return true;
+        }
+
+        void Depart(int slot)
+        {
+            // A pilot who leaves the results screen must not erase the finish for a slower peer.
+            if(Run!=null && !Run.Race.Finished) { Run=null; Heat++; Alert="left"; }
+            pendingResults&=~(1<<slot);
+            guests[slot]=null;
+        }
+
+        /// <summary>Only humans time out. The fixed-step host simulation generates all computer inputs.</summary>
         public void Update(double now,float dt,Controls input)
         {
-            for(int i=guests.Count-1;i>=0;i--)
-                if(now-guests[i].Seen>Timeout) Depart(i);
-            if(Run==null || Run.Race.Finished) return;
+            for(int i=1;i<MaxSeats;i++)
+                if(guests[i]!=null && now-guests[i].Seen>Timeout) Depart(i);
+            if(Run==null) return;
+            if(Run.Race.Finished)
+            {
+                if(now>=resultDeadline) pendingResults=0;
+                if(CanReconfigure && Grid.Filled!=Run.Race.Grid.Filled) ReturnToLobby();
+                return;
+            }
             current[0]=input;
-            for(int i=0;i<guests.Count;i++)
-                current[i+1]=now-guests[i].Seen<.55 ? guests[i].Input : default;
+            for(int slot=1;slot<MaxSeats;slot++)
+            {
+                var guest=guests[slot];
+                if(guest!=null)
+                    current[Run.Race.Grid.Index(slot)]=now-guest.Seen<.55?guest.Input:default;
+            }
             int before=Run.Race.Ticks;
             Run.Advance(dt,input,current);
-            if(Run.Race.Ticks!=before) foreach(var guest in guests) guest.Input.Jump=false;
+            if(Run.Race.Finished) resultDeadline=now+ResultGrace;
+            if(Run.Race.Ticks!=before) foreach(var guest in guests) if(guest!=null) guest.Input.Jump=false;
         }
 
         /// <summary>Parse a size-limited packet from the LAN listener; malformed data never reaches the integrator.</summary>
         public string Dispatch(string json,double now)
         {
             if(string.IsNullOrWhiteSpace(json) || json.Length>1_024) return Wire.Fail("malformed");
-            Request packet;
-            try { packet=JsonUtility.FromJson<Request>(json); }
+            var packet=new Request { version=0 };
+            try { JsonUtility.FromJsonOverwrite(json,packet); }
             catch(ArgumentException) { return Wire.Fail("malformed"); }
-            if(packet==null) return Wire.Fail("malformed");
             if(packet.version!=Wire.Version) return Wire.Fail("version");
             if(packet.code!=Code) return Wire.Fail("code");
             if(!Guid.TryParseExact(packet.peer,"N",out var token) || token==Guid.Empty) return Wire.Fail("malformed");
-            int at=guests.FindIndex(g=>g.Key==packet.peer);
+            int at=Array.FindIndex(guests,g=>g!=null && g.Key==packet.peer);
             if(packet.leave)
             {
                 if(at>=0) Depart(at);
@@ -156,12 +243,14 @@ namespace Tidebreak.Net
             if(at<0)
             {
                 if(!packet.join) return Wire.Fail("expired");
-                // v1.0 peers omit courseCount. Let them race the original cup without reserving an unusable seat.
+                // An unreported course count only covers the original three courses.
                 if(Course.Id>=(packet.courseCount==0 ? 3 : packet.courseCount)) return Wire.Fail("version");
                 if(Run!=null) return Wire.Fail("started");
-                if(Seats>=MaxSeats) return Wire.Fail("full");
-                at=guests.Count;
-                guests.Add(new Guest {Key=packet.peer,LastJump=packet.jumps});
+                var available=Grid;
+                if(available.Count>=MaxSeats) return Wire.Fail("full");
+                at=1;
+                while(available.Occupied(at)) at++;
+                guests[at]=new Guest {Key=packet.peer,LastJump=packet.jumps};
             }
             var guest=guests[at];
             guest.Seen=now;
@@ -173,11 +262,18 @@ namespace Tidebreak.Net
                 guest.Input=packet.Decode(jump);
             }
             var match=Run?.Race;
-            return JsonUtility.ToJson(new Snapshot {
-                seat=at+1,course=Course.Id,skin=Skin,slots=Seats,heat=Heat,mode=(int)Event,
+            var grid=match?.Grid??Grid;
+            int seat=grid.Index(at);
+            string reply=JsonUtility.ToJson(new Snapshot {
+                seat=seat,course=Course.Id,skin=Skin,slots=grid.Count,heat=Heat,mode=(int)Event,
+                filled=grid.Filled,bots=grid.Bots,difficulty=Difficulty,aborted=Alert=="left",
                 challenges=Challenges,started=Run!=null,finished=match?.Finished??false,countdown=Run?.Countdown??3,
-                boats=match?.Pilots,links=match?.Links??0,tick=match?.Ticks??0
+                boats=match?.Pilots,teamLinks=match?.TeamLinks,tick=match?.Ticks??0,
+                links=match!=null && Event==Mode.Relay?match.TeamLinks[match.TeamOf(seat)]:0
             });
+            // Dispatch produces the response for this physical seat. The protocol has no delivery acknowledgement.
+            if(match!=null && match.Finished) pendingResults&=~(1<<at);
+            return reply;
         }
     }
 }

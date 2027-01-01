@@ -131,13 +131,19 @@ namespace Tidebreak
         }
 
         /// <summary>Reserve the top strip between lap data and prompts, plus a bottom strip clear of touch controls.</summary>
-        internal void Place(int mask,BearingMode mode,float w,float h,bool touch,bool stats)
+        internal void Place(int mask,BearingMode mode,float w,float h,bool touch,bool stats,int ally=-1)
         {
             bool tall=h>w;
             Width=tall && mode==BearingMode.All?98:120;
             System.Array.Clear(Extra,0,Extra.Length);
             Mask=mode==BearingMode.Off?0:mask;
-            if(mode==BearingMode.Smart) Group(mask);
+            if(mode==BearingMode.Smart)
+            {
+                // Never fold a partner into an opponent's count or label an opponent as the partner.
+                int partner=ally>=0?mask&(1<<ally):0;
+                Group(mask&~partner);
+                Mask|=partner;
+            }
             if(Mask==0) return;
             float rear=h-(touch?(tall?323:189):33);
             float instruments=h-(touch?(tall?388:265):106);
@@ -170,11 +176,12 @@ namespace Tidebreak
                     order[k]=i;
                 }
                 // A full telemetry panel and the touch pad can leave only one free slot on the left.
-                // Keep the nearest contact there, moving overflow to the front/rear strip without changing its arrow.
+                // Prefer a partner on its own side, then the nearest rival. Overflow keeps its true arrow.
                 while(count>0 && lo+(count-1)*step>hi)
                 {
                     int k=0;
-                    for(int j=1;j<count;j++) if(Boats[order[j]].Distance>Boats[order[k]].Distance) k=j;
+                    for(int j=1;j<count;j++)
+                        if(order[k]==ally || order[j]!=ally && Boats[order[j]].Distance>Boats[order[k]].Distance) k=j;
                     int id=order[k];
                     edges[id]=Boats[id].Axis.y<0?Border.Front:Border.Rear;
                     count--;
@@ -209,7 +216,6 @@ namespace Tidebreak
         }
         int lastView=-1;
         float lastClock;
-        static readonly string[] Seats={"P1","P2","P3","P4","P5","P6"};
         static readonly string[] Counts={"","+1","+2","+3","+4"};
 
         /// <summary>Track the smoothed render poses, never the ghost or a post-finish coasting animation.</summary>
@@ -224,7 +230,7 @@ namespace Tidebreak
             }
             lastClock=race.Time;
             if(me.Finish>0 || race.Pilots.Length<2) return;
-            bool paired=race.Mode==Mode.Relay;
+            int ally=race.Mode==Mode.Relay?race.MateOf(me.Id):-1;
             var camera=world.RaceCamera;
             var heading=camera.transform.forward;
             var origin=world.Boat(me.Id);
@@ -232,8 +238,10 @@ namespace Tidebreak
             float pixelHeight=Min(H,camera.pixelHeight*world.Ocean.RenderScale*1.6f);
             float readable=2.27f*pixelHeight/(10*Tan(camera.fieldOfView*.5f*Deg2Rad));
             int mask=0;
-            foreach(var other in race.Pilots)
+            // Draw the partner last so a nearby rival's name cannot paint over the cyan tag.
+            for(int index=0;index<race.Pilots.Length;index++)
             {
+                var other=race.Pilots[(index+ally+1)%race.Pilots.Length];
                 if(other==me || other.Finish>0) continue;
                 int id=other.Id;
                 ref Contact state=ref bearings.Boats[id];
@@ -257,21 +265,27 @@ namespace Tidebreak
                 var projected=world.Project(hull+Vector3.up*2.9f);
                 if(projected.z<3 || projected.y<.29f || projected.y>.79f || projected.x<.07f || projected.x>.93f) continue;
                 float sx=projected.x*W,sy=H*(1-projected.y)-12;
-                var accent=paired?Sky:Milk;
+                bool friend=race.IsAlly(id);
+                var accent=friend?Sky:Milk;
                 ui.Tri(P(sx-6,sy-2),P(sx+6,sy-2),P(sx,sy+5),accent);
-                if(projected.z<64)
+                if(friend || projected.z<64)
                 {
-                    ui.Rect(sx-42,sy-34,79,25,C(0x04182e,177),4);
-                    ui.Text(PilotLabel(race,other),sx,sy-22,17,accent,true,.5f,1.7f);
+                    float width=friend?104:79;
+                    string label=PilotLabel(race,other);
+                    if(friend) label=T("队友 ","ALLY ")+label;
+                    ui.Rect(sx-width*.5f-2,sy-34,width,25,C(0x04182e,194),4);
+                    ui.Text(label,sx,sy-22,17,accent,true,.5f,1.35f,width-9);
                 }
             }
             if(game.Countdown>0 || race.Time<.74f || options.Bearings==BearingMode.Off) return;
-            bearings.Place(mask,options.Bearings,W,H,touch,options.Stats==2);
+            bearings.Place(mask,options.Bearings,W,H,touch,options.Stats==2,ally);
             for(int id=0;id<race.Pilots.Length;id++)
             {
                 if((bearings.Mask&(1<<id))==0) continue;
-                string name=paired?T("队友","ALLY"):race.Network?Seats[id]:Race.Names[id];
-                BearingTag(ui,bearings.Positions[id],bearings.Width,ref bearings.Boats[id],name,paired,bearings.Extra[id]);
+                bool friend=race.IsAlly(id);
+                string name=PilotLabel(race,race.Pilots[id]);
+                if(friend) name=T("队友 ","ALLY ")+name;
+                BearingTag(ui,bearings.Positions[id],bearings.Width,ref bearings.Boats[id],name,friend,bearings.Extra[id]);
             }
         }
 

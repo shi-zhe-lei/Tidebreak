@@ -13,7 +13,8 @@ namespace Tidebreak
         Quick, Cup, Trial, Difficulty, SkinPrev, SkinNext, Pick, PlayStory, Reply, LeaveBlank, ReplayStory,
         General, Audio, Display, Tune, HostDuel, HostRelay, Join, Copy, BeginRoom, Leave, LanPrev, LanNext,
         RefreshRooms, RoomPage, PickRoom, Visibility,
-        Pause, Camera, Assist, Confirm, Watch, Freeze, Seek, Cut, Atlas, SelectCourse, Inspect, Ghost
+        Pause, Camera, Assist, Confirm, Watch, Freeze, Seek, Cut, Atlas, SelectCourse, Inspect, Ghost,
+        ToggleBot, MoveSeat, FillBots, ClearBots, BotSkill, EditCrews
     }
 
     /// <summary>The deck draws from snapshots and posts one intent. Scene changes are owned by Regatta.</summary>
@@ -212,7 +213,7 @@ namespace Tidebreak
             {
                 if(pilot==race.Me) continue;
                 var pos=Pos(track.Frame(pilot.S).Pos);
-                ui.Dot(pos.x,pos.y,5.5f,Ink);ui.Dot(pos.x,pos.y,4,race.Mode==Mode.Relay?Sky:Milk);
+                ui.Dot(pos.x,pos.y,5.5f,Ink);ui.Dot(pos.x,pos.y,4,race.IsAlly(pilot.Id)?Sky:Milk);
             }
             var current=track.Frame(race.Me.S);
             var here=Pos(current.Pos);

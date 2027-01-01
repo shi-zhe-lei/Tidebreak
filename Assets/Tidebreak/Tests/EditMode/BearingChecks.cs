@@ -103,6 +103,62 @@ namespace Tidebreak.Tests
             Assert.IsFalse(layout.Boats[0].Marked);
         }
 
+        [TestCase(0)] [TestCase(1)] [TestCase(2)]
+        [TestCase(3)] [TestCase(4)] [TestCase(5)]
+        public void SmartKeepsTheExactPartnerSeparateFromFourNearerRivals(int local)
+        {
+            var race=new Race(new Course(0),Mode.Relay,humans:6,local:local);
+            int partner=race.MateOf(local),field=SeatGrid.All&~(1<<local);
+            var layout=new BearingLayout();
+            int nearest=-1;
+            for(int i=0;i<race.Pilots.Length;i++)
+            {
+                if(i==local) continue;
+                if(i!=partner && nearest<0) nearest=i;
+                layout.Boats[i].Observe(true,1,Vector2.left,i==partner?500:30+i);
+            }
+            void Place(int mask,BearingMode mode)=>layout.Place(mask,mode,1_260,900,true,true,partner);
+            Place(field,BearingMode.Smart);
+            Assert.AreEqual((1<<partner)|(1<<nearest),layout.Mask);
+            Assert.AreEqual(0,layout.Extra[partner]);
+            Assert.AreEqual(3,layout.Extra[nearest]);
+            // On this canvas the performance panel and controls leave just one slot on the left.
+            Assert.AreEqual(16+layout.Width*.5f,layout.Positions[partner].x);
+            Assert.Greater(layout.Positions[nearest].x,layout.Positions[partner].x+layout.Width);
+            Place(field&~(1<<partner),BearingMode.Smart);
+            Assert.AreEqual(1<<nearest,layout.Mask,"An on-screen partner must not gain a second label.");
+            layout.Boats[partner].Distance=3;
+            Place(field,BearingMode.Smart);
+            Assert.AreEqual((1<<partner)|(1<<nearest),layout.Mask);
+            Assert.AreEqual(3,layout.Extra[nearest]);
+            Place(field,BearingMode.All);
+            Assert.AreEqual(field,layout.Mask);
+            Assert.Zero(layout.Extra[nearest]);
+            Place(field,BearingMode.Off);
+            Assert.Zero(layout.Mask);
+        }
+
+        [Test]
+        public void SparseTeamsKeepLobbyLabelsAndOnlyMarkTheirOwnPartner()
+        {
+            var grid=new SeatGrid(0b11_00_11,0b10_00_10);
+            var race=new Race(new Course(1),Mode.Relay,local:2,grid:grid);
+            Assert.AreEqual("P5",Deck.SeatLabel(race,race.LocalId));
+            int partner=race.MateOf(race.LocalId);
+            Assert.AreEqual("AI6",Deck.SeatLabel(race,partner));
+            Assert.AreEqual("AI2",Deck.SeatLabel(race,1));
+            Assert.IsTrue(race.IsAlly(partner));
+            for(int i=0;i<race.Pilots.Length;i++) Assert.AreEqual(i==partner,race.IsAlly(i));
+            var layout=new BearingLayout();
+            layout.Boats[partner].Observe(true,0,Vector2.right,140);
+            layout.Boats[1].Observe(true,0,Vector2.right,7);
+            layout.Place((1<<partner)|2,BearingMode.Smart,700,1_000,false,false,partner);
+            Assert.AreEqual((1<<partner)|2,layout.Mask);
+            Assert.Zero(layout.Extra[1]);
+            Assert.Zero(layout.Extra[partner]);
+            Assert.GreaterOrEqual(Abs(layout.Positions[partner].y-layout.Positions[1].y),BearingLayout.Height);
+        }
+
         /// <summary>Inspect the same batched vertices used by the HUD, without entering Play Mode.</summary>
         [Test]
         public void AllMarkerStylesBuildInsideTheOverlay()

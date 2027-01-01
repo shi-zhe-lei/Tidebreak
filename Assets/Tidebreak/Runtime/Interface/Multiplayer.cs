@@ -102,8 +102,8 @@ namespace Tidebreak
                 ui.Rect(u,y,col,95,hot?Over:C(0x133452),8);
                 ui.Rect(u+8,y,col,2,accent);
                 marks.Draw(pair?Mark.Crew:Mark.Race,u+36,y+32,31,accent);
-                ui.Text(pair?T("双人合作","TEAM UP"):T("竞速对战","VERSUS"),u+65,y+32,En?30:24,Milk,En,0,1,col-88);
-                ui.Text(pair?T("2 人   /   四秒内穿同一扇门","2 PILOTS   /   Link gates within 4 s"):T("2–6 人   /   两圈争先","2–6 PILOTS   /   Two laps"),
+                ui.Text(pair?T("双艇组队","TEAM PAIRS"):T("竞速对战","VERSUS"),u+65,y+32,En?30:24,Milk,En,0,1,col-88);
+                ui.Text(pair?T("1–3 队   /   两艇协作，可加电脑","1–3 PAIRS   /   Bots welcome"):T("2–6 艘   /   可加电脑","2–6 BOATS   /   Bots welcome"),
                     u+22,y+69,18,Ice,false,0,.2f,col-42);
                 if(!pending && ui.Click(u,y,col,95)) Choose(pair?Op.HostRelay:Op.HostDuel);
             }
@@ -163,62 +163,14 @@ namespace Tidebreak
             ui.Text(T(spec.Chinese,spec.English),x+art+19,y+24,23,Milk,false,0,.3f,mode-x-art-43);
             ui.Text("#"+item.Code,x+art+19,y+55,18,Ice,false,0,1.4f);
             if(!narrow) marks.Draw(item.Relay?Mark.Crew:Mark.Race,mode-10,y+38,29,accent);
-            ui.Text(item.Relay?T("双人合作","TEAM UP"):T("竞速对战","VERSUS"),mode+(narrow?0:17),y+38,20,accent,false,0,.25f,narrow?81:117);
-            ui.Text(item.Seats+" / "+item.Capacity,join-(narrow?48:77),y+38,22,Milk,false,.5f);
+            ui.Text(item.Relay?T("双艇组队","TEAM PAIRS"):T("竞速对战","VERSUS"),mode+(narrow?0:17),y+38,20,accent,false,0,.25f,narrow?75:117);
+            float countX=join-(narrow?44:70);
+            ui.Text(item.Seats+" / "+item.Capacity,countX,y+(item.Bots>0?25:38),22,Milk,false,.5f);
+            if(item.Bots>0) ui.Text("AI × "+item.Bots,countX,y+53,16,Sky,false,.5f);
             ui.Rect(join,y+12,x+w-join-20,51,hot?Milk:accent,5);
             ui.Text(T("加入","JOIN"),join+(x+w-join-15)/2,y+38,En?24:20,Ink,En,.5f,1);
             if(ui.Click(x,y,w,75) && lastShown[index%3]==item.Url) Choose(Op.PickRoom,index);
             lastShown[index%3]=item.Url;
-        }
-
-        public void Lobby(Course track,bool host,bool pair,int seats,int seat,string url,string problem,bool hasWeb,int ping,
-                          bool privateRoom=false,bool failed=false,bool challenges=false)
-        {
-            Modal("LAN    /    "+T(track.Spec.Chinese,track.Spec.English.ToUpperInvariant()),pair?T("双人合作","TEAM UP"):T("竞速对战","VERSUS"),924,721);
-            float x=px+47,w=panelW-94;
-            string text=pair?T("两艇在四秒内穿过同一扇门，累计同步 ","Cross each gate together within 4 s. Target  ")+(6+track.Id*2)+T(" 次。"," links."):
-                T("和朋友赛两圈。最先过终点的艇获胜。","Two laps. First across the line wins.");
-            ui.Text(text,x,py+195,23,Ice,false,0,.43f,w);
-            if(track.Challenges.Length!=0)
-            {
-                string rule=challenges?VenueName(track.Id):T("关闭","OFF");
-                if(challenges && options.ChallengesOff) rule+=T("  /  本机隐藏","  /  HIDDEN HERE");
-                ui.Text(T("海域特色  /  ","COURSE EVENTS  /  ")+rule,x,py+225,18,
-                    challenges?VenueInk(track.Id):Soft,false,0,.6f,w);
-            }
-            int capacity=pair?2:6;
-            for(int i=0;i<capacity;i++)
-            {
-                float step=w/capacity, sx=x+i*step;
-                bool filled=i<seats, you=i==seat;
-                ui.Rect(sx,py+247,step-11,116,filled?(you?Lime:Over):C(0x132a43),6);
-                var fg=filled?(you?Ink:Milk):A(Ice,97);
-                ui.Text(filled?"P"+(i+1):"+",sx+step*.5f-3,py+287,44,fg,true,.5f);
-                string title=!filled?T("空位","OPEN"):you?T("你","YOU"):i==0?T("房主","HOST"):T("就绪","READY");
-                ui.Text(title,sx+step*.5f-3,py+332,18,fg,false,.5f,1);
-            }
-            if(host)
-            {
-                ui.Text(hasWeb?T("邀请网址  ·  浏览器可直接打开","INVITE URL    /    Browser ready"):T("邀请网址  ·  仅原生版","INVITE URL    /    Native only"),
-                    x,py+412,20,Soft,false,0,.62f,w-192);
-                string visibility=seats>=capacity?T("已满员","FULL"):failed?T("搜索不可用","UNLISTED"):
-                    privateRoom?T("仅邀请","INVITE ONLY"):url.Contains("127.0.0.1")?T("仅本机","THIS DEVICE"):T("同网可见","VISIBLE ON LAN");
-                ui.Text(visibility,x+w-5,py+412,19,Sky,false,1,.6f,180);
-                ui.Text(url,x,py+468,24,Milk,false,0,.26f,w-194);
-                Button(x+w-174,py+441,159,57,T("复制","COPY"),Mark.Next,Op.Copy);
-            }
-            else
-            {
-                ui.Text(T("等待房主开始","WAITING FOR THE HOST"),x,py+436,26,Lime);
-                ui.Text("RTT   /   "+ping+" ms",x+w,py+436,21,Ice,false,1);
-            }
-            string note=host&&seats==1?T("还需要 1 位船员。","Waiting for one more pilot."):"";
-            if(host && failed && seats<capacity) note=T("无法公布房间，请分享邀请网址。","Cannot list the room. Share the invite URL.");
-            if(host && url.Contains("127.0.0.1")) note=T("仅限本机测试，其他设备请在上页选择局域网地址。","Local test only. Choose a LAN address for other devices.");
-            ui.Text(string.IsNullOrEmpty(problem)?note:Explain(problem),x,py+548,20,Lime,false,0,.29f,w);
-            float half=(w-44)*.54f;
-            if(host && seats>=2) Button(x,py+609,half,67,T("出发","START"),Mark.Race,Op.BeginRoom,true);
-            Button(x+half+25,py+609,w-half-38,67,T("离开房间","LEAVE"),Mark.Back,Op.Leave);
         }
 
         public void Reconnecting()=>Banner(T("正在恢复连接……","RECONNECTING..."),H*.39f,Lime);

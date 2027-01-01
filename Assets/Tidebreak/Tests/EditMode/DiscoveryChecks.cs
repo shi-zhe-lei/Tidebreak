@@ -38,14 +38,14 @@ namespace Tidebreak.Tests
             board.Receive(packet,packet.Length-1,source,0);
             board.Receive(packet,packet.Length+1,source,0);
             foreach(var (index,value) in new[]{(0,0),(9,0),(10,Wire.Version+1),(11,10),
-                (12,CourseSpec.Count),(13,2),(14,6),(15,47),(20,58)})
+                (10,3),(12,CourseSpec.Count),(13,2),(14,6),(14,8),(14,9),(14,18),(14,65),(15,47),(20,58)})
             {
                 var bad=(byte[])packet.Clone();
                 bad[index]=(byte)value;
                 board.Receive(bad,bad.Length,source,0);
             }
             var full=RoomBoard.Encode(Lobby(Mode.Relay),Wire.DefaultPort);
-            full[14]=2;
+            full[14]=6;
             board.Receive(full,full.Length,source,0);
             Assert.IsEmpty(board.Rooms);
             board.Receive(packet,packet.Length,source,0);
@@ -80,7 +80,7 @@ namespace Tidebreak.Tests
             board.Expire(RoomBoard.Lifetime);
             Assert.AreEqual(1,board.Rooms.Count);
             Assert.AreEqual("087194",board.Rooms[0].Code);
-            Assert.AreEqual(2,board.Rooms[0].Capacity);
+            Assert.AreEqual(6,board.Rooms[0].Capacity);
             board.Expire(2+RoomBoard.Lifetime);
             Assert.IsEmpty(board.Rooms);
         }
@@ -129,12 +129,28 @@ namespace Tidebreak.Tests
             room.Dispatch(JsonUtility.ToJson(command),0);
             Assert.AreEqual(2,room.Seats);
             host.Announce(room,harbour.Port,0);
-            if(mode==Mode.Versus)
+            WaitFor(2);
+            Assert.AreEqual(0,guest.Rooms[0].Bots);
+            // Changing just the composition must not wait for the next heartbeat.
+            command.leave=true;
+            room.Dispatch(JsonUtility.ToJson(command),0);
+            Assert.IsTrue(room.ToggleBot(1));
+            host.Announce(room,harbour.Port,0);
+            Assert.IsTrue(SpinWait.SpinUntil(()=>
             {
-                WaitFor(2);
-                Assert.IsTrue(room.Start());
-                host.Announce(room,harbour.Port,0);
-            }
+                guest.Poll(0);
+                return guest.Rooms.Count==1 && guest.Rooms[0].Seats==2 && guest.Rooms[0].Bots==1;
+            },1_000));
+            Assert.IsTrue(room.FillBots());
+            host.Announce(room,harbour.Port,0);
+            WaitFor(0);
+            Assert.IsTrue(room.ClearBots());
+            command.leave=false;
+            room.Dispatch(JsonUtility.ToJson(command),0);
+            host.Announce(room,harbour.Port,0);
+            WaitFor(2);
+            Assert.IsTrue(room.Start());
+            host.Announce(room,harbour.Port,0);
             WaitFor(0);
             command.leave=true;
             room.Dispatch(JsonUtility.ToJson(command),0);

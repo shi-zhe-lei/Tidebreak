@@ -13,10 +13,41 @@ namespace Tidebreak
             return $"{ms/60_000:00}:{ms/1_000%60:00}.{ms%1_000:000}";
         }
 
-        string PilotLabel(Race race,Pilot p)
+        static readonly string[] HumanLabels={"P1","P2","P3","P4","P5","P6"};
+        static readonly string[] BotLabels={"AI1","AI2","AI3","AI4","AI5","AI6"};
+
+        /// <summary>Preserve the lobby's physical seat number, even across vacant pairs.</summary>
+        internal static string SeatLabel(Race race,int index)
         {
-            if(p==race.Me) return T("你","YOU");
-            return race.Network?"P"+(p.Id+1):Race.Names[p.Id];
+            int seat=race.Grid.Slot(index);
+            return race.Grid.IsBot(index)?BotLabels[seat]:HumanLabels[seat];
+        }
+
+        string PilotLabel(Race race,Pilot p)=>race.Network?SeatLabel(race,p.Id):p==race.Me?T("你","YOU"):Race.Names[p.Id];
+
+        string PairLabel(Race race,int pilot)
+        {
+            string letter=CrewLetter(race.Grid.Team(pilot));
+            return En?"TEAM "+letter:letter+" 队";
+        }
+
+        // The compact chips show each pair's own gate count without displacing the navigation prompts.
+        void CrewProgress(Race race)
+        {
+            float step=Tall?55:86,mid=Tall?M-76:M;
+            float y=Tall?54:24;
+            for(int i=0;i<race.TeamCount;i++)
+            {
+                int team=race.Grid.Team(i*2);
+                float cx=mid+(i-(race.TeamCount-1)*.5f)*step;
+                bool mine=i==race.TeamOf(race.LocalId);
+                var accent=CrewInk(team);
+                float width=step-8;
+                ui.Rect(cx-width*.5f-2,y-13,width,26,mine?accent:A(Ink,172),4);
+                ui.Text(CrewLetter(team),cx-width*.26f,y,18,mine?Ink:accent,true,.5f);
+                ui.Text(race.TeamLinks[i].ToString(),cx+width*.18f,y,19,mine?Ink:Milk,true,.5f,0,width*.49f);
+                if(race.TeamLinks[i]>=race.LinkTarget) ui.Rect(cx-width*.5f-2,y+13,width,3,Lime);
+            }
         }
 
         /// <summary>Visual warnings make every important audio cue playable while muted.</summary>
@@ -102,7 +133,7 @@ namespace Tidebreak
             else if(p.Draft>.5f) Banner(T("尾流充能","DRAFT   +   ENERGY"),y,Sky,20);
             if(race.Mode==Mode.Relay && !Tall && !touch)
             {
-                var mate=race.Pilots[1-p.Id];
+                var mate=race.Pilots[race.MateOf(p.Id)];
                 float delta=p.S-mate.S;
                 if(Abs(delta)>103 && mate.Finish<=0 && race.Links<race.LinkTarget)
                 {
@@ -149,11 +180,12 @@ namespace Tidebreak
             bool pair=race.Mode==Mode.Relay;
             bool solo=race.Mode==Mode.TimeTrial||game.Story!=null;
             float top=Tall?60:72;
-            string label=pair?T("同步门","LINKS"):solo?T("航程","DISTANCE"):T("名次","POSITION");
-            ui.Text(label,edge,top-33,19,Ice,false,0,2);
+            string label=pair?PairLabel(race,p.Id)+T("  同步门","  LINKS"):solo?T("航程","DISTANCE"):T("名次","POSITION");
+            ui.Text(label,edge,top-33,19,Ice,false,0,pair?.5f:2,129);
             float w=ui.Text(solo?FloorToInt(p.S/race.Total*100)+"%":(pair?race.Links:p.Place).ToString(),
-                edge-2,top+14,solo?56:79,Lime,true);
-            if(!solo) ui.Text("/ "+(pair?race.LinkTarget:race.Pilots.Length),edge+w+8,top+19,39,Milk,true);
+                edge-2,top+14,solo?56:79,Lime,true,0,0,pair?65:0);
+            if(!solo) ui.Text("/ "+(pair?race.LinkTarget:race.Pilots.Length),edge+w+8,top+19,39,Milk,true,0,0,pair?121-w:0);
+            if(pair && race.TeamCount>1) CrewProgress(race);
             if(!Tall)
             {
                 ui.Rect(edge+137,top-34,2,67,A(Milk,119),7);
@@ -164,9 +196,11 @@ namespace Tidebreak
             }
             float end=W-edge;
             ui.Text(Timecode(p.Finish>0?p.Finish:race.Time),end-86,top-11,46,Milk,true,1,.62f);
-            string sub=game.Auto?T("自动领航","AUTOPILOT"):race.Network?"P"+(p.Id+1)+"   /   LAN":
+            string sub=game.Auto?T("自动领航","AUTOPILOT"):pair?
+                PilotLabel(race,p)+T("  /  队友 ","  /  ALLY ")+PilotLabel(race,race.Pilots[race.MateOf(p.Id)]):
+                race.Network?PilotLabel(race,p)+"   /   LAN":
                 p.FirstLap>0?"L1   "+Timecode(p.FirstLap):T("得分  ","SCORE  ")+p.Score.ToString("00000");
-            ui.Text(sub,end-88,top+31,18,game.Auto?Lime:Ice,false,1,1.1f);
+            ui.Text(sub,end-88,top+31,18,game.Auto?Lime:pair?Sky:Ice,false,1,1.1f,204);
             if(!passive) IconButton(end-24,top,Mark.Pause,Op.Pause,53);
             if(!Tall)
             {
