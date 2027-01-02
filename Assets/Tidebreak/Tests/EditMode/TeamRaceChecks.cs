@@ -162,6 +162,8 @@ namespace Tidebreak.Tests
         }
 
         [TestCase(0,0)] [TestCase(5,2)]
+        [TestCase(0,Race.Master)] [TestCase(1,Race.Master)] [TestCase(2,Race.Master)]
+        [TestCase(3,Race.Master)] [TestCase(4,Race.Master)] [TestCase(5,Race.Master)]
         public void MixedAndBotPairsCanFinishAndSynchronise(int id,int difficulty)
         {
             var race=new Race(new Course(id),Mode.Relay,difficulty:difficulty,grid:new SeatGrid(63,62));
@@ -181,8 +183,64 @@ namespace Tidebreak.Tests
             }
         }
 
+        [TestCase(0)] [TestCase(1)] [TestCase(2)]
+        [TestCase(3)] [TestCase(4)] [TestCase(5)]
+        public void MasterBeatsExpertOverTwoLaps(int id)
+        {
+            var course=new Course(id);
+            // Hold the same human clear of both fields and measure every rival, including the last.
+            (float mean,float best,float last,int perfect) Run(int level)
+            {
+                var race=new Race(course,difficulty:level);
+                var fixedInput=new Controls {Brake=true};
+                float total=0, best=float.MaxValue;
+                int done=0,perfect=0;
+                while(done<5 && !race.Finished && race.Ticks<500*Race.Frequency)
+                {
+                    race.Tick(fixedInput);
+                    while(done<5 && race.Order[done].Finish>0)
+                    {
+                        var bot=race.Order[done++];
+                        Assert.AreNotSame(race.Me,bot);
+                        total+=bot.Finish; best=Mathf.Min(best,bot.Finish);
+                        perfect+=bot.Perfect;
+                    }
+                }
+                Assert.AreEqual(5,done);
+                return (total/done,best,race.Order[4].Finish,perfect);
+            }
+            var expert=Run(2);
+            var master=Run(Race.Master);
+            Debug.Log($"TB_RIVALS course={id} expert={expert.mean:F3} master={master.mean:F3} best={expert.best:F3}/{master.best:F3} last={master.last:F3} perfect={expert.perfect}/{master.perfect}");
+            Assert.Less(master.mean,expert.mean*.97f);
+            Assert.Less(master.best,expert.best);
+        }
+
         [Test]
-        public void DifficultyChangesOnlyTheBotCruiseSpeed()
+        public void ReplayingMasterCommandsAsAHumanMatchesPhysicsExactly()
+        {
+            var ai=new Race(track,Mode.Versus,difficulty:Race.Master,grid:new SeatGrid(3,2));
+            var human=new Race(track,Mode.Versus,grid:new SeatGrid(3,0));
+            var input=new Controls[2];
+            var bot=ai.Pilots[1];
+            var copy=human.Pilots[1];
+            for(int i=0;i<180*Race.Frequency && bot.Finish<=0;i++)
+            {
+                ai.Tick(crew:input);
+                input[1]=bot.Plan;
+                human.Tick(crew:input);
+                if(bot.S!=copy.S || bot.X!=copy.X || bot.H!=copy.H || bot.V!=copy.V || bot.Energy!=copy.Energy)
+                    Assert.Fail($"Different physics at tick {i}");
+            }
+            Assert.Greater(bot.Finish,0);
+            Assert.AreEqual(bot.Finish,copy.Finish);
+            Assert.Greater(bot.BoostTime,0);
+            Assert.Greater(bot.Dodges,0);
+            Assert.Greater(bot.Perfect,0);
+        }
+
+        [Test]
+        public void LegacyDifficultyChangesOnlyTheBotCruiseSpeed()
         {
             Race Drive(int level)
             {

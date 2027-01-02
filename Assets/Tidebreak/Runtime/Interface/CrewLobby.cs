@@ -110,7 +110,7 @@ namespace Tidebreak
 
         void BotControls(SeatGrid grid,bool host,bool pair,bool interactive,int skill,float x,float y,float w)
         {
-            string name=skill switch {0=>T("新秀","ROOKIE"),2=>T("高手","EXPERT"),_=>T("标准","SPORT")};
+            string name=SkillName(skill);
             if(!host)
             {
                 ui.Text(T("等待房主开始","WAITING FOR HOST"),x,y+(ui.TouchUI?ui.TapSize*.5f:25),ui.TouchUI?27:22,Lime,false,0,.6f,w*.48f);

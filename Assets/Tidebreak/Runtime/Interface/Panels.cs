@@ -546,6 +546,7 @@ namespace Tidebreak
                     "Optional stamps do not affect results. The host sets the room rule at creation."):
                     Row==5?T("箭头指向艇的方位，距离为直线距离。智能模式合并同向提示。",
                     "Arrows show bearing and direct distance. Smart groups nearby directions."):
+                    options.Class==Race.Master?T("大师会走内线、精准过门。下一场生效。","Master cuts inside and aims for the gate centre. Applies next race."):
                     T("对手难度从下一场单人比赛生效。","Rival skill takes effect in the next solo race.");
             }
             if(ui.TouchUI) { TouchSettingsFooter(line);return; }
@@ -553,7 +554,11 @@ namespace Tidebreak
             Button(px+43,py+648,panelW-100,56,T("完成","DONE"),Mark.Next,Op.Back,true);
         }
 
-        string Skill()=>options.Class switch {0=>T("新秀","ROOKIE"),1=>T("标准","SPORT"),_=>T("高手","EXPERT")};
+        string Skill()=>SkillName(options.Class);
+        string SkillName(int level)=>level switch {
+            0=>T("新秀","ROOKIE"), 2=>T("高手","EXPERT"),
+            Race.Master=>T("大师","MASTER"), _=>T("标准","SPORT")
+        };
 
         public void EventList()
         {

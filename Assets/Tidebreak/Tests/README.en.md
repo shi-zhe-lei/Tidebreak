@@ -15,6 +15,12 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 ## Verification for 1.13.0
 
+### Revision 6 Master difficulty
+
+[Race tests](EditMode/TeamRaceChecks.cs) hold the human on the brake and compare field means and fastest times for five Expert and five Master boats over two laps of each course. The Master mean must improve by at least 3% per course and the fastest Master must beat the fastest Expert. A second race replays Master inputs in a human seat and checks position, speed, height and charge at every tick. Mixed and all-bot relay pairs must synchronize.
+
+[Room](EditMode/TeamRoomChecks.cs), [spectator](EditMode/WatchNetworkChecks.cs) and [phone profile](EditMode/MobileProfileChecks.cs) tests cover the new level, legacy field and invalid data. Check both ends of the selector, solo, cup and a full relay lobby in a built Player.
+
 ### Revision 5 checklist
 
 - **Touch view switch**　Check the bow and orbit arrow to the left of Pause on phones and tablets. Tap it once while steering. The view should change once and the original finger should keep control of steering.

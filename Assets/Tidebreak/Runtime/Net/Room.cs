@@ -30,6 +30,8 @@ namespace Tidebreak.Net
         public bool ready;
         public int seat,course,skin,slots,heat,mode,links,tick;
         public int filled,bots,difficulty;
+        public bool master;
+        internal int Skill=>Wire.ReadSkill(difficulty,master);
         public int[] teamLinks;
         public bool started,finished,challenges,aborted,departed;
         public SeatGrid Grid=>new(filled,bots);
@@ -52,6 +54,15 @@ namespace Tidebreak.Net
                 || parsed.Build<0 || parsed.Revision>=0 || parsed.ToString()!=value) return "";
             return value;
         }
+        // Earlier 1.13.0 clients reject levels above Expert. They render the same host-owned boats
+        // using the base label. New clients require a consistent base label and optional flag.
+        internal const int Expert=Race.Master-1;
+        internal static int ReadSkill(int level,bool master)
+        {
+            if((uint)level>Expert || master && level!=Expert) return -1;
+            return master?Race.Master:level;
+        }
+
         public const int DefaultPort=37_691;
 
         /// <summary>Only literal private IPv4 addresses, plus loopback fixtures. No arbitrary web destinations.</summary>
@@ -232,7 +243,7 @@ namespace Tidebreak.Net
 
         public void SetDifficulty(int skill)
         {
-            if(Run==null) Difficulty=Clamp(skill,0,2);
+            if(Run==null) Difficulty=Clamp(skill,0,Race.Master);
         }
 
         /// <summary>Freeze the lineup for this heat. A direct rematch keeps the same people and computers.</summary>
@@ -358,7 +369,8 @@ namespace Tidebreak.Net
             int seat=grid.Index(at);
             string reply=JsonUtility.ToJson(new Snapshot {
                 names=(match?.Roster??Roster).Slots,seat=seat,course=Course.Id,skin=Skin,slots=grid.Count,heat=Heat,mode=(int)Event,
-                filled=grid.Filled,bots=grid.Bots,difficulty=Difficulty,aborted=Alert=="left",departed=Alert=="departed",
+                filled=grid.Filled,bots=grid.Bots,difficulty=Min(Difficulty,Wire.Expert),master=Difficulty==Race.Master,
+                aborted=Alert=="left",departed=Alert=="departed",
                 challenges=Challenges,started=Run!=null,finished=match?.Finished??false,countdown=Run?.Countdown??3,
                 boats=match?.Pilots,teamLinks=match?.TeamLinks,tick=match?.Ticks??0,
                 links=match!=null && Event==Mode.Relay?match.TeamLinks[match.TeamOf(seat)]:0

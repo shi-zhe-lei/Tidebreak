@@ -4,7 +4,7 @@
 
 ## Android app
 
-**Android revision 5 (r5)** by solo developer **Gary_6Stones** uses game version **1.13.0** and APK version code `10130005`. Install `Tidebreak-Android-arm64.apk` and turn the device to landscape. The launcher icon has room for different masks. The game starts without a Unity splash logo. Scenery fills the display around camera cutouts while text, gauges, buttons and touch targets stay inside the safe area.
+**Android revision 6 (r6)** by solo developer **Gary_6Stones** uses game version **1.13.0** and APK version code `10130006`. Install `Tidebreak-Android-arm64.apk` and turn the device to landscape. The launcher icon has room for different masks. The game starts without a Unity splash logo. Scenery fills the display around camera cutouts while text, gauges, buttons and touch targets stay inside the safe area.
 
 Start with [Touch controls](#touch-controls). **Settings → Display** shows the graphics API, resolution, refresh rate, frame limit and telemetry controls. Backgrounding pauses solo play. In a LAN session, leave the room before switching apps.
 
@@ -57,7 +57,7 @@ Choose another layout under **Settings → Pilot → Touch layout**.
 
 ## More ways to race
 
-- Select the event at the lower left to switch between a single race, a three-stop cup and a time trial. Use the arrows at the lower right to change course. Rival skill takes effect next race.
+- Select the event at the lower left to switch between a single race, a three-stop cup and a time trial. Use the arrows at the lower right to change course. Choose Master under Rival Skill for the next race. Master pilots cut inside and aim for gate centers to recharge. Follow their wakes and boost out of bends to pass. Time trials and Story stay solo. To restore a phone backup containing Master, use builds that support the new level on both devices.
 - Jump for gold gates. Slipstream behind a rival to recharge. The new spray and wakes in 1.6.4 leave handling and slipstream charging unchanged. Assisted and LAN runs do not set personal records.
 - **Story** has three one-lap trips. At the yellow sails, release boost. In Auto Gas, hold **BRAKE** to ease off and listen, then release it. With manual controls, release the throttle. You can continue even if you miss the sound. In the ending, tap out six seconds of rhythm or leave the time quiet. Only tap timings are saved locally.
 - In **Hangar**, use Left / Right for the six equally matched liveries. In 1.6.3, the large boat number at the top left looks sharper with your existing graphics and HDR settings. Up / Down or Tab selects the hull, canopy, wings or jets. The near side follows your drag. Holding pauses automatic rotation. Close-ups stay in place when you let go.
@@ -199,7 +199,7 @@ Choose **HOST A ROOM** or **JOIN A ROOM** by tapping a role or using the arrow k
 
 ### Set up the grid
 
-The host stays in P1. Click an open slot to add a bot or a bot to remove it and make room for a friend. To move a guest, select their slot and click the destination. Click the same slot again to cancel. **CLEAR AI** keeps all human pilots in place. The host chooses one skill level for all bots, from Rookie through Sport to Expert.
+The host stays in P1. Click an open slot to add a bot or a bot to remove it and make room for a friend. To move a guest, select their slot and click the destination. Click the same slot again to cancel. **CLEAR AI** keeps all human pilots in place. The host sets one level for every bot. Choose Rookie, Sport, Expert or Master. Master also applies to AI partners, all-AI teams and relay stand-ins. The setting is locked during a race. Earlier 1.13.0 clients display Expert for Master while the host drives the boats at the selected level.
 
 - **VERSUS** accepts 2–6 boats. First across the line after two laps wins.
 - **TEAM PAIRS** allows up to three crews. Each column A, B or C holds a pair. Leave unused columns empty. **PAIR UP** adds a bot to each crew missing a partner. Once all crews have partners, **FILL WITH AI** adds pairs of bots to empty columns.

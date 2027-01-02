@@ -13,7 +13,7 @@ Use a desktop Player with graphics enabled to simulate a camera cutout on either
 
 When the log shows `TIDEBREAK_TOUCH Complete`, compare menus, name entry and the `race` (Auto Gas), `buttons` (Buttons) and `classic` (Slider) views. Backgrounds should extend edge to edge while controls and tap targets stay clear of the cutout. For a tablet, omit `-tideinset` and its value and use `-screen-width 1280 -screen-height 960 -tidecapture captures/tablet -tidetouch tablet`. Verify rotation, cutout clearance and multitouch on the target device.
 
-Android version codes multiply the game release code by ten and append one APK revision digit. Release 1.13.0 revision 5 uses `10130005`. The activity requests `sensorLandscape`. The `renderOutsideSafeArea` option allows backgrounds to extend beyond the safe area. Vulkan pre-rotation is disabled so the compositor handles rotation. The HUD emits clip space directly and honors pre-rotated targets when Unity requests them. Touch and safe areas stay in screen coordinates.
+Android version codes multiply the game release code by ten and append one APK revision digit. Release 1.13.0 revision 6 uses `10130006`. The activity requests `sensorLandscape`. The `renderOutsideSafeArea` option allows backgrounds to extend beyond the safe area. Vulkan pre-rotation is disabled so the compositor handles rotation. The HUD emits clip space directly and honors pre-rotated targets when Unity requests them. Touch and safe areas stay in screen coordinates.
 
 Set `AAPT` to the full path of `aapt` in the Android SDK build tools. Run `python Tools/android.py --check <apk> --aapt <path-to-aapt>` to also verify orientation and launcher icons. The icon check covers the sailboat foreground, sea background, monochrome sails for themed icons and the 66 dp safe circle. Look for `Launcher OK`.
 
@@ -28,7 +28,9 @@ python Tools/android.py --check $env:TIDEBREAK_OUTPUT --aapt $env:AAPT
 Remove-Item Env:TIDEBREAK_OUTPUT
 ```
 
-[android.py](android.py) checks APK CRCs, ABI, managed metadata and LAN release. Use the SDK tools `apksigner verify --verbose`, `zipalign -c -P 16 4` and `aapt dump badging` for signature, alignment and device requirements. Confirm `versionCode='10130005'` in the `badging` output. The default signing key is for local installation. Configure a release key before distribution. Pass `--android <apk>` to [package.py](package.py) to include the APK in the output and checksum list.
+[android.py](android.py) checks APK CRCs, ABI, managed metadata and LAN release. Use the SDK tools `apksigner verify --verbose`, `zipalign -c -P 16 4` and `aapt dump badging` for signature, alignment and device requirements. Confirm `versionCode='10130006'` in the `badging` output. The default signing key is for local installation. Configure a release key before distribution. Pass `--android <apk>` to [package.py](package.py) to include the APK in the output and checksum list.
+
+Add `-tidemaster 1` to a Windows capture command to check the event menu, cup selection, sprint, first cup race and a local relay room. Add `-tidetouch phone` or `-tidetouch tablet` to simulate touch layouts. Look for `TIDEBREAK_MASTER Complete` in the log.
 
 Append `-tideimpact 1` to the Windows capture command to inspect approach, contact, reduced motion and smoke clearance. Use `-tideabout 1` for the version shortcut, both About languages and mismatch screen. Check the individual developer credit **Gary_6Stones**. For the [upgrade check](../Assets/Tidebreak/Tests/README.en.md#revision-5-checklist), launch normally on a Windows test account with existing saves. Batch mode skips migration.
 

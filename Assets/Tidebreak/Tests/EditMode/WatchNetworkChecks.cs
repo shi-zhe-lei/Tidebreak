@@ -29,6 +29,25 @@ namespace Tidebreak.Tests
         }
 
         [Test]
+        public void SpectatorsRecognizeMasterWithoutChangingLegacySkill()
+        {
+            var track=new Course(1);
+            var run=new RegattaRun(new Race(track,difficulty:Race.Master),false);
+            var packet=WatchSnapshot.Capture(run,track.Id,1,false);
+            Assert.AreEqual(2,packet.difficulty);
+            Assert.AreEqual(Race.Master,packet.Skill);
+            using var feed=new WatchFeed(Link,0);
+            feed.Accept(JsonUtility.ToJson(packet),.1);
+            Assert.AreEqual(Race.Master,feed.Race.Difficulty);
+            packet.difficulty=1;
+            Assert.IsFalse(packet.Valid(track));
+            packet.difficulty=2;packet.master=false;
+            Assert.IsTrue(packet.Valid(track));
+            feed.Accept(JsonUtility.ToJson(packet),.2);
+            Assert.AreEqual("malformed",feed.Error);
+        }
+
+        [Test]
         public void InvitationsCannotCrossServices()
         {
             Assert.IsTrue(WatchFeed.Address(Link,out var endpoint,out var code));

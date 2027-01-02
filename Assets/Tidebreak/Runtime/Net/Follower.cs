@@ -57,7 +57,7 @@ namespace Tidebreak.Net
         {
             if(snap==null || snap.version!=Wire.Version || snap.release!=Wire.Release || snap.seat<1 || snap.seat>=snap.slots ||
                snap.slots>SeatGrid.Capacity || snap.course<0 || snap.course>=CourseSpec.Count ||
-               (uint)snap.skin>=6 || (uint)snap.difficulty>2 ||
+               (uint)snap.skin>=6 || snap.Skill<0 ||
                snap.tick<0 || snap.heat<0 || !(snap.countdown>=0 && snap.countdown<=3) ||
                (snap.challenges && snap.course==0)) return false;
             bool relay=snap.mode==(int)Mode.Relay;
@@ -118,7 +118,7 @@ namespace Tidebreak.Net
                     {
                         if(packet.tick<Last.tick) return;
                         if(Last.seat!=packet.seat || Last.filled!=packet.filled || Last.bots!=packet.bots ||
-                           Last.difficulty!=packet.difficulty || Last.finished && !packet.finished)
+                           Last.Skill!=packet.Skill || Last.finished && !packet.finished)
                         { Error="malformed";return; }
                     }
                 }
@@ -139,7 +139,7 @@ namespace Tidebreak.Net
             {
                 if(heat!=packet.heat || Run==null)
                 {
-                    Run=new RegattaRun(new Race(Track,(Mode)packet.mode,packet.skin,packet.difficulty,packet.slots,packet.seat,
+                    Run=new RegattaRun(new Race(Track,(Mode)packet.mode,packet.skin,packet.Skill,packet.slots,packet.seat,
                         challenges:packet.challenges,grid:packet.Grid),false);
                     Run.Race.Roster=Roster;
                 }

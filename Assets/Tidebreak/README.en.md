@@ -4,13 +4,19 @@
 
 Open [Regatta.unity](Regatta.unity). The scene stores one `Regatta` root and a camera. Press Play to build the selected coast, boats, water, audio and instruments at runtime.
 
+## Master driving
+
+[Master](Runtime/Core/MasterPilot.cs) reads the track curvature, next feature, boat state and nearby traffic before each physics step. It sends the same steering, throttle, jump and boost inputs as a player. Seats vary their turn-in and boost reserves. [Physics](Runtime/Core/Race.cs) uses the human engine multiplier, collision rules and energy costs. [Relay](Runtime/Core/TeamRace.cs) keeps its existing partner pacing and gate timing.
+
+The host drives every bot. [Rooms](Runtime/Net/Room.cs) and [spectator frames](Runtime/Net/WatchSnapshot.cs) keep the v6 base skill range. Master uses Expert plus an optional `master` flag. Receivers reject inconsistent pairs and changes during a heat.
+
 ## Android and LAN releases
 
 [Touch detection](Runtime/Interface/TouchMetrics.cs) reads Android window dimensions in density-independent pixels. The [browser bridge](Runtime/MobilePreview.jslib) reports touch support and viewport size, including desktop-mode iPads. A short edge of 600 selects tablet sizing. Resizing rechecks the layout. [Menus](Runtime/Interface/TouchMenus.cs) and [driving controls](Runtime/Interface/TouchDrive.cs) share safe-area coordinates. Direct hits take priority over nearby empty space around small targets. Adjacent controls can opt into exact bounds.
 
 [AndroidExport](Editor/AndroidExport.cs) builds an ARM64 IL2CPP Player with the mobile pipeline, landscape orientation, frame pacing and medium managed stripping. [Manifest processing](Editor/AndroidManifest.cs) adds LAN permissions. [Mobile defaults](Runtime/Art/AndroidGraphics.cs) leave the simulation clock unchanged. The two impact IDs remain reserved for old saves and are excluded from menu traversal and phone overrides.
 
-Android revision 5 of 1.13.0 (`versionCode 10130005`) renders scenery and backgrounds across the entire display, including the camera cutout area. [Canvas2D](Runtime/Interface/Canvas2D.cs) keeps buttons, instruments and touch targets in the same safe area as the phone rotates between landscape orientations.
+Android revision 6 of 1.13.0 (`versionCode 10130006`) renders scenery and backgrounds across the entire display, including the camera cutout area. [Canvas2D](Runtime/Interface/Canvas2D.cs) keeps buttons, instruments and touch targets in the same safe area as the phone rotates between landscape orientations.
 
 **Gary_6Stones** is the solo developer. At normal Windows startup, [LegacyPrefs](Runtime/Interface/LegacyPrefs.cs) imports missing settings, phone backups, personal records and ghost runs from the previous publisher's local profile. It leaves the source and existing new values intact. Editor and batch sessions skip migration.
 

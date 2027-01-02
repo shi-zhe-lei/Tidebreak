@@ -12,6 +12,8 @@ namespace Tidebreak.Net
         public string release;
         public string[] names;
         public int version,layout,course,heat,mode,source,tick,filled,bots,difficulty;
+        public bool master;
+        internal int Skill=>Wire.ReadSkill(difficulty,master);
         public bool started,paused,finished,challenges,presence;
         public float countdown;
         public int[] teamLinks;
@@ -69,7 +71,8 @@ namespace Tidebreak.Net
             packet.started=true;packet.paused=pause;packet.finished=race.Finished;
             packet.mode=(int)race.Mode;packet.source=race.LocalId;packet.tick=race.Ticks;
             packet.filled=race.Grid.Filled;packet.bots=race.Grid.Bots;
-            packet.challenges=race.Challenges;packet.difficulty=race.Difficulty;packet.countdown=run.Countdown;
+            packet.challenges=race.Challenges;packet.countdown=run.Countdown;
+            packet.difficulty=Math.Min(race.Difficulty,Wire.Expert);packet.master=race.Difficulty==Race.Master;
             packet.teamLinks=(int[])race.TeamLinks.Clone();
             packet.boats=new Boat[race.Pilots.Length];
             for(int i=0;i<packet.boats.Length;i++) packet.boats[i]=Boat.From(race.Pilots[i]);
@@ -80,10 +83,10 @@ namespace Tidebreak.Net
         internal bool Valid(Course track)
         {
             if(version!=Version || release!=Wire.Release || layout!=Wire.Version || course!=track.Id || heat<0 || tick<0 ||
-               !(countdown>=0 && countdown<=3) || countdown>0 && tick>0 || (uint)difficulty>2 ||
+               !(countdown>=0 && countdown<=3) || countdown>0 && tick>0 || Skill<0 ||
                (uint)mode>(int)Mode.Story || paused && finished) return false;
             int count=boats?.Length??0,teams=teamLinks?.Length??0;
-            if(!started) return !paused && !finished && !challenges && source==0 && tick==0 &&
+            if(!started) return !master && !paused && !finished && !challenges && source==0 && tick==0 &&
                 count==0 && teams==0 && filled==0 && bots==0 && countdown==0;
             var kind=(Mode)mode;
             bool relay=kind==Mode.Relay,lan=relay || kind==Mode.Versus;

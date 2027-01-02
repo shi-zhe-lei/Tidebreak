@@ -80,6 +80,7 @@ namespace Tidebreak
             else if(recap!=null) yield return RecapBench();
             else if(graphics) yield return GraphicsCheck();
             else if(Option("-tidephoto")!=null) yield return PhotoCheck();
+            else if(captureRoot!=null && Option("-tidemaster")!=null) yield return MasterCheck();
             else if(captureRoot!=null && TouchMetrics.CaptureLayout!=0) yield return TouchPages();
             else if(captureRoot!=null && Option("-tideabout")!=null) yield return AboutCheck();
             else if(captureRoot!=null && Option("-tideimpact")!=null) yield return ImpactCheck();
@@ -123,6 +124,45 @@ namespace Tidebreak
             File.WriteAllBytes(Path.Combine(captureRoot,name+".png"),image.EncodeToPNG());
             Destroy(image);
             Debug.Log($"TIDEBREAK_CAPTURE {name} page={page}");
+        }
+
+        /// <summary>Exercise both skill selectors, offline launches and a full local relay in a batch Player.</summary>
+        IEnumerator MasterCheck()
+        {
+            prefs.Language=0;
+            prefs.Stats=0;
+            Act(Op.Event);Act(Op.Pick,0);
+            for(int i=0;i<Race.SkillCount && prefs.Class!=Race.Master;i++) Act(Op.Difficulty,1);
+            if(prefs.Class!=Race.Master) throw new InvalidOperationException("Missing Master in event list");
+            yield return Shot("events",8);
+            Act(Op.Difficulty,1);
+            if(prefs.Class!=0) throw new InvalidOperationException("Skill wrap");
+            Act(Op.Difficulty,-1);
+            for(int i=0;i<2;i++)
+            {
+                prefs.Language=i;
+                Act(Op.Pick,i);
+                if(i==1) yield return Shot("cup");
+                Act(Op.Home);Act(Op.Start);Seek(7);
+                if(run.Race.Difficulty!=Race.Master || run.Race.Pilots.Length!=6 ||
+                   run.Race.Mode!=(i==0?Mode.Sprint:Mode.Cup)) throw new InvalidOperationException("Race skill");
+                yield return Shot(i==0?"sprint":"heat");
+                Act(Op.Home);Act(Op.Event);
+            }
+            prefs.Language=0;
+            Act(Op.Home);Act(Op.Local);Act(Op.LanHost);Act(Op.HostRelay);
+            yield return null;yield return null;
+            if(!Hosting || room.Difficulty!=Race.Master) throw new InvalidOperationException("Room skill");
+            Act(Op.FillBots);yield return null;yield return null;
+            Act(Op.FillBots);yield return null;yield return null;
+            Act(Op.BotSkill,1);
+            if(room.Difficulty!=0) throw new InvalidOperationException("Room skill wrap");
+            Act(Op.BotSkill,-1);
+            yield return Shot("lobby");
+            Act(Op.BeginRoom);
+            if(page!=Page.Race || run.Race.Difficulty!=Race.Master || room.Grid.BotCount!=5)
+                throw new InvalidOperationException("Master relay");
+            Debug.Log("TIDEBREAK_MASTER Complete");
         }
 
         /// <summary>Capture touch layouts over live scenery at the batch Player's requested dimensions.</summary>

@@ -236,7 +236,7 @@ namespace Tidebreak
                         case 1: prefs.View=Cycle(prefs.View,step,4);break;
                         case 2: prefs.LessMotion=!prefs.LessMotion;world.Ocean.SetQuality(prefs.Quality);break;
                         case 3: prefs.Hint=!prefs.Hint;break;
-                        case 4: prefs.Class=Cycle(prefs.Class,step,3);break;
+                        case 4: prefs.Class=Cycle(prefs.Class,step,Race.SkillCount);break;
                         case 5: prefs.Bearings=(BearingMode)Cycle((int)prefs.Bearings,step,3);break;
                         case 6:
                             prefs.ChallengesOff=!prefs.ChallengesOff;
@@ -322,7 +322,7 @@ namespace Tidebreak
                 case Op.Mute: prefs.Muted=!prefs.Muted;Save();break;
                 case Op.Expand: Fullscreen();break;
                 case Op.Event: page=Page.Event; break;
-                case Op.Difficulty: prefs.Class=Cycle(prefs.Class,value,3);Save();break;
+                case Op.Difficulty: prefs.Class=Cycle(prefs.Class,value,Race.SkillCount);Save();break;
                 case Op.Pick:
                     if(page==Page.Listening) {if(reply.Tap()) radio.Cup();break;}
                     if(page==Page.Event) {prefs.Event=value;ShowCourse(prefs.Course);}

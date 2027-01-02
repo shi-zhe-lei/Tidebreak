@@ -234,6 +234,15 @@ namespace Tidebreak
             Challenges=CourseChallenge.For(this);
         }
 
+        /// <summary>Steering previews use the same metre table as Frame without rebuilding a 3D pose.</summary>
+        internal float BendAt(float distance)
+        {
+            float s=distance%Length;
+            if(s<0) s+=Length;
+            int i=FloorToInt(s)%Length;
+            return Lerp(bend[i],bend[(i+1)%Length],s-Floor(s));
+        }
+
         /// <summary>Accept signed and multi-lap distances including the exact start/finish seam.</summary>
         public RouteFrame Frame(float distance,float offset=0)
         {

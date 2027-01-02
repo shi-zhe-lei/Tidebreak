@@ -154,12 +154,14 @@ namespace Tidebreak.Tests
             Assert.IsFalse(room.ToggleBot(1));
             Assert.IsTrue(room.ToggleBot(5));
             Assert.IsTrue(room.Swap(2,5));
-            room.SetDifficulty(3);
+            room.SetDifficulty(99);
+            Assert.AreEqual(Race.Master,room.Difficulty);
             Sync(room,a,peer);
             Assert.AreEqual(3,peer.Last.seat);
             Assert.AreEqual(5,peer.Last.Grid.Slot(peer.Last.seat));
             Assert.IsTrue(peer.Last.Grid.Cpu(2));
-            Assert.AreEqual(2,peer.Last.difficulty);
+            Assert.AreEqual(2,peer.Last.difficulty); // Compatible with r5 and earlier.
+            Assert.AreEqual(Race.Master,peer.Last.Skill);
             Assert.IsTrue(room.Start());
             a.axis=100;b.axis=-100;
             Send(room,a);Send(room,b);
@@ -167,7 +169,7 @@ namespace Tidebreak.Tests
             room.Update(.1,.12f,default);
             Sync(room,a,peer,.1);
             Assert.AreEqual(3,peer.Run.Race.LocalId);
-            Assert.AreEqual(2,peer.Run.Race.Difficulty);
+            Assert.AreEqual(Race.Master,peer.Run.Race.Difficulty);
             Assert.Greater(peer.Run.Race.Me.Steer,.5f);
             Assert.Less(peer.Run.Race.Pilots[1].Steer,-.5f);
             Assert.AreEqual(0,peer.Run.Race.TeamLinks.Length);
@@ -472,7 +474,7 @@ namespace Tidebreak.Tests
             foreach(var mutate in new Action<Snapshot>[] {
                 s=>s.filled=0b1111111,s=>s.bots=1,s=>s.bots=2,s=>s.slots=4,
                 s=>s.boats[0].StandIn=true,s=>s.boats[1].StandIn=true,s=>s.boats[2].StandIn=true,
-                s=>s.difficulty=3,s=>s.aborted=true,s=>s.teamLinks=null,
+                s=>s.difficulty=3,s=>s.master=true,s=>s.aborted=true,s=>s.teamLinks=null,
                 s=>s.teamLinks=new int[2],s=>s.links=2,s=>s.teamLinks[2]=-1,s=>s.teamLinks[1]=int.MaxValue
             })
             {

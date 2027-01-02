@@ -78,14 +78,14 @@ namespace Tidebreak
             }
         }
 
-        /// <summary>Only the host plans a bot. Read the previous poses before integration, never a human's commands.</summary>
-        Controls CrewGuide(Pilot p)
+        /// <summary>Solo and host-owned bots read only the previous poses, never a human's commands.</summary>
+        Controls BotGuide(Pilot p)
         {
-            if(Mode!=Mode.Relay) return Guide(p,false);
+            if(Mode!=Mode.Relay) return Difficulty==Master?MasterGuide(p):Guide(p,false);
             var mate=Pilots[MateOf(p.Id)];
             // In a bot pair one pilot chooses a racing line and the other concentrates on matching gates.
             bool lead=ComputerControlled(mate.Id) && p.Id<mate.Id;
-            var input=Guide(p,!lead);
+            var input=Difficulty==Master?MasterGuide(p):Guide(p,!lead);
             if(mate.Finish>0 || p.Finish>0) return input;
             float ahead=p.S-mate.S;
             if(ahead>20)

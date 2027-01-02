@@ -62,6 +62,20 @@ namespace Tidebreak.Tests
             Assert.IsFalse(MobileProfile.TryRead(new string(text),out _));
         }
 
+        [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(Race.Master)]
+        public void RivalSkillSurvivesPhoneBackup(int level)
+        {
+            var settings=new Preferences {Class=level};
+            string text=MobileProfile.Pack(settings);
+            Assert.IsTrue(MobileProfile.TryRead(text,out var backup));
+            var restored=new Preferences();
+            backup.Apply(restored);
+            Assert.AreEqual(level,restored.Class);
+            var invalid=text.ToCharArray();
+            invalid[14]='4';
+            Assert.IsFalse(MobileProfile.TryRead(new string(invalid),out _));
+        }
+
         [Test]
         public void LegacyPhoneSlotsPreserveTheirDistanceAndDefaultTheNewShadowSwitches()
         {

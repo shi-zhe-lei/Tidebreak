@@ -272,7 +272,7 @@ namespace Tidebreak
                 case Op.MoveSeat: room.Swap(value/6,value%6);break;
                 case Op.FillBots: room.FillBots();break;
                 case Op.ClearBots: room.ClearBots();break;
-                case Op.BotSkill: room.SetDifficulty(Cycle(room.Difficulty,value,3));break;
+                case Op.BotSkill: room.SetDifficulty(Cycle(room.Difficulty,value,Race.SkillCount));break;
             }
             deck.CancelMove();
 #if !UNITY_WEBGL || UNITY_EDITOR
@@ -410,7 +410,7 @@ namespace Tidebreak
             else
             {
                 var msg=peer.Last;
-                deck.Lobby(Track,false,msg.mode==(int)Mode.Relay,msg.Grid,msg.seat,msg.difficulty,peer.Url,msg.departed?"departed":problem,true,peer.Ping,
+                deck.Lobby(Track,false,msg.mode==(int)Mode.Relay,msg.Grid,msg.seat,msg.Skill,peer.Url,msg.departed?"departed":problem,true,peer.Ping,
                     challenges:msg.challenges,share:Desktop,streaming:SharingRace,roster:peer.Roster);
             }
         }

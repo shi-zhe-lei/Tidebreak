@@ -4,13 +4,19 @@
 
 入口为 [Regatta.unity](Regatta.unity)。场景保存一个带 `Regatta` 的根对象及主相机。按 Play 后，脚本按选中的航线创建海面、岸线、艇、音轨和操作界面。直接打开空场景无法看到这些对象。
 
+## 大师驾驶
+
+[大师电脑](Runtime/Core/MasterPilot.cs) 在物理步开始时读取赛道弯度、下一道门、艇的状态和前方交通，输出与玩家相同的转向、油门、跳跃和冲刺指令。五个对手按席位采用不同入弯和留能策略。[比赛](Runtime/Core/Race.cs) 让大师使用玩家的动力系数，沿用原来的碰撞和充能规则。[组队](Runtime/Core/TeamRace.cs) 共用队友等候与同步过门逻辑。
+
+房主掌握所有电脑输入。[联机](Runtime/Net/Room.cs) 和[观战](Runtime/Net/WatchSnapshot.cs) 保持 v6 的旧难度范围。大师编码为高手加可选标志 `master`。接收端拒绝标志与基础难度不符的组合，并锁定已开始比赛的难度。
+
 ## Android 与联机版本
 
 [触屏识别](Runtime/Interface/TouchMetrics.cs) 按安卓窗口短边的密度无关像素选择布局。网页使用 [浏览器桥接](Runtime/MobilePreview.jslib) 提供的触控能力和视口尺寸，包括使用桌面标识的 iPad。短边达到 600 时采用平板布局。窗口尺寸变化时复核。[菜单](Runtime/Interface/TouchMenus.cs) 与 [驾驶控制](Runtime/Interface/TouchDrive.cs) 共用安全区坐标。菜单优先处理直接命中，再把邻近空白分给小按钮，列表和相邻控件可以指定精确边界。
 
 [AndroidExport](Editor/AndroidExport.cs) 生成 ARM64 IL2CPP 包，使用移动渲染配置、横屏、帧节奏控制和中等级别的代码裁剪。[清单处理](Editor/AndroidManifest.cs) 加入局域网权限。[移动默认值](Runtime/Art/AndroidGraphics.cs) 与桌面渲染路径分开，不改变比赛时钟。碰撞外观的两个旧编号保留作存档兼容，不再参与菜单遍历或手机配置覆盖。
 
-1.13.0 的 Android 修订 5（`versionCode 10130005`）允许场景与背景铺满打孔屏。[Canvas2D](Runtime/Interface/Canvas2D.cs) 让按钮、仪表与触点共用安全区。翻转横屏时，画面延伸到开孔一侧，操作区随安全边距移动。
+1.13.0 的 Android 修订 6（`versionCode 10130006`）允许场景与背景铺满打孔屏。[Canvas2D](Runtime/Interface/Canvas2D.cs) 让按钮、仪表与触点共用安全区。翻转横屏时，画面延伸到开孔一侧，操作区随安全边距移动。
 
 游戏由个人开发者 **Gary_6Stones** 开发。Windows 正常启动时，[旧档导入](Runtime/Interface/LegacyPrefs.cs)从旧发布者的本机存档复制缺少的设置、手机备份、个人成绩和幽灵轨迹，保留旧档及新版已有值。编辑器和批处理跳过迁移。
 

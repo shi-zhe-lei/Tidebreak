@@ -74,7 +74,7 @@ namespace Tidebreak.Net
             bool same=Last!=null && Last.started && packet.started && Last.heat==packet.heat;
             if(same && (packet.tick<Last.tick || Last.finished && !packet.finished)) return;
             if(same && (Last.course!=packet.course || Last.mode!=packet.mode || Last.source!=packet.source ||
-                Last.filled!=packet.filled || Last.bots!=packet.bots || Last.difficulty!=packet.difficulty))
+                Last.filled!=packet.filled || Last.bots!=packet.bots || Last.Skill!=packet.Skill))
             { Error="malformed";return; }
             var track=Track!=null && Track.Id==packet.course?Track:new Course(packet.course);
             if(!packet.Valid(track)) { Error="malformed";return; }
@@ -90,7 +90,7 @@ namespace Tidebreak.Net
             {
                 if(!same)
                 {
-                    Race=new Race(track,(Mode)packet.mode,packet.boats[0].skin,packet.difficulty,
+                    Race=new Race(track,(Mode)packet.mode,packet.boats[0].skin,packet.Skill,
                         packet.boats.Length,packet.source,packet.challenges,new SeatGrid(packet.filled,packet.bots));
                     if(Race.Network) Race.Roster=new PilotNames(Race.Grid,packet.names);
                 }

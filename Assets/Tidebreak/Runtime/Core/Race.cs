@@ -56,6 +56,7 @@ namespace Tidebreak
     public sealed partial class Race
     {
         public const int Frequency=120, Laps=2;
+        public const int Master=3, SkillCount=Master+1;
         public const float Step=1f/Frequency;
         public static readonly int[] Points={12,9,7,5,3,1};
         internal PilotNames Roster {get;set;}
@@ -82,7 +83,7 @@ namespace Tidebreak
         public Race(Course track,Mode mode=Mode.Sprint,int skin=0,int difficulty=1,int humans=2,int local=0,
                     bool challenges=true,SeatGrid grid=default)
         {
-            Track=track; Mode=mode; Difficulty=Clamp(difficulty,0,2); LocalId=local;
+            Track=track; Mode=mode; Difficulty=Clamp(difficulty,0,Master); LocalId=local;
             Challenges=challenges && track.Challenges.Length>0 && mode!=Mode.Story;
             Grid=Network?(grid.Count>0?grid:SeatGrid.Full(Clamp(humans,2,6))):default;
             if(Network && !Grid.Ready(mode==Mode.Relay)) throw new ArgumentException("Incomplete race grid.",nameof(grid));
@@ -292,7 +293,8 @@ namespace Tidebreak
             else p.Energy=Min(100,p.Energy+dt*(p.Draft*8+(p.H<.5f?1.6f:0)));
 
             // Opponents never read the player's speed or teleport to catch up.
-            float governor=(Network ? ComputerControlled(p.Id) : p.Id!=0) ?
+            // Master uses the player's engine. Its advantage comes entirely from driving decisions.
+            float governor=Difficulty!=Master && (Network ? ComputerControlled(p.Id) : p.Id!=0) ?
                 Skill[Difficulty]+Attitude[p.Id]+Sin(Time*.64f+p.Id*3)*.022f : 1;
             float cruise=(u.Brake?28:u.Throttle?67:53)*governor;
             float speed=cruise+(p.Boost?25:0)+(p.Burst>0?13:0)+p.Draft*3.5f
@@ -396,8 +398,8 @@ namespace Tidebreak
             Ticks++;
             if(!Network && assist) Assisted=true;
             foreach(var p in Pilots)
-                p.Plan=Network ? (ComputerControlled(p.Id)?CrewGuide(p):crew[p.Id]) :
-                    p.Id>0 ? Guide(p,false) : assist ? Guide(p,true) : input;
+                p.Plan=Network ? (ComputerControlled(p.Id)?BotGuide(p):crew[p.Id]) :
+                    p.Id>0 ? BotGuide(p) : assist ? Guide(p,true) : input;
             foreach(var p in Pilots) Drive(p);
             Contacts(); Rank();
             if(!Network && (Ticks%12==0 || Me.Finish>0)) Tape.Record(Me);

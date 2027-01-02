@@ -51,7 +51,7 @@ namespace Tidebreak
             }
             Put(Quality,Preferences.Presets-1);Put(View,3);Put(Muted?1:0,1);
             Put(music,10);Put(fx,10);Put(language,1);Put(stats,2);Put(lessMotion?1:0,1);
-            Put(hint?1:0,1);Put(bearings,2);Put(skin,5);Put(difficulty,2);
+            Put(hint?1:0,1);Put(bearings,2);Put(skin,5);Put(difficulty,Race.Master);
             Mask(overrides);Mask(values);
             for(int i=0;i<count;i++) Put(levels[i],Preferences.MaxLevel((Effect)i)+1);
             return new string(text);
@@ -78,7 +78,7 @@ namespace Tidebreak
             {
                 Quality=Next(Preferences.Presets-1),View=Next(3),Muted=Next(1)!=0,
                 music=Next(10),fx=Next(10),language=Next(1),stats=Next(2),lessMotion=Next(1)!=0,
-                hint=Next(1)!=0,bearings=Next(2),skin=Next(5),difficulty=Next(2),
+                hint=Next(1)!=0,bearings=Next(2),skin=Next(5),difficulty=Next(Race.Master),
                 overrides=Mask(),values=Mask()
             };
             if(!valid || (item.values&~item.overrides)!=0) return false;
