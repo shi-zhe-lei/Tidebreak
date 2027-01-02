@@ -24,7 +24,10 @@ namespace Tidebreak.Tools
             var android=NamedBuildTarget.Android;
             var version=Version.Parse(PlayerSettings.bundleVersion);
             PlayerSettings.SetApplicationIdentifier(android,"studio.tideline.tidebreak");
-            PlayerSettings.Android.bundleVersionCode=checked(version.Major*1_000_000+version.Minor*1_000+Math.Max(0,version.Build));
+            // A display-only APK revision can update in place without splitting the LAN release.
+            const int apkRevision=2;
+            int release=checked(version.Major*1_000_000+version.Minor*1_000+Math.Max(0,version.Build));
+            PlayerSettings.Android.bundleVersionCode=checked(release*10+apkRevision);
             PlayerSettings.SetScriptingBackend(android,ScriptingImplementation.IL2CPP);
             PlayerSettings.SetManagedStrippingLevel(android,ManagedStrippingLevel.Medium);
             PlayerSettings.stripEngineCode=true;
@@ -36,6 +39,10 @@ namespace Tidebreak.Tools
             PlayerSettings.Android.renderOutsideSafeArea=true;
             PlayerSettings.Android.optimizedFramePacing=true;
             PlayerSettings.runInBackground=false;
+            // Keep the final HUD, the scene and touch in the same landscape coordinates.
+            // Let the compositor handle physical panel rotation instead of rotating just the camera.
+            PlayerSettings.vulkanEnablePreTransform=false;
+            PlayerSettings.Android.autoRotationBehavior=AndroidAutoRotationBehavior.Sensor;
             PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToLandscapeLeft=true;
             PlayerSettings.allowedAutorotateToLandscapeRight=true;
@@ -53,7 +60,7 @@ namespace Tidebreak.Tools
             QualitySettings.renderPipeline=rp;
             var icon=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Tidebreak/Icon.png");
             if(icon) PlayerSettings.SetIcons(android,new[]{icon},IconKind.Application);
-            Debug.Log($"TIDEBREAK_ANDROID {PlayerSettings.bundleVersion} ARM64 API 26..36 Vulkan/GLES3 {rp.name}");
+            Debug.Log($"TIDEBREAK_ANDROID {PlayerSettings.bundleVersion} apk={PlayerSettings.Android.bundleVersionCode} ARM64 API 26..36 Vulkan/GLES3 {rp.name} orientation={PlayerSettings.Android.autoRotationBehavior} preTransform={PlayerSettings.vulkanEnablePreTransform}");
         }
     }
 }

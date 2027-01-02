@@ -27,6 +27,10 @@ Shader "Tidebreak/Overlay"
             {
                 Vary o;
                 o.pos=float4(v.p.x*2-1,(1-v.p.y*2)*_ProjectionParams.x,0.5,1);
+                // The HUD writes clip space directly. Honor Unity's rotation on pretransformed targets.
+                #if defined(UNITY_PRETRANSFORM_TO_DISPLAY_ORIENTATION)
+                    o.pos=ApplyPretransformRotation(o.pos);
+                #endif
                 o.uv=v.uv;
                 o.c=float4(pow(max(v.c.rgb,.0),2.2),v.c.a);
                 return o;

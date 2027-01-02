@@ -1,9 +1,66 @@
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Tidebreak.Tests
 {
     public class AndroidGraphicsChecks
     {
+        // Read the actual mobile menu vertices. A top-right settings tap must hit the
+        // same round control on either side of a camera cutout and on wider tablets.
+        [TestCase(2_400,1_080,113,0,34)]
+        [TestCase(2_400,1_080,0,113,34)]
+        [TestCase(1_920,1_080,0,0,0)]
+        [TestCase(2_048,1_536,32,32,48)]
+        public void LandscapeMenuAndFingerUseTheSamePixels(int width,int height,int left,int right,int bottom)
+        {
+            var owner=new GameObject("Landscape alignment");
+            var ui=new Canvas2D(owner.transform);
+            try
+            {
+                var safe=new Rect(left,bottom,width-left-right,height-bottom);
+                float scale=Mathf.Min(safe.width/1_260f,safe.height/900f);
+                float pad=Canvas2D.Padding(safe.width/scale);
+                var centre=new Vector2(safe.xMax-(pad+24)*scale,safe.yMax-62*scale);
+                var deck=new Deck(ui,new Preferences(),android:true);
+                var track=new Course(0);
+                ui.Begin(width,height,centre,true,safe);
+                Assert.IsFalse(ui.Tall);
+                deck.Home(track,0,"");
+                ui.End();
+                Assert.AreEqual(Op.Settings,deck.Command);
+                var radius=26*scale;
+                int edges=0;
+                var bounds=new Bounds(centre,Vector3.zero);
+                foreach(var vertex in ui.Batch.vertices)
+                {
+                    var pixel=new Vector2(vertex.x*width,(1-vertex.y)*height);
+                    if(Mathf.Abs(Vector2.Distance(pixel,centre)-radius)>.1f) continue;
+                    bounds.Encapsulate(pixel);
+                    edges++;
+                }
+                Assert.GreaterOrEqual(edges,32);
+                Assert.That(bounds.size.x,Is.EqualTo(radius*2).Within(.4f));
+                Assert.That(bounds.size.y,Is.EqualTo(radius*2).Within(.4f));
+
+                var samples=System.Environment.GetEnvironmentVariable("TIDEBREAK_LANDSCAPE_SAMPLES");
+                if(!string.IsNullOrEmpty(samples))
+                    GhostHudChecks.Preview(System.IO.Path.Combine(samples,$"home-{width}-{left}.png"),
+                        ui.InkMaterial,ui.Batch,width,height);
+                var start=new Vector2(safe.xMin+(pad+120)*scale,safe.yMax-safe.height*.602f-38*scale);
+                deck.Begin(Vector2.zero,false);
+                ui.Begin(width,height,start,true,safe);
+                deck.Home(track,0,"");
+                ui.End();
+                Assert.AreEqual(Op.Start,deck.Command);
+            }
+            finally
+            {
+                Object.DestroyImmediate(ui.InkMaterial);
+                Object.DestroyImmediate(ui.Batch);
+                Object.DestroyImmediate(owner);
+            }
+        }
+
         [TestCase(0,0,0,false,0,0)]
         [TestCase(3_500,8,45,true,2_400_000,0)]
         [TestCase(6_000,8,45,true,2_400_000,1)]

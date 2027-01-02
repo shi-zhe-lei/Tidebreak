@@ -12,6 +12,8 @@ Tidebreak is an independent hydrofoil racer. Catch a gate just above the waves, 
 
 ## Native Android in 1.13.0
 
+**Android revision 2** stays in landscape and follows the sensor between the two landscape orientations. It addresses a sideways menu and stretched icons that no longer lined up with touch targets. Install over the first APK with the same signing key. Multiplayer remains on 1.13.0.
+
 Install `Tidebreak-Android-arm64.apk` for offline play. The ARM64 build targets Android 8.0 or later with compatible Vulkan or OpenGL ES 3.1 graphics. Landscape controls respect the screen safe area. Android hosts can share a short address. Desktop hosts provide browser invites and phone preview.
 
 Boat contact leaves gate and final-lap messages visible. A graze throws up spray. After a hard strike, look toward the affected side of the stern in Chase view to see the smoke disperse. Contact feedback, hull damage and smoke are always active, even with old settings and phone backups. Reduced motion still softens smoke.

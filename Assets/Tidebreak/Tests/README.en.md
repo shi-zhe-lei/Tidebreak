@@ -15,6 +15,8 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 ## Verification for 1.13.0
 
+**Android landscape revision**　584 EditMode tests passed on Windows. Four new layout cases cover 2400 × 1080 with cutouts on either side, 1920 × 1080 and 2048 × 1536. They check the settings circle in the rendered mesh and hits on Settings and Start Race. All 46 PlayMode tests also passed. The final APK requests `sensorLandscape` and the build log confirms Vulkan pre-rotation is disabled. The first APK failed the new orientation check and the revised one passed. Physical rotation and display output on the affected phone remain unverified.
+
 Unity 6000.6.3f1 on Windows passed all 580 [EditMode](EditMode) and 46 [PlayMode](PlayMode) tests. Coverage includes all five Android presets, settings migration, touch safe areas, room versions, phone pairing and spectating. See [SprayImpactChecks](EditMode/SprayImpactChecks.cs) for impact coverage.
 
 - The Windows Player on an RTX 3070 Laptop showed contact without an impact message. Both boats emitted smoke, including with reduced motion. The smoke cleared. Checks covered 63 adjustable controls in eight groups, reset across five presets and the About panel.

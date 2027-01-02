@@ -4,6 +4,10 @@
 
 ## Build Android ARM64
 
+Android version codes multiply the game release code by ten and append one APK revision digit. Release 1.13.0 revision 2 uses `10130002`. The activity requests `sensorLandscape`. Vulkan pre-rotation is disabled so the compositor handles rotation. The HUD emits clip space directly and honors pre-rotated targets when Unity requests them. Touch and safe areas stay in screen coordinates.
+
+Run `python Tools/android.py --check <apk> --aapt <path-to-aapt>` with the Android SDK build tools to inspect the final activity orientation.
+
 Install the editor's Android Build Support, SDK 36, NDK and JDK. Set `UNITY` to the editor executable. Run from the repository root with a new sibling directory. Only the copy switches platforms. Staging excludes desktop GPU packages, the Mac plug-in and the MetalFX input shader.
 
 ```powershell
