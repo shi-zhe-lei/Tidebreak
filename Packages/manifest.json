@@ -5,6 +5,7 @@
     "com.unity.test-framework": "1.8.0",
     "com.unity.ugui": "2.6.0",
     "com.unity.modules.amd": "1.0.0",
+    "com.unity.modules.androidjni": "1.0.0",
     "com.unity.modules.nvidia": "1.0.0",
     "com.unity.modules.audio": "1.0.0",
     "com.unity.modules.imageconversion": "1.0.0",

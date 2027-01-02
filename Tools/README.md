@@ -2,6 +2,23 @@
 
 [English](README.en.md) · [项目首页](../README.md) · [测试矩阵](../Assets/Tidebreak/Tests/README.md)
 
+## 构建 Android ARM64
+
+安装与项目编辑器配套的 Android Build Support、SDK 36、NDK 和 JDK。将 `UNITY` 设为编辑器可执行文件路径。在仓库根目录运行下面的命令。副本目录必须是工程外的新目录。编辑器只在副本内切换构建目标，副本不含桌面显卡扩展包、Mac 插件和 MetalFX 输入着色器。
+
+```powershell
+python Tools/android.py --stage ../TidebreakAndroid
+$env:TIDEBREAK_OUTPUT = (Join-Path (Resolve-Path ..) 'Tidebreak-Android-arm64.apk')
+& $env:UNITY -batchmode -nographics -quit -buildTarget Android -projectPath (Resolve-Path ../TidebreakAndroid) -executeMethod Tidebreak.Tools.Pipeline.BuildAndroid -logFile android-build.log | Out-Host
+if ($LASTEXITCODE) { throw 'Android build failed' }
+python Tools/android.py --check $env:TIDEBREAK_OUTPUT
+Remove-Item Env:TIDEBREAK_OUTPUT
+```
+
+[android.py](android.py) 检查 APK 的 CRC、架构、程序集元数据和联机版本。再用 SDK 的 `apksigner verify --verbose`、`zipalign -c -P 16 4` 和 `aapt dump badging` 分别检查签名、对齐及系统要求。默认签名仅供本地安装，分发前请配置自己的发布签名。打包时给 [package.py](package.py) 增加 `--android <apk>`，它会复制 APK 并将其加入校验清单。
+
+Windows 截图命令加 `-tideimpact 1` 可检查碰撞前、相碰、减弱动态与烟雾消散。加 `-tideabout 1` 可核对版本入口、双语关于页与版本不同提示。
+
 ## 环境
 
 用 Unity Hub 安装 **6000.6.3f1** 和所需的 Windows、Mac（Mono）、Web 构建支持。项目根目录包含依赖清单和锁文件。首次打开需等待 Unity Package Manager 还原。美术和音频脚本是可选工具，工程已经包含运行所需的全部资源。
@@ -43,7 +60,7 @@ Mac 版同时包含 Intel 和 Apple 芯片代码。构建后写入局域网用�
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-输出包含单文件离线网页、所选桌面平台的 ZIP、驾驶指南、字体许可和 `SHA256SUMS.txt`。Windows 还会保留可直接启动的目录。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。1.9.0 至 1.12.1 的房间发现和比赛使用协议 v5，无法兼容旧路线。请同步构建 Windows、Mac 和网页版本。桌面版可建房和分享比赛。网页版用完整邀请网址参赛或观战。
+输出包含单文件离线网页、所选桌面平台的 ZIP、可选 APK、驾驶指南、字体许可和 `SHA256SUMS.txt`。每个桌面包中的 `Web` 与可执行文件或 `.app` 同级。四端请同步构建。1.13.0 使用联机协议 v6。点主菜单版本号或打开 **设置 → 关于** 查看版本。参赛、观战、手机配对均要求完整版本号一致。附近房间标出「版本不同」时，请更新两端。浏览器请从更新过的电脑房主重新打开邀请。
 
 以下[回环联机示例](../Assets/Tidebreak/Tests/README.md)会启动两个桌面进程，检查两场三队比赛。
 
@@ -67,11 +84,11 @@ python Tools/web.py Builds/Web Builds/Windows/Web --offline Builds/Tidebreak-Off
 
 Mac 桌面验证请勿附加 `-batchmode`。`-tidecap` 只设置该次运行的目标帧率，插帧条件仍以游戏的有效上限为准。检查 `TIDEBREAK_METALFX` 中的设备能力，再用 `TIDEBREAK_PRESENT` 的 `mode`、`fg`、`baseSample` 和 `submitted` 核对实际模式、是否插帧、基础帧率采样和提交帧率。如出现 `TIDEBREAK_PROFILE_UNAVAILABLE`，表示未取得有效桌面图像，请勿将该次记录作为显示帧率。
 
-档位 0–4 对应流畅、均衡、高、极致和电影。先跑电影原档，再用 `-tidefx` 覆盖单项。逗号连接的名称取自 [Effect 枚举](../Assets/Tidebreak/Runtime/Interface/GraphicsOptions.cs)。下例将动态湿润调高、表面损伤调低。基准测试默认关闭动态分辨率，显式加入 `Adaptive=1` 可开启。`-tideseconds` 在离屏基准中接受 12 到 120 秒。手动设置有条件依赖，检查 F3 和设置页提示，记录显卡型号、图形 API、内部渲染比例、目标帧率及实际生效模式。设备差异见[图形说明](../Graphics.md)。
+档位 0–4 对应流畅、均衡、高、极致和电影。先跑电影原档，再用 `-tidefx` 覆盖单项。逗号连接的名称取自 [Effect 枚举](../Assets/Tidebreak/Runtime/Interface/GraphicsOptions.cs)。下例将动态湿润调高、喷口热浪调低。基准测试默认关闭动态分辨率，显式加入 `Adaptive=1` 可开启。`-tideseconds` 在离屏基准中接受 12 到 120 秒。手动设置有条件依赖，检查 F3 和设置页提示，记录显卡型号、图形 API、内部渲染比例、目标帧率及实际生效模式。设备差异见[图形说明](../Graphics.md)。
 
 ```sh
 Builds/Windows/Tidebreak.exe -batchmode -tidebench 4 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile Builds/Cinema.log
-Builds/Windows/Tidebreak.exe -batchmode -tidebench 4 -tidefx "Wet=3,Wear=1" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile Builds/Wet.log
+Builds/Windows/Tidebreak.exe -batchmode -tidebench 4 -tidefx "Wet=3,Heat=1" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile Builds/Wet.log
 ```
 
 桌面版执行 `Builds/Windows/Tidebreak.exe -batchmode -tidephoto 1 -logFile Builds/Photo.log` 可验证机库静帧。此命令用长边 384 像素、每像素 2 样本拍摄并写出文件。检查日志中的 `TIDEBREAK_PHOTO verified`，用 `-tidephoto full` 检查完整尺寸，另用 F9 检查取消。
@@ -121,7 +138,7 @@ node Tools/leave_test.cjs
 xvfb-run -a python3 Tools/webkit_frames.py /path/to/MiniBrowser
 ```
 
-验证 1.12.1 的[手机配对](../Play.md#手机单机与电脑预览)时，核对双方同意后再交换设置。依次在电脑调整画质、视角和静音，再恢复整套配置。检查手机自动应用并同步结果，过程中无需手机再次确认。单独检查预览开关，并从手机断开，确认手机仍能单机游玩。
+验证 1.13.0 的[手机配对](../Play.md#手机单机与电脑预览)时，核对双方同意后再交换设置。依次在电脑调整画质、视角和静音，再恢复整套配置。检查手机自动应用并同步结果，过程中无需手机再次确认。单独检查预览开关，并从手机断开，确认手机仍能单机游玩。
 
 在截图命令后追加 `-tidecraft 1` 查看六套涂装、特写和四种驾驶视角，追加 `-tidevista 1` 检查远航杯，或用 `-tidevista classic` 检查重绘后的赤焰海峡和极光冰港。用 `-tidevista all` 覆盖全部六站。该命令逐站采集从发艇到冲线回放的画面，遇到未完赛或撞障会报错。使用 `-tidecourse 0` 到 `-tidecourse 5` 选择起始赛道或单条性能测试的场地。用 2∶1 画幅执行 `-tidecapture Builds/Cards -tidecards 1` 重新渲染六张无界面实景图。将 `-tidecards 1` 改为 `-tidecards survey` 还会每站多输出四张地标近景，便于检查水岸交界和远景轮廓。确认 `Coasts.png` 中没有倒计时或仪表，再将变更的 512 × 256 图块写入 Resources 下的同名图集，整张图集保留 1024 × 768，导入时关闭二次幂缩放并保留多级纹理。
 

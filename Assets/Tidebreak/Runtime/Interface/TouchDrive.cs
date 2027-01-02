@@ -75,6 +75,7 @@ namespace Tidebreak
 
         TouchLayout layout;
         float width,height,scale;
+        Vector2 origin;
         Touchscreen device;
         Contact lever,steering;
         bool cancelled,jumpLatched;
@@ -97,12 +98,12 @@ namespace Tidebreak
         }
 
         /// <summary>A rotation or resize must not reinterpret old touches as new commands.</summary>
-        internal void Begin(float width,float height,float scale=1)
+        internal void Begin(float width,float height,float scale=1,Vector2 origin=default)
         {
-            if(width!=this.width || height!=this.height || scale!=this.scale)
+            if(width!=this.width || height!=this.height || scale!=this.scale || origin!=this.origin)
             {
                 Reset();
-                this.width=width; this.height=height; this.scale=scale;
+                this.width=width; this.height=height; this.scale=scale; this.origin=origin;
                 layout=new TouchLayout(width,height);
             }
             Pause=false;
@@ -165,11 +166,11 @@ namespace Tidebreak
         }
 
         /// <summary>Read each contact once. Even when movement and press arrive together, capture at touchdown.</summary>
-        public void Read(Touchscreen screen,float width,float height,float scale,ref Controls input)
+        public void Read(Touchscreen screen,float width,float height,float scale,ref Controls input,Vector2 origin=default)
         {
             if(device!=screen) { Reset(); device=screen; }
             if(screen==null) { Reset(); return; }
-            Begin(width,height,scale);
+            Begin(width,height,scale,origin);
             foreach(var touch in screen.touches)
             {
                 bool began=touch.press.wasPressedThisFrame;
@@ -185,10 +186,10 @@ namespace Tidebreak
                     if(!began && !touch.press.wasReleasedThisFrame) continue;
                 }
                 int id=touch.touchId.ReadValue();
-                var point=touch.position.ReadValue()/scale;
-                point.y=height-point.y;
-                var start=began?touch.startPosition.ReadValue()/scale:default;
-                start.y=height-start.y;
+                var point=Logical(touch.position.ReadValue(),origin,height,scale);
+                var start=began?Logical(touch.startPosition.ReadValue(),origin,height,scale):default;
+                // Do not claim a system gesture. Existing fingers may finish a drag beyond the safe edge.
+                if(began && (start.x<0 || start.x>width || start.y<0 || start.y>height)) continue;
                 // The last movement of a flick can arrive with the release. Never keep the stick
                 // or throttle held for this extra sample, and never jump on a cancelled touch.
                 if(!down)

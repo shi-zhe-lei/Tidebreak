@@ -1,3 +1,4 @@
+#if !UNITY_ANDROID || UNITY_EDITOR
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.RenderGraphModule;
@@ -95,3 +96,4 @@ namespace Tidebreak
         }
     }
 }
+#endif

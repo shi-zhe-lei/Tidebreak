@@ -81,12 +81,13 @@ namespace Tidebreak
         public void Cup()=>Hit("Cup",.62f);
         public void Clue(int part) { duck=2.5f; Hit("Clue"+part,.86f); }
 
-        public void Feedback(Signal kind)
+        public void Feedback(Signal kind,float strength=1)
         {
             if(duck>0 && kind!=Signal.Finish) return;
             switch(kind)
             {
-                case Signal.Rail: case Signal.Impact: Hit("Impact",.66f);break;
+                case Signal.Rail: case Signal.Impact: case Signal.Contact:
+                    Hit("Impact",.12f+.56f*Mathf.Clamp01(strength));break;
                 case Signal.Jump: case Signal.Ramp: Hit("Jump",.43f); break;
                 case Signal.Boost: Hit("Boost",.4f); break;
                 case Signal.Splash: Hit("Splash",.48f); break;

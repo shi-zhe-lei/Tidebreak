@@ -247,7 +247,7 @@ namespace Tidebreak
                 int id=other.Id;
                 ref Contact state=ref bearings.Boats[id];
                 var hull=world.Boat(id);
-                var centre=world.Project(hull+Vector3.up*.49f);
+                var centre=ui.SafeViewport(world.Project(hull+Vector3.up*.49f));
                 var offset=hull-origin;
                 bool inView=Bearing.InSight(centre,camera.nearClipPlane,world.Ocean.CullDepth,readable,state.Marked);
                 if(inView && race.Time>=state.NextSample && options.Bearings!=BearingMode.Off)
@@ -263,7 +263,7 @@ namespace Tidebreak
                     continue;
                 }
                 if(!inView || state.Blocked || state.Distance>151) continue;
-                var projected=world.Project(hull+Vector3.up*2.9f);
+                var projected=ui.SafeViewport(world.Project(hull+Vector3.up*2.9f));
                 if(projected.z<3 || projected.y<.29f || projected.y>.79f || projected.x<.07f || projected.x>.93f) continue;
                 float sx=projected.x*W,sy=H*(1-projected.y)-12;
                 bool friend=race.IsAlly(id);

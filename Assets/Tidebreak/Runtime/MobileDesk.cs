@@ -1,4 +1,4 @@
-#if !UNITY_WEBGL || UNITY_EDITOR
+#if UNITY_STANDALONE || UNITY_EDITOR
 using Tidebreak.Net;
 using UnityEngine;
 

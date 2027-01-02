@@ -30,20 +30,21 @@ namespace Tidebreak
             {
                 Click=mouse.leftButton.wasPressedThisFrame;
                 Vector2 delta=mouse.delta.ReadValue();
-                if(Click || delta.sqrMagnitude>2) Touch=PadCursor=false;
+                if(Click || delta.sqrMagnitude>2) { Touch=Regatta.Android;PadCursor=false; }
                 if(!PadCursor) Point=mouse.position.ReadValue();
                 Held=mouse.leftButton.isPressed;
                 if(Held && !Click) Drag=delta.x*.32f;
             }
+            if(Regatta.Android && pad==null) Touch=true;
             var screen=Touchscreen.current;
             if(racing && screen!=null && screen.wasUpdatedThisFrame &&
                 screen.primaryTouch.phase.ReadValue()==UnityEngine.InputSystem.TouchPhase.Ended) Touch=true;
-            if(screen!=null && screen.primaryTouch.press.isPressed)
+            if(screen!=null && (screen.primaryTouch.press.isPressed || Regatta.Android && screen.primaryTouch.press.wasPressedThisFrame))
             {
                 Touch=true; PadCursor=false;
                 Point=screen.primaryTouch.position.ReadValue();
                 Click=screen.primaryTouch.press.wasPressedThisFrame;
-                Held=true;
+                Held=screen.primaryTouch.press.isPressed;
                 Drag=Click?0:screen.primaryTouch.delta.ReadValue().x*.3f;
             }
             if(!racing && pad!=null)
@@ -105,7 +106,7 @@ namespace Tidebreak
         internal readonly TouchDrive Drive=new();
 
         /// <summary>Read once before simulation. Drawing later uses the same snapshot and the pilot's actual boost.</summary>
-        public void ReadTouch(ref Controls input)=>Drive.Read(Touchscreen.current,W,H,ui.Scale,ref input);
+        public void ReadTouch(ref Controls input)=>Drive.Read(Touchscreen.current,W,H,ui.Scale,ref input,origin:ui.Origin);
 
         void LeverLabel(float x,float y,int gear,float size,Color32 ink,bool empty)
         {

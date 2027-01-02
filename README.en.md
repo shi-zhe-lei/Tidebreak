@@ -10,6 +10,14 @@ Six seconds are missing from the first island race tape. The timekeeper sends a 
 
 Tidebreak is an independent hydrofoil racer. Catch a gate just above the waves, charge your jets in a rival's wake, or ease off at the yellow sails to hear an island conversation.
 
+## Native Android in 1.13.0
+
+Install `Tidebreak-Android-arm64.apk` for offline play. The ARM64 build targets Android 8.0 or later with compatible Vulkan or OpenGL ES 3.1 graphics. Landscape controls respect the screen safe area. Android hosts can share a short address. Desktop hosts provide browser invites and phone preview.
+
+Boat contact leaves gate and final-lap messages visible. A graze throws up spray. After a hard strike, look toward the affected side of the stern in Chase view to see the smoke disperse. Contact feedback, hull damage and smoke are always active, even with old settings and phone backups. Reduced motion still softens smoke.
+
+Release 1.13.0 uses LAN protocol v6. Select the main menu version or open **Settings → About**. Racing, watching and pairing require the same full release number. If a room shows a version mismatch, update both devices. Reopen the invitation from the updated desktop host in a browser.
+
 ## Long shadows across six courses
 
 At Harbour Works the low sun stretches the crane shadows across the water. Cinema keeps live shadows out to 400 m on Windows. Fixed scenery can cast shadows up to 1,000 m away. In **Settings → Advanced → Light**, tune distant shadows, the cache, shading in reflections and transition smoothing independently. [Graphics guide](Graphics.en.md#shadow-coverage)
@@ -72,7 +80,7 @@ Both upscalers require macOS 13 or later. Frame generation requires macOS 26 or 
 
 If MetalFX fails, 1.8.3 displays a reason and an `M` code below the selected option. Switch away and back to retry. You can keep racing with standard scaling. [Troubleshoot MetalFX](Graphics.en.md#metalfx-startup)
 
-**All platforms** offer LOW, MEDIUM, HIGH, ULTRA and CINEMA presets with [65 choices in eight groups](Play.en.md#advanced-graphics). Try heavy rain at Jade Falls, keep shore foam and cloud shadows, then lower rainfall near the camera for a clearer view of the next gate.
+**All platforms** offer LOW, MEDIUM, HIGH, ULTRA and CINEMA presets with [choices in eight groups](Play.en.md#advanced-graphics). Try heavy rain at Jade Falls, keep shore foam and cloud shadows, then lower rainfall near the camera for a clearer view of the next gate.
 
 Use `[` or `]` to change groups, **↑ ↓** to select a setting and **← →** to adjust it. Yellow dots mark manual choices that survive preset changes. **RESET ALL** clears them across every group. The game still reads the 13 switches from 1.7.0.
 
@@ -175,7 +183,7 @@ Starting with 1.6.2, desktop players can open **LAN PLAY** and choose **HOST A R
 - **HOST A ROOM** — Pick a course on the home screen first. Choose an adapter and visibility, then select **VERSUS** or **TEAM PAIRS** to create the room. A **VISIBLE ON LAN** room starts broadcasting only after creation. Choose **INVITE ONLY** to keep it off the list.
 - **JOIN A ROOM** — Automatic discovery starts on this page. Choose your adapter, then select a room under **NEARBY ROOMS** or paste the host's full invitation URL.
 
-Windows and Mac players can host or join. Browsers can race with a join link or watch with a spectator link. Versions 1.9.0 through 1.12.1 share LAN racing protocol v5. Earlier clients cannot join. Update hosts and players together and reopen the invitation from the updated host on mobile.
+Windows, Mac and native Android players can host, join and spectate. Browsers use race and spectator invitations from a desktop. Release 1.13.0 uses LAN protocol v6. Select the main menu version or open **Settings → About**. Racing, watching and pairing require the same full release number. If a room shows a version mismatch, update both devices. Reopen the invitation from the updated desktop host in a browser.
 
 ![Team pairs lobby with a column for each of crews A, B and C](Media/Crews.png)
 

@@ -1,3 +1,4 @@
+#if !UNITY_ANDROID || UNITY_EDITOR
 using System;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -359,3 +360,4 @@ namespace Tidebreak
         }
     }
 }
+#endif

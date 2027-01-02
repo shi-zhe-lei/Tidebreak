@@ -1,12 +1,20 @@
-# Tidebreak 1.12.1 graphics guide
+# Tidebreak 1.13.0 graphics guide
 
 [简体中文](Graphics.md) · [Pilot guide](Play.en.md)
 
 In **Settings → Advanced**, select a name or press **I / gamepad Y**. The guide describes the visual change, when to use it and its approximate performance cost. Left and right change the level and update the explanation. Up and down browse adjacent entries. Back returns to the same row. Check **F3** for measured performance.
 
-- Low, Medium, High, Ultra and Cinema supply defaults. Yellow dots mark choices that carry across all five presets. **Reset all** returns all 65 controls across eight groups to the current preset. The original 13 settings from 1.7 and all 60 from 1.8.0 still load.
+- Low, Medium, High, Ultra and Cinema supply defaults. Yellow dots mark choices that carry across all five presets. **Reset all** returns all 63 controls (62 on Android) across eight groups to the current preset. The original 13 settings from 1.7 and all 60 from 1.8.0 still load.
 - Start with Medium or High. Keep the native HUD and try reducing reflections, volume clouds or shadows first. Cinema increases the render scale and enables additional screen effects for the hangar, close views and replays. Motion blur, depth of field and lightning still require explicit selection.
 - Race simulation runs at 120 Hz. Weather, visual waves, wear and camera effects leave LAN rules, ghost data and replay trajectories unchanged. Droplets and exposure use short histories, so seeking may change their appearance.
+
+## Android rendering and contact feedback
+
+On first launch, memory, core count, graphics capabilities and total pixels select Low, Medium or High. All five presets remain selectable. Automatic 3D budgets are approximately 0.82, 1.15, 1.65, 2.30 and 3.20 megapixels with a 45% scale floor. The HUD defaults to native resolution. The first three presets leave the mirror camera off by default. Low starts with a 30 FPS limit.
+
+Choose standard scaling or FSR 1 and Off, 2× or 4× MSAA, FXAA or SMAA. Advanced help explains device fallbacks. The Android render profile omits desktop frame generation, DLSS, MetalFX and display HDR output.
+
+Boat contact leaves gate and final-lap messages visible. A graze throws up spray. After a hard strike, look toward the affected side of the stern in Chase view to see the smoke disperse. Contact feedback, hull damage and smoke are always active, even with old settings and phone backups. Reduced motion still softens smoke.
 
 ## Lighting, shadows and reflections
 

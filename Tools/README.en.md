@@ -2,6 +2,23 @@
 
 [中文](README.md) · [Home](../README.en.md) · [Test matrix](../Assets/Tidebreak/Tests/README.en.md)
 
+## Build Android ARM64
+
+Install the editor's Android Build Support, SDK 36, NDK and JDK. Set `UNITY` to the editor executable. Run from the repository root with a new sibling directory. Only the copy switches platforms. Staging excludes desktop GPU packages, the Mac plug-in and the MetalFX input shader.
+
+```powershell
+python Tools/android.py --stage ../TidebreakAndroid
+$env:TIDEBREAK_OUTPUT = (Join-Path (Resolve-Path ..) 'Tidebreak-Android-arm64.apk')
+& $env:UNITY -batchmode -nographics -quit -buildTarget Android -projectPath (Resolve-Path ../TidebreakAndroid) -executeMethod Tidebreak.Tools.Pipeline.BuildAndroid -logFile android-build.log | Out-Host
+if ($LASTEXITCODE) { throw 'Android build failed' }
+python Tools/android.py --check $env:TIDEBREAK_OUTPUT
+Remove-Item Env:TIDEBREAK_OUTPUT
+```
+
+[android.py](android.py) checks APK CRCs, ABI, managed metadata and LAN release. Use the SDK tools `apksigner verify --verbose`, `zipalign -c -P 16 4` and `aapt dump badging` for signature, alignment and device requirements. The default signing key is for local installation. Configure a release key before distribution. Pass `--android <apk>` to [package.py](package.py) to include the APK in the output and checksum list.
+
+Append `-tideimpact 1` to the Windows capture command to inspect approach, contact, reduced motion and smoke clearance. Use `-tideabout 1` for the version shortcut, both About languages and mismatch screen.
+
 ## Environment
 
 Install **Unity 6000.6.3f1** with the required Windows, Mac (Mono) and Web build support in Unity Hub. Open the repository root. The package manifest and lock file describe dependencies. Let the Package Manager complete its first restore. All game assets are already in the project.
@@ -45,7 +62,7 @@ Use Python 3.10 or later. Point `--out` at a new or empty directory. Either desk
 python Tools/package.py --windows Builds/Windows --mac Builds/macOS/Tidebreak.app --web Builds/Web --out Builds/Release
 ```
 
-The output includes a single offline HTML file, a ZIP for each desktop target, the pilot guides, font licences and `SHA256SUMS.txt`. Windows also gets a ready-to-run folder. Keep `Web` next to the executable or `.app`. Tidebreak versions 1.9.0 through 1.12.1 use v5 for discovery and racing to exclude incompatible layouts. Build matching Windows, Mac and Web players. Only desktop players can host. Browsers connect automatically through the host's full invitation URL.
+The output includes an offline page, selected desktop ZIPs, an optional APK, player guides, font licences and `SHA256SUMS.txt`. Keep `Web` next to the executable or `.app`. Build all four targets from one release. Release 1.13.0 uses LAN protocol v6. Select the main menu version or open **Settings → About**. Racing, watching and pairing require the same full release number. If a room shows a version mismatch, update both devices. Reopen the invitation from the updated desktop host in a browser.
 
 This [loopback example](../Assets/Tidebreak/Tests/README.en.md) starts two desktop processes to check two heats with three crews.
 
@@ -67,11 +84,11 @@ In 1.8.3, `-batchmode -tidegraphics 1` checks the 61 controls and reset behavior
 
 Omit `-batchmode` for desktop Mac checks. `-tidecap` sets a target for this run only. Interpolation still checks the game's effective cap. Read device support from `TIDEBREAK_METALFX`. In `TIDEBREAK_PRESENT`, check `mode`, `fg`, `baseSample` and `submitted` for the active mode, interpolation, sampled base FPS and submitted FPS. `TIDEBREAK_PROFILE_UNAVAILABLE` means the run lacked a valid desktop capture. Exclude it from display measurements.
 
-Presets 0–4 map to LOW, MEDIUM, HIGH, ULTRA and CINEMA. Run CINEMA first, then override individual settings with `-tidefx`. Separate [Effect names](../Assets/Tidebreak/Runtime/Interface/GraphicsOptions.cs) with commas. The second run below sets wet surfaces to high and wear to low. Benchmarks default to a fixed scale. Add `Adaptive=1` to test dynamic scaling. The offscreen `-tideseconds` range is 12 to 120 seconds. Check the settings hints and the F3 overlay. Record GPU model, graphics API, internal scale, target FPS and effective modes. See [graphics support](../Graphics.en.md) for platform differences.
+Presets 0–4 map to LOW, MEDIUM, HIGH, ULTRA and CINEMA. Run CINEMA first, then override individual settings with `-tidefx`. Separate [Effect names](../Assets/Tidebreak/Runtime/Interface/GraphicsOptions.cs) with commas. The second run below sets wet surfaces to high and heat haze to low. Benchmarks default to a fixed scale. Add `Adaptive=1` to test dynamic scaling. The offscreen `-tideseconds` range is 12 to 120 seconds. Check the settings hints and the F3 overlay. Record GPU model, graphics API, internal scale, target FPS and effective modes. See [graphics support](../Graphics.en.md) for platform differences.
 
 ```sh
 Builds/Windows/Tidebreak.exe -batchmode -tidebench 4 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile Builds/Cinema.log
-Builds/Windows/Tidebreak.exe -batchmode -tidebench 4 -tidefx "Wet=3,Wear=1" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile Builds/Wet.log
+Builds/Windows/Tidebreak.exe -batchmode -tidebench 4 -tidefx "Wet=3,Heat=1" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -logFile Builds/Wet.log
 ```
 
 Use `Builds/Windows/Tidebreak.exe -batchmode -tidephoto 1 -logFile Builds/Photo.log` for a desktop photo check. This writes an image with a 384-pixel long edge and two samples per pixel. Look for `TIDEBREAK_PHOTO verified`. Check full-size capture with `-tidephoto full` and cancellation separately with F9.
@@ -121,7 +138,7 @@ node Tools/leave_test.cjs
 xvfb-run -a python3 Tools/webkit_frames.py /path/to/MiniBrowser
 ```
 
-For the 1.12.1 [phone pairing](../Play.en.md#mobile-solo-and-live-preview) check, verify that both sides agree before exchanging settings. On the computer, change quality, camera and mute individually, then restore a full backup. Check that the phone automatically applies and syncs the results without further prompts. Test the preview switch separately and disconnect from the phone. Solo play should continue.
+For the 1.13.0 [phone pairing](../Play.en.md#mobile-solo-and-live-preview) check, verify that both sides agree before exchanging settings. On the computer, change quality, camera and mute individually, then restore a full backup. Check that the phone automatically applies and syncs the results without further prompts. Test the preview switch separately and disconnect from the phone. Solo play should continue.
 
 Append `-tidecraft 1` to a screenshot command to inspect all six liveries, details and four driving cameras. Use `-tidevista 1` for the Voyage Cup or `-tidevista classic` for the revised Ember Strait and Polar Sound. Use `-tidevista all` to capture all six races from grid to finish replay. The check fails on a collision or unfinished race. Choose `-tidecourse 0` through `-tidecourse 5` for the initial venue or the benchmark. Run `-tidecapture Builds/Cards -tidecards 1` at a 2:1 aspect ratio to regenerate six HUD-free postcards. Use `-tidecards survey` instead to include four extra views per venue for checking waterlines and silhouettes. Check `Coasts.png` for stray countdowns or instruments, then copy changed 512 × 256 tiles to the matching atlas under Resources, keeping the full 1024 × 768 resolution with mipmaps enabled and power-of-two resampling disabled.
 

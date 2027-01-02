@@ -193,7 +193,7 @@ namespace Tidebreak
                 (tour?"    /    "+(cup.Leg+1)+" — 3":race.Network?"    /    LAN":""),title,933,744);
             float x=px+46,w=panelW-92;
             if(race.Recap?.Ready==true)
-                Button(px+panelW-258,py+81,208,46,T("回看六秒  R","REPLAY   R"),Mark.Resume,Op.Watch);
+                Button(px+panelW-258,py+81,208,46,android?T("回看六秒","REPLAY"):T("回看六秒  R","REPLAY   R"),Mark.Resume,Op.Watch);
             GhostResult(game,x,py+170,w);
             string label=crews?"#"+race.TeamPlace(mine):team?race.Links+" / "+race.LinkTarget:trial?Timecode(p.Finish):
                 "#"+(last?cup.Position:p.Place);

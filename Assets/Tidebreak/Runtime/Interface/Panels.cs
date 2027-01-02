@@ -55,6 +55,16 @@ namespace Tidebreak
                 keys[1]=T("滑杆中段","CENTRE");
                 keys[2]=T("上下推拉","SLIDER");
                 keys[3]=T("上划","SWIPE UP");
+                if(android)
+                {
+                    keys[4]=T("蓝门","BLUE GATES");
+                    text[4]=T("穿过蓝门补充能量，再上推滑杆冲刺。","Pass blue gates to refill energy, then push up to boost.");
+                    keys[5]=T("暂停菜单","PAUSE");
+                    keys[6]=T("设置","SETTINGS");
+                    text[6]=T("在驾驶里切换视角，在画面里查看性能。","Change the camera under Pilot or show telemetry under Display.");
+                    keys[7]=T("右上角","TOP RIGHT");
+                    text[7]=T("暂停单人比赛，联机时比赛继续。","Pause a solo race. LAN races continue while the menu is open.");
+                }
                 text[0]=T("拖动画面转向，幅度越大转向越快。","Drag sideways to steer. Drag farther to turn harder.");
                 text[1]=T("按住前进，松手恢复巡航。","Hold the centre to drive. Release to cruise.");
                 text[2]=T("上推冲刺，下拉减速，也可直接按两端。","Slide up to boost or down to brake. Or hold either end.");
@@ -78,7 +88,7 @@ namespace Tidebreak
 
         void ToggleRow(int row,string label,string value,bool enabled=true)
         {
-            bool expanded=Tab==2 || Tab==0 && Horizon.HdrActive;
+            bool expanded=Tab==2 || Tab==0 && !android && Horizon.HdrActive;
             float x=px+40,y=py+(expanded?246+row*46:261+row*60),w=panelW-80;
             float half=expanded?22:28;
             bool selected=Row==row && enabled;
@@ -104,22 +114,68 @@ namespace Tidebreak
             }
         }
 
+        /// <summary>Use the same release as the network handshake, with guidance specific to this device.</summary>
+        void AboutPanel()
+        {
+            float x=px+44,w=panelW-88,right=x+w;
+            bool browser=Application.platform==RuntimePlatform.WebGLPlayer;
+            string platform=browser?T("浏览器","WEB"):Application.platform switch {
+                RuntimePlatform.OSXPlayer=>"macOS",RuntimePlatform.WindowsPlayer=>"Windows",
+                RuntimePlatform.LinuxPlayer=>"Linux",RuntimePlatform.Android=>"Android",_=>"Unity Editor"
+            };
+            ui.Fade(x,py+249,w,143,C(0x16415d),C(0x09243c));
+            ui.Rect(x,py+249,4,143,Sky);
+            marks.Flagship(x+23,py+288,57,Lime);
+            ui.Text(T("破潮   /   TIDEBREAK","TIDEBREAK"),x+102,py+302,En?41:32,Milk,true,0,1.3f,w*.64f-105);
+            ui.Text("Tideline Team",x+102,py+347,19,Ice,false,0,1.1f,w*.64f-105);
+            ui.Text("v"+Net.Wire.Release,right-21,py+302,39,Lime,true,1,.7f,w*.32f);
+            ui.Text(platform,right-21,py+347,20,Ice,false,1,.9f,w*.32f);
+            ui.Text(T("联机版本核验","VERSION CHECK"),x,py+441,23,Milk,false,0,.55f,w*.6f);
+            ui.Text(T("协议 ","PROTOCOL ")+Net.Wire.Version,right,py+441,18,Sky,false,1,.95f,w*.34f);
+            ui.Text(android?T("参赛和观战时，各端游戏版本号须完全一致。","Racing and spectating require identical game versions."):
+                T("参赛、观战和手机配对时，各端游戏版本号须完全一致。",
+                "Racing, spectating and phone pairing require identical game versions."),
+                x,py+486,20,Ice,false,0,.25f,w);
+            ui.Rect(x,py+523,w,1,A(Ice,68));
+            ui.Text(android?T("版本不同？请更新到同一版后再加入。","Update both devices to the same version before joining."):
+                browser?T("版本不同？关闭旧标签页，重新打开对方分享的网址。",
+                "If versions differ, close the old tab and open the new link."):
+                T("版本不同？电脑请更新到同一版，手机请重新扫码。",
+                "Use the same desktop release. On a phone, scan the code again."),
+                x,py+561,20,Ice,false,0,.25f,w);
+        }
+
         public void Settings(Mode mode=Mode.Sprint)
         {
             if(Tab==3 && Reading) { Guide();return; }
             Modal("SYSTEM",T("设置","SETTINGS"),826,734);
-            float w=(panelW-112)/4;
-            for(int i=0;i<4;i++)
+            float w=(panelW-120)/5;
+            for(int i=0;i<5;i++)
             {
                 float x=px+43+i*(w+8);
-                string label=i==0?T("画面","DISPLAY"):i==1?T("声音","SOUND"):i==2?T("驾驶","PILOT"):T("高级","ADVANCED");
+                string label=i==0?T("画面","DISPLAY"):i==1?T("声音","SOUND"):i==2?T("驾驶","PILOT"):i==3?T("高级","ADVANCED"):T("关于","ABOUT");
                 bool active=i==Tab;
                 ui.Rect(x,py+169,w,49,active?Lime:ui.Hot(x,py+169,w,49)?Over:C(0x193954),6);
                 ui.Text(label,x+w*.5f+3,py+193,21,active?Ink:Milk,false,.5f,1.5f,w-12);
-                if(ui.Click(x,py+169,w,49)) Choose(Op.Display,i);
+                if(ui.Click(x,py+169,w,49)) Choose(i==4?Op.About:Op.Display,i);
             }
             string line="";
-            if(Tab==0)
+            if(Tab==0 && android)
+            {
+                ToggleRow(0,T("画质预设","QUALITY"),Preset(options.Quality));
+                string rate=options.Refresh==0?T("跟随屏幕","DISPLAY"):
+                    (options.Automatic?T("自动 ","AUTO "):"")+options.FrameCap+" FPS";
+                ToggleRow(1,T("帧率上限","FRAME LIMIT"),rate,options.Refresh>30);
+                ToggleRow(2,T("性能面板","TELEMETRY"),options.Stats==0?Toggle(false):options.Stats==1?T("精简","COMPACT"):T("详细","DETAILED"));
+                float x=px+44,span=panelW-88;
+                ui.Fade(x,py+435,span,120,C(0x16415d),C(0x09243c));
+                ui.Rect(x,py+435,4,120,Sky);
+                ui.Text("Android   /   "+SystemInfo.graphicsDeviceType,x+21,py+466,20,Sky,false,0,.55f,span-42);
+                string hz=options.Refresh>0?"   /   "+options.Refresh+" Hz":"";
+                ui.Text(Screen.width+" × "+Screen.height+hz,x+21,py+517,34,Milk,true,0,.8f,span-42);
+                line=T("帧率上限跟随屏幕刷新率，也可手动降低。","The automatic limit follows the display. Select a lower limit to save power.");
+            }
+            else if(Tab==0)
             {
                 bool browser=Application.platform==RuntimePlatform.WebGLPlayer;
                 ToggleRow(0,T("画质预设","QUALITY"),Preset(options.Quality));
@@ -159,18 +215,19 @@ namespace Tidebreak
                 }
                 else if(Row>5) Row=3;
             }
+            else if(Tab==4) AboutPanel();
             else if(Tab==3) line=GraphicsPanel();
             else if(Tab==1)
             {
                 ToggleRow(0,T("声音","SOUND"),Toggle(!options.Muted));
                 ToggleRow(1,T("音乐音量","MUSIC"),options.Music*10+" %");
                 ToggleRow(2,T("音效音量","EFFECTS"),options.Fx*10+" %");
-                line=T("按 V 随时切换声音。","Press V to toggle sound.");
+                line=android?T("主菜单右上角可切换声音。","Toggle sound at the top right of the main menu."):T("按 V 随时切换声音。","Press V to toggle sound.");
             }
             else
             {
                 ToggleRow(0,T("语言","LANGUAGE"),En?"English":"中文");
-                ToggleRow(1,T("驾驶视角  /  C","CAMERA  /  C"),options.View switch {0=>T("追尾","CHASE"),1=>T("艇首","BOW"),2=>T("远景","WIDE"),_=>T("座舱","COCKPIT")});
+                ToggleRow(1,android?T("驾驶视角","CAMERA"):T("驾驶视角  /  C","CAMERA  /  C"),options.View switch {0=>T("追尾","CHASE"),1=>T("艇首","BOW"),2=>T("远景","WIDE"),_=>T("座舱","COCKPIT")});
                 ToggleRow(2,T("减少镜头晃动","REDUCED MOTION"),Toggle(options.LessMotion));
                 ToggleRow(3,T("入门提示","PILOT TIPS"),Toggle(options.Hint));
                 ToggleRow(4,T("电脑对手","RIVAL SKILL"),Skill());
@@ -180,7 +237,7 @@ namespace Tidebreak
                 });
                 ToggleRow(6,T("海域特色","COURSE EVENTS"),Toggle(!options.ChallengesOff));
                 bool canGhost=GhostRecords.Allowed(mode);
-                ToggleRow(7,T("幽灵艇  /  G","GHOST  /  G"),canGhost?Toggle(options.ShowGhost(mode)):T("仅单人","SOLO ONLY"),canGhost);
+                ToggleRow(7,android?T("幽灵艇","GHOST"):T("幽灵艇  /  G","GHOST  /  G"),canGhost?Toggle(options.ShowGhost(mode)):T("仅单人","SOLO ONLY"),canGhost);
                 line=Row==7?(!canGhost?T("剧情与联机不显示幽灵艇。","Ghosts are unavailable in story and LAN races."):
                     mode==Mode.TimeTrial?T("计时挑战单独保存影像。首次使用示范艇。","Time trials use separate ghosts. A demo leads the first run."):
                     T("单场与杯赛共用影像。没有个人影像时，跟随示范艇。","Quick races and cups share a ghost. A demo leads until you save a run.")):
@@ -273,7 +330,8 @@ namespace Tidebreak
             }
             Button(x,H-112,395,68,T("使用涂装","EQUIP"),Mark.Wing,Op.Back,true);
             if(!Tall && Detail!=0) ui.Rect(W-Pad-524,H-99,535,48,C(0x03182e,192),8);
-            if(!Tall) ui.Text(T("拖动旋转    /    ↑ ↓ 切换视角    /    所有涂装性能相同","DRAG TO ROTATE    /    UP + DOWN FOR DETAILS    /    EQUAL PERFORMANCE"),W-Pad,H-76,19,Soft,false,1,.8f,W-Pad*2-451);
+            if(!Tall) ui.Text(android?T("拖动旋转    /    点击切换视角    /    所有涂装性能相同","DRAG TO ROTATE    /    TAP FOR DETAILS    /    EQUAL PERFORMANCE"):
+                T("拖动旋转    /    ↑ ↓ 切换视角    /    所有涂装性能相同","DRAG TO ROTATE    /    UP + DOWN FOR DETAILS    /    EQUAL PERFORMANCE"),W-Pad,H-76,19,Soft,false,1,.8f,W-Pad*2-451);
         }
     }
 }

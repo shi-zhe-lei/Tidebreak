@@ -26,6 +26,7 @@ namespace Tidebreak
             };
             if(p.GraphicsLevels!=null)
                 Array.Copy(p.GraphicsLevels,profile.levels,Math.Min(p.GraphicsLevels.Length,Effects));
+            Preferences.ClearImpactOverrides(profile.levels);
             return profile.Encode();
         }
 
@@ -83,6 +84,7 @@ namespace Tidebreak
             if(!valid || (item.values&~item.overrides)!=0) return false;
             for(int i=0;i<count;i++) item.levels[i]=Next(legacy && i==(int)Effect.Range?4:Preferences.MaxLevel((Effect)i)+1);
             if(!valid) return false;
+            Preferences.ClearImpactOverrides(item.levels);
             profile=item;
             return true;
         }

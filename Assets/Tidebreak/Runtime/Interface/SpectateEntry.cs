@@ -19,14 +19,17 @@ namespace Tidebreak
                 x,py+242,21,Milk,false,0,.34f,w);
             ui.Rect(x,py+285,w,68,C(0x12344d));
             ui.Rect(x,py+351,w,2,Sky);
-            string hint=T("粘贴观战网址","Paste spectator link")+(Application.platform==RuntimePlatform.OSXPlayer?"   Cmd + V":"   Ctrl + V");
+            if(android && !pending && ui.Click(x,py+285,w,68)) Choose(Op.EditInvite);
+            string hint=android?T("点击输入或粘贴观战网址","Tap to enter or paste a spectator URL"):T("粘贴观战网址","Paste spectator link")+(Application.platform==RuntimePlatform.OSXPlayer?"   Cmd + V":"   Ctrl + V");
             ui.Text(typed==""?hint:typed+(!browser && !pending && Mathf.Repeat(Time.unscaledTime,1)<.55f?"|":""),
                 x+17,py+318,23,typed==""?Soft:Milk,false,0,.18f,w-34);
             string tip=pending?T("正在连接比赛……","CONNECTING..."):problem switch {
                 "code" or "address"=>T("请使用有效的观战网址，参赛邀请不能用于观战。","Please paste a valid spectator link."),
+                "version"=>VersionNotice(),
                 "closed"=>T("对方已停止分享比赛。","The pilot stopped sharing the race."),
                 "timeout" or "expired"=>T("观战已断开。请确认对方还在分享。","Connection lost. Check that the pilot is still sharing."),
                 "busy"=>T("观战连接已满，请稍后再试。","Spectator service busy. Try again shortly."),
+                "" or null when android=>T("请确认与对方在同一网络。","Connect both devices to the same network."),
                 "" or null=>T("手机可直接扫描电脑上的观战二维码。","On a phone, scan the spectator code on the computer."),
                 _=>T("无法读取比赛，请确认双方游戏版本相同。","Cannot read the race. Check that both versions match.")
             };

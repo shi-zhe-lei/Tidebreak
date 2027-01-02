@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 namespace Tidebreak.Tools
 {
     /// <summary>Reproducible entry, render settings and release builds. No dependence on an open editor window.</summary>
-    public static class Pipeline
+    public static partial class Pipeline
     {
         const string ScenePath = "Assets/Tidebreak/Regatta.unity";
 
@@ -22,7 +22,7 @@ namespace Tidebreak.Tools
         {
             PlayerSettings.companyName = "Tideline Team";
             PlayerSettings.productName = "TIDEBREAK";
-            PlayerSettings.bundleVersion = "1.12.1";
+            PlayerSettings.bundleVersion = Net.Wire.Release;
             PlayerSettings.defaultScreenWidth = 1_440;
             PlayerSettings.defaultScreenHeight = 900;
             PlayerSettings.defaultWebScreenWidth = 1_440;
@@ -148,6 +148,7 @@ namespace Tidebreak.Tools
         static void Export(BuildTarget target, string fallback)
         {
             Prepare();
+            if(target==BuildTarget.Android) ConfigureAndroid();
             string output = Environment.GetEnvironmentVariable("TIDEBREAK_OUTPUT") ?? fallback;
             BuildReport report;
             var renderers = new [] {
@@ -158,7 +159,7 @@ namespace Tidebreak.Tools
             // Core's STPResourceStripper only checks isStpUsed on the assets included in the build.
             // Our real selection happens at Regatta.Awake, after build-time stripping has already run.
             var profiles = new [] {"PC", "Mobile"};
-            var nativePipelines = target == BuildTarget.WebGL ? Array.Empty<UniversalRenderPipelineAsset>() :
+            var nativePipelines = target is BuildTarget.WebGL or BuildTarget.Android ? Array.Empty<UniversalRenderPipelineAsset>() :
                 Array.ConvertAll(profiles, name =>
                     AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>($"Assets/Settings/{name}_RPAsset.asset"));
 #if ENABLE_UPSCALER_FRAMEWORK
@@ -188,7 +189,8 @@ namespace Tidebreak.Tools
                 report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
                     target = target, locationPathName = output,
-                    scenes = new [] {ScenePath}, options = BuildOptions.None
+                    scenes = new [] {ScenePath},
+                    options = target==BuildTarget.Android?BuildOptions.CompressWithLz4HC:BuildOptions.None
                 });
             }
             finally

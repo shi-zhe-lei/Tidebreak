@@ -14,7 +14,7 @@ namespace Tidebreak
 
         internal void OpenGuide(int id)
         {
-            if((uint)id>=(uint)Effect.Count) return;
+            if(!Preferences.Selectable((Effect)id,Preferences.Android)) return;
             for(int g=0;g<Categories.Length;g++)
             {
                 if(System.Array.IndexOf(Categories[g],(Effect)id)<0) continue;
@@ -78,9 +78,11 @@ namespace Tidebreak
         string Status(Effect e)
         {
             if(EffectNote(e) is string message) return message;
+#if !UNITY_ANDROID || UNITY_EDITOR
             if(e==Effect.FrameGeneration)
                 return T("F3 可查看基础帧率和提交帧率，实际显示受屏幕刷新率限制。",
                     "F3 shows base and submitted FPS. Screen refresh limits visible frames.");
+#endif
             if(e==Effect.Antialias || e==Effect.Upscale)
                 return T("当前画面处理    ","IN USE    ")+(oceanView?.Mode??DetailValue(e));
             if(e==Effect.Scale && oceanView!=null)
@@ -91,6 +93,9 @@ namespace Tidebreak
                 T("目前跟随画质预设。可以用上方箭头单独修改。","Follows your preset. Use the arrows above to set it separately.");
         }
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+        internal void CopyMetal() {}
+#else
         int copiedFeature;
         float copiedUntil;
 
@@ -105,12 +110,13 @@ namespace Tidebreak
             copiedUntil=Time.unscaledTime+2;
         }
 
+#endif
         void Guide()
         {
             var e=(Effect)Row;
             Modal(T("效果说明","EFFECT GUIDE")+"    /    "+(En?EnGroup[Group]:ZhGroup[Group]),EffectLabel(e),826,734);
             float x=px+45,w=panelW-90;
-            bool temporal=e==Effect.Scale && GraphicsSupport.Upscale(options)==7;
+            bool temporal=!Preferences.Android && e==Effect.Scale && GraphicsSupport.Upscale(options)==7;
             if(wrappedRow!=Row || wrappedLevel!=options.Level(e) || wrappedWidth!=w || wrappedLanguage!=En || wrappedTemporal!=temporal)
             {
                 wrappedTemporal=temporal;
@@ -122,12 +128,16 @@ namespace Tidebreak
             string load=cost switch {1=>T("小","LOW"),2=>T("中","MEDIUM"),3=>T("大","HIGH"),_=>T("随模式变化","VARIES")};
             ui.Rect(x,py+167,w,65,C(0x103652),5);
             ui.Text(T("当前设置","SETTING"),x+21,py+199,21,Ice,false,0,.5f,w*.24f);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            string selection=DetailValue(e);
+#else
             string selection=e==Effect.Upscale?options.Level(e) switch
             {
                 6=>T("MetalFX 空间超分","MetalFX Spatial"),
                 7=>T("MetalFX 时域超分","MetalFX Temporal"),
                 _=>DetailValue(e)
             }:DetailValue(e);
+#endif
             ui.Text(selection,x+w*.74f,py+199,25,Lime,false,.5f,.4f,w*.30f);
             for(int side=-1;side<=1;side+=2)
             {
@@ -145,6 +155,7 @@ namespace Tidebreak
             Section(T("怎么选","WHEN TO USE IT"),choice,397);
             ui.Rect(x,py+510,w,1,A(Ice,68));
             ui.Text(T("性能开销    ","COST    ")+load,x,py+538,19,cost==3?Lime:Ice,false,0,.6f,w*.59f);
+#if !UNITY_ANDROID || UNITY_EDITOR
             int feature=GraphicsSupport.SelectedMetal(options,e);
             if(feature!=0 && MetalBridge.Faulted(feature))
             {
@@ -156,7 +167,9 @@ namespace Tidebreak
                     u+width*.5f,py+538,18,hot?Ink:Milk,false,.5f,.4f,width-12);
                 if(ui.Click(u,py+517,width,42)) Choose(Op.CopyMetal);
             }
-            else ui.Text(T("参考值","ESTIMATE"),x+w,py+538,17,Soft,false,1,1);
+            else
+#endif
+                ui.Text(T("参考值","ESTIMATE"),x+w,py+538,17,Soft,false,1,1);
             ui.Text(Status(e),x,py+577,20,Sky,false,0,0,w);
             float gap=13,half=(w-gap)/2;
             for(int i=0;i<2;i++)

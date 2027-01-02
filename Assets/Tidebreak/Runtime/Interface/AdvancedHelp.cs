@@ -5,6 +5,7 @@ namespace Tidebreak
         /// <summary>Describe one visible change or a practical trade-off in the current language.</summary>
         internal string Explain(Effect e,bool tip)
         {
+            if(e!=Effect.Count && !Preferences.Selectable(e,Preferences.Android)) return string.Empty;
             int level=options.Level(e);
             return e switch
             {
@@ -14,24 +15,29 @@ namespace Tidebreak
                 Effect.Antialias when level==2=>tip
                     ?T("两次采样后仍能看见锯齿时可用，显存和带宽开销随之增加。","Try this if edges still look jagged at 2×. It uses more memory and bandwidth.")
                     :T("每个像素检查四个位置，斜线和细长的栏杆边缘更平顺。","Checks four points per pixel to smooth slanted edges and thin railings."),
+#if !UNITY_ANDROID || UNITY_EDITOR
                 Effect.Antialias when level==3=>tip
                     ?T("适合近看模型，显卡开销较大，竞速掉帧时降到四次采样。","Useful for inspecting a model. Step down to 4× if the extra cost slows a race.")
                     :T("每个像素检查八个位置，减少细小零件和远处斜边的锯齿。","Checks eight points per pixel to smooth tiny parts and distant diagonal edges."),
+#endif
                 Effect.Antialias when level==4=>tip
                     ?T("显卡性能有限时可先试这项，细小的纹路可能会稍微变软。","Try FXAA on a slower device. It is inexpensive but may soften fine textures.")
                     :T("在画好的图像中找到明暗反差大的边缘，快速抹平锯齿。","Finds strong contrast in the finished picture and quickly smooths jagged edges."),
                 Effect.Antialias when level==5=>tip
                     ?T("觉得快速抗锯齿太糊时可试，远处细线在运动中仍可能闪动。","Try SMAA if FXAA looks soft. Distant wires can still shimmer when moving.")
                     :T("识别图像中线条的走向，再沿着边缘处理锯齿，保留细节。","Follows the shape of lines in each frame to smooth edges while preserving detail."),
+#if !UNITY_ANDROID || UNITY_EDITOR
                 Effect.Antialias when level==6=>tip
                     ?T("适合行驶时细线闪动，也能配合插帧。转弯有拖影可改用 SMAA。","Use TAA with frame generation to steady fine lines. Try SMAA if turns leave trails.")
                     :T("参考前几帧和物体移动方向，减少远处栏杆和细线的闪动。","Uses earlier frames and motion to reduce shimmer on distant rails and thin lines."),
                 Effect.Antialias when level==7=>tip
                     ?T("绘制像素增至原来的 2.25 倍。可配插帧或空间超分，显卡开销较大。","SSAA draws 2.25 times as many pixels. It works with frame generation and MetalFX Spatial.")
                     :T("把场景宽高各放大到一点五倍绘制，再缩回屏幕大小来平滑细节。","Draws the scene at 1.5 times the width and height, then shrinks it to smooth details."),
+#endif
                 Effect.Upscale when level==1=>tip
                     ?T("想减轻显卡负担又担心拖影时可试，细线可能仍有闪动。","Try this to save work without temporal trails. Thin lines can still shimmer.")
                     :T("只用当前一帧的画面放大并锐化边缘，不需要参考之前的图像。","FSR 1 enlarges the current frame and sharpens edges without using earlier frames."),
+#if !UNITY_ANDROID || UNITY_EDITOR
                 Effect.Upscale when level==2=>tip
                     ?T("想让远处细节更稳定时可试，快速转向时留意艇尾有无拖影。","Try STP for steadier distant detail. Check the stern for trails during fast turns.")
                     :T("结合之前画面的细节和移动方向，补出较小图像里缺少的像素。","STP combines motion and earlier frames to fill in detail when enlarging the image."),
@@ -53,12 +59,15 @@ namespace Tidebreak
                 Effect.FrameGeneration=>tip
                     ?T("需设备支持及 macOS 26 或更高版本，操作反馈可能慢一帧。","Requires a supported Mac with macOS 26 or later. Controls may feel one frame slower.")
                     :T("在两张真实画面之间补出一帧，让高速移动更连贯，比赛速度不变。","Adds a frame between two rendered views for smoother motion at the same race speed."),
+#endif
                 Effect.Soft when level==1=>tip
                     ?T("适合日常竞速，阴影柔和程度比较均匀，开销也较容易控制。","Choose PCF for everyday racing. It keeps softness fairly even at a modest cost.")
                     :T("取阴影边缘附近几个点的明暗平均值，减轻投影轮廓的锯齿。","PCF averages nearby shadow samples to soften jagged edges on cast shadows."),
+#if !UNITY_ANDROID || UNITY_EDITOR
                 Effect.Soft when level==2=>tip
                     ?T("近看桥梁和艇翼时更自然，需要多算几次阴影，掉帧时换低档。","Try PCSS near bridges and wings. Switch to PCF if the extra work slows the race.")
                     :T("按遮挡物离表面的距离改变柔和程度，近处影子实，远处影子虚。","PCSS keeps shadows sharp near contact and softens them farther from the object."),
+#endif
                 Effect.Tone when level==1=>tip
                     ?T("想看涂装本色时先用这档，观察白色条纹和亮漆能否分开。","Start here to judge paint colours. Check that white stripes still stand out.")
                     :T("用较自然的明暗过渡压住过亮的反光，尽量保留原来的色彩。","Neutral softens intense highlights while keeping paint and water colours familiar."),
@@ -83,9 +92,11 @@ namespace Tidebreak
                 Effect.Upscale=>tip
                     ?T("屏幕很大且帧率偏低时试用，留意细线和快速移动的艇尾。","Try this at high resolutions. Watch thin lines and fast moving sterns for artifacts.")
                     :T("先画较小的场景，再补足屏幕像素，让高分屏更容易跑满帧。","Builds a full screen image from a smaller scene to reduce work at high resolutions."),
+#if !UNITY_ANDROID || UNITY_EDITOR
                 Effect.Scale when GraphicsSupport.Upscale(options)==7=>tip
                     ?T("自动按画质档位控制像素数。选 100% 可恢复全屏精度。比例越低，远景越柔和。","Auto uses your quality preset. Select 100% for native output. Lower values soften the distance.")
                     :T("设置时域超分重建的画面大小，最高为屏幕原始尺寸。仪表和文字保持清晰。","Sets the size MetalFX Temporal reconstructs, up to the screen size. Gauges and text stay sharp."),
+#endif
                 Effect.Scale=>tip
                     ?T("画面模糊时先调回原始比例，帧率不足时再小步降低。","Return to native scale for a soft image. Lower it in small steps to gain speed.")
                     :T("改变绘制场景用的像素数量，影响远处路标和艇身线条的清晰度。","Changes how many pixels draw the scene, affecting distant signs and hull lines."),
@@ -206,12 +217,6 @@ namespace Tidebreak
                 Effect.Finish=>tip
                     ?T("转动艇身看漆面时适合调高，远景下可少算一些细小纹路。","Raise it when rotating a livery in the hangar. Fine grain matters less at a distance.")
                     :T("让金属、碳纤和漆面各自呈现不同的纹路、光泽与反射。","Gives metal, woven carbon and paint distinct textures, gloss and reflections."),
-                Effect.Wear=>tip
-                    ?T("想在艇身看到碰撞痕迹时开启，只改变外观，不会降低艇速。","Turn it on for visible signs of contact. The marks have no effect on boat speed.")
-                    :T("碰撞会在艇侧留下擦痕、掉漆和浅凹痕，重碰后出现侧边玻璃裂纹。","Shows scrapes, paint chips and dents after impacts, plus cracks near the glass edge."),
-                Effect.Smoke=>tip
-                    ?T("喜欢碰撞反馈时可开，近距离追逐时烟雾挡住艇尾可关闭。","Turn it on for impact feedback. Switch it off if smoke hides the stern in close races.")
-                    :T("碰撞后让受影响一侧的喷口短暂冒烟，烟雾随艇速向后散开。","Adds a short puff of smoke from the affected side after impact, trailing with speed."),
                 Effect.Heat=>tip
                     ?T("从后方观察推进器时更明显，喜欢清晰稳定的画面可关闭。","Most visible from behind the engines. Turn it off for a steadier, sharper view.")
                     :T("加速时让喷口后方的空气轻微扭曲，表现高温气流的变化。","Adds a slight shimmer behind the nozzles to suggest hot air during a boost."),
@@ -274,7 +279,7 @@ namespace Tidebreak
                     :T("加强相邻细节之间的明暗差，让轮廓和细小纹路显得更清楚。","Increases contrast along fine details to bring out outlines and surface texture."),
                 _=>tip
                     ?T("想重新按画质统一设置时使用，之前逐项选好的档位会被清除。","Use this to return to the preset. Your individual choices will be cleared.")
-                    :T("清除七个分组的手动设置，所有单项重新跟随当前画质。","Clears manual choices across all seven groups and restores the current preset.")
+                    :T("清除所有分组的手动设置，所有单项重新跟随当前画质。","Clears all manual choices and restores the current preset.")
             };
         }
     }

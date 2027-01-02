@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from web import export
 
 REPO = Path(__file__).resolve().parents[1]
-VERSION = "1.12.1"
+VERSION = "1.13.0"
 MAC_NAME = "Tidebreak-macOS-Universal"
 WINDOWS_NAME = "Tidebreak-Windows-x64"
 
@@ -136,6 +136,7 @@ def main():
     parser.add_argument("--web", type=Path, required=True, help="Uncompressed Unity Web output")
     parser.add_argument("--windows", type=Path, help="Directory containing Tidebreak.exe")
     parser.add_argument("--mac", type=Path, help="Universal Tidebreak.app")
+    parser.add_argument("--android", type=Path, help="Signed ARM64 Android APK")
     parser.add_argument("--out", type=Path, required=True, help="New, empty destination")
     args = parser.parse_args()
     if args.out.exists() and any(args.out.iterdir()):
@@ -143,6 +144,12 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     offline = args.out / "Tidebreak-Offline.html"
     artefacts = [offline]
+    if args.android:
+        from android import check
+        check(args.android, VERSION)
+        mobile = args.out / "Tidebreak-Android-arm64.apk"
+        shutil.copyfile(args.android, mobile)
+        artefacts.append(mobile)
     docs(args.out)
     with tempfile.TemporaryDirectory(prefix="tidebreak-") as scratch:
         web = Path(scratch) / "Web"

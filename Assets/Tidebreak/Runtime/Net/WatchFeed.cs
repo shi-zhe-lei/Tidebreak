@@ -21,6 +21,7 @@ namespace Tidebreak.Net
         internal Race Race {get;private set;}
         internal Course Track {get;private set;}
         internal string Error {get;private set;}
+        internal string RemoteRelease {get;private set;}="";
         internal int Ping {get;private set;}=-1;
         internal bool Connected=>!disposed && Last!=null && Error==null;
         internal bool Stalled(double now)=>now-received>.84;
@@ -59,13 +60,15 @@ namespace Tidebreak.Net
             var packet=new WatchSnapshot {course=-1,heat=-1,source=-1,mode=-1,tick=-1};
             try { JsonUtility.FromJsonOverwrite(json,packet); }
             catch(ArgumentException) { Error="malformed";return; }
+            if(packet.error=="version" || string.IsNullOrEmpty(packet.error) &&
+                (packet.version!=WatchSnapshot.Version || packet.layout!=Wire.Version || packet.release!=Wire.Release))
+            { RemoteRelease=Wire.DisplayRelease(packet.release);Error="version";return; }
             if(packet.error=="busy") { busy=true;next=now+.36;return; }
             if(!string.IsNullOrEmpty(packet.error))
             {
-                Error=packet.error is "code" or "version" or "closed"?packet.error:"malformed";
+                Error=packet.error is "code" or "closed"?packet.error:"malformed";
                 return;
             }
-            if(packet.version!=WatchSnapshot.Version || packet.layout!=Wire.Version) { Error="version";return; }
             if((uint)packet.course>=CourseSpec.Count) { Error="malformed";return; }
             if(Last!=null && packet.heat<Last.heat) return;
             bool same=Last!=null && Last.started && packet.started && Last.heat==packet.heat;
@@ -75,7 +78,7 @@ namespace Tidebreak.Net
             { Error="malformed";return; }
             var track=Track!=null && Track.Id==packet.course?Track:new Course(packet.course);
             if(!packet.Valid(track)) { Error="malformed";return; }
-            // Start with a legacy poll. Only a capable server receives presence and leave packets.
+            // Only start presence after a matching server confirms the first poll.
             if(packet.presence && departure==null)
             {
                 string session=Encoding.ASCII.GetString(request)+"|"+Guid.NewGuid().ToString("N");

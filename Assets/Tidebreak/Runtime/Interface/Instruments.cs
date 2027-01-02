@@ -62,7 +62,7 @@ namespace Tidebreak
                 Signal.LastLap=>T("最后一圈","FINAL LAP"), Signal.Linked=>T("同步成功","LINKED"),
                 _=>""
             };
-            if(game.SignalValue>0 && kind!=Signal.LastLap && kind!=Signal.Linked) label+="   +"+(int)game.SignalValue;
+            if(label.Length>0 && game.SignalValue>0 && kind is not (Signal.LastLap or Signal.Linked or Signal.Impact or Signal.Rail)) label+="   +"+(int)game.SignalValue;
             return label;
         }
 
@@ -160,8 +160,8 @@ namespace Tidebreak
             ui.Fade(0,H-266,W,266,A(Ink,0),C(0x021429,157),true);
             if(game.Impact>0)
             {
-                ui.Fade(0,0,W*.22f,H,A(Ember,(int)(171*game.Impact)),A(Ember,0));
-                ui.Fade(W*.78f,0,W*.22f,H,A(Ember,0),A(Ember,(int)(171*game.Impact)));
+                ui.Fade(0,0,W*.22f,H,A(Ember,(int)((p.Strike<0?171:47)*game.Impact)),A(Ember,0));
+                ui.Fade(W*.78f,0,W*.22f,H,A(Ember,0),A(Ember,(int)((p.Strike>0?171:47)*game.Impact)));
             }
             if(game.Flash>0 || world.Power>.2f)
             {

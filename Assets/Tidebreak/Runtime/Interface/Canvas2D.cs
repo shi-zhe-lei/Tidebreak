@@ -31,6 +31,8 @@ namespace Tidebreak
         public float W {get;private set;}
         public float H {get;private set;}
         public float Scale {get;private set;}
+        internal Vector2 Origin {get;private set;}
+        Vector2 offset,span;
         internal static float Padding(float width)=>Max(34,Min(width*.054f,94));
         public float Pad=>Padding(W);
         public float Mid=>W*.5f;
@@ -62,16 +64,31 @@ namespace Tidebreak
         public static Color32 A(Color32 c,int alpha)=>new Color32(c.r,c.g,c.b,(byte)Clamp(alpha,0,255));
         public static Vector2 P(float x,float y)=>new Vector2(x,y);
 
-        public void Begin(int w,int h,Vector2 pointer,bool click)
+        /// <summary>Insets affect only the HUD. The camera and projected boats still use the entire surface.</summary>
+        public void Begin(int w,int h,Vector2 pointer,bool click,UnityEngine.Rect safe=default)
         {
-            Scale=Min(w/1_260f,h/900f);
-            if(h>w) Scale=Min(w/700f,h/1_000f);
+            w=Max(1,w); h=Max(1,h);
+            // Android can briefly report the previous orientation's insets while the surface is recreated.
+            if(safe.width<1 || safe.height<1 || safe.xMin<0 || safe.yMin<0 || safe.xMax>w || safe.yMax>h)
+                safe=new UnityEngine.Rect(0,0,w,h);
+            Origin=safe.min;
+            offset=P(safe.xMin/w,1-safe.yMax/h);
+            span=P(safe.width/w,safe.height/h);
+            Scale=Min(safe.width/1_260f,safe.height/900f);
+            if(safe.height>safe.width) Scale=Min(safe.width/700f,safe.height/1_000f);
             Scale=Max(.1f,Scale);
-            W=w/Scale; H=h/Scale;
-            Pointer=P(pointer.x/Scale,H-pointer.y/Scale);
+            W=safe.width/Scale; H=safe.height/Scale;
+            Pointer=Logical(pointer,Origin,H,Scale);
             Pressed=click; Consumed=Hover=false; Interacting=true;
             brush.Clear();
         }
+
+        /// <summary>Pointer and multi-touch positions both start at the bottom left of the screen.</summary>
+        internal static Vector2 Logical(Vector2 point,Vector2 origin,float height,float scale)=>
+            P((point.x-origin.x)/scale,height-(point.y-origin.y)/scale);
+
+        internal Vector3 SafeViewport(Vector3 point)=>new Vector3((point.x-offset.x)/span.x,
+            1-(1-point.y-offset.y)/span.y,point.z);
 
         public void End()
         {
@@ -95,7 +112,7 @@ namespace Tidebreak
 
         void Pt(float x,float y,Color32 color,float u=WhiteU,float v=WhiteV)
         {
-            brush.Points.Add(new Vector3(x/W,y/H,0)); brush.Colors.Add(color); brush.UV.Add(P(u,v));
+            brush.Points.Add(new Vector3(offset.x+x/W*span.x,offset.y+y/H*span.y,0)); brush.Colors.Add(color); brush.UV.Add(P(u,v));
         }
 
         public void Quad(Vector2 a,Vector2 b,Vector2 c,Vector2 d,Color32 color)

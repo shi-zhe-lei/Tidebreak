@@ -76,8 +76,9 @@ namespace Tidebreak.Tests
             var prefs=new Preferences{Quality=3};
             prefs.GraphicsLevels[(int)Effect.Hull]=4;
             prefs.GraphicsLevels[(int)Effect.Heat]=2;
-            prefs.GraphicsLevels[(int)Effect.Wear]=2;
-            prefs.GraphicsLevels[(int)Effect.Smoke]=2;
+            // Old saves may still carry explicit off values for impact feedback.
+            prefs.GraphicsLevels[(int)Effect.Wear]=1;
+            prefs.GraphicsLevels[(int)Effect.Smoke]=1;
             prefs.GraphicsLevels[(int)Effect.Wet]=1;
             prefs.GraphicsLevels[(int)Effect.GlassDrops]=2;
             try
@@ -102,12 +103,17 @@ namespace Tidebreak.Tests
                 var block=new MaterialPropertyBlock();
                 boat.GetPropertyBlock(block);
                 Assert.AreEqual(0,block.GetVector("_HullState").x);
+                Assert.Greater(block.GetVector("_HullState").z,0);
                 var canopy=group.Find("Laminated canopy").GetComponent<MeshRenderer>();
                 Assert.Greater(canopy.sharedMaterial.GetVector("_GlassFilm").x,.5f);
                 Pose(.3f,.2f,1,true);
-                Assert.IsFalse(smoke.enabled);
+                Assert.IsTrue(smoke.enabled,"Reduced motion retains a quieter smoke cue");
+                var exhaust=smoke.sharedMaterial.GetVector("_Exhaust");
+                Assert.AreEqual(0,exhaust.x,"Heat distortion is disabled under reduced motion");
+                Assert.That(exhaust.y,Is.InRange(.01f,.55f));
                 prefs.GraphicsLevels[(int)Effect.Hull]=1;
-                Pose(.4f,0,0);
+                Pose(.4f,0,0,true);
+                Assert.IsTrue(smoke.enabled,"Hull detail does not govern collision smoke");
                 Assert.IsFalse(moving.gameObject.activeSelf);
             }
             finally
@@ -198,7 +204,7 @@ namespace Tidebreak.Tests
                 {
                     path=Path.GetFullPath(live);
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
-                    foreach(var e in new[]{Effect.Wet,Effect.Wear,Effect.Heat,Effect.GlassDrops,Effect.Smoke})
+                    foreach(var e in new[]{Effect.Wet,Effect.Heat,Effect.GlassDrops})
                         prefs.GraphicsLevels[(int)e]=Preferences.MaxLevel(e)+1;
                     water.PreviewQuality(2);
                     var aft=V(.62f,.53f,-3.56f);

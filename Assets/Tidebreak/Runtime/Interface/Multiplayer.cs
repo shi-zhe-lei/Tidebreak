@@ -8,6 +8,18 @@ namespace Tidebreak
 {
     internal sealed partial class Deck
     {
+        internal string RemoteRelease="";
+        string VersionNotice()
+        {
+            string local="v"+Wire.Release;
+            if(Application.platform==RuntimePlatform.WebGLPlayer)
+                return T("本机 "+local+" 版本不匹配，请关闭旧页面并重新扫码。",
+                    "Version mismatch ("+local+"). Close this tab and scan again.");
+            string remote=string.IsNullOrEmpty(RemoteRelease)?T("未知版本","unknown version"):"v"+RemoteRelease;
+            return T("版本不匹配   本机 "+local+"   /   对方 "+remote+"。请使用相同版本。",
+                "Version mismatch   "+local+"   /   "+remote+". Install the same release.");
+        }
+
         string Explain(string error)=>error switch
         {
             "code"=>T("房间码不对，请重新复制邀请地址。","Wrong room code. Copy the new invite."),
@@ -15,7 +27,8 @@ namespace Tidebreak
             "departed"=>T("有船员已离开房间。","A pilot left the room."),
             "expired" or "timeout"=>T("连接中断。请确认在同一局域网，房间仍然开放。","Connection lost. Check the LAN and that the room is open."),
             "full"=>T("这个房间已经满员。","That room is full."),
-            "version" or "malformed"=>T("无法识别房间，请使用相同的游戏版本。","Use the same game version as the host."),
+            "version"=>VersionNotice(),
+            "malformed"=>T("房间数据异常，请重新加入。","Invalid room data. Try rejoining."),
             "started"=>T("比赛已经开始，请等房主重新开房。","Race in progress. Ask the host to open a new room."),
             "address"=>T("地址无效，粘贴房主发来的完整网址即可。","Invalid address. Paste the host's full invite URL."),
             "host"=>T("无法创建房间。请检查网卡或尝试另一个地址。","Could not host a room. Check the selected network."),
@@ -109,11 +122,12 @@ namespace Tidebreak
             float footer=py+(stack?628:536);
             if(!browser)
             {
-                float v=footer-36,span=(w-20)*.5f;
-                for(int i=0;i<2;i++)
+                int first=android?1:0;
+                float v=footer-36,span=android?w:(w-20)*.5f;
+                for(int i=first;i<2;i++)
                 {
-                    float left=x+(span+20)*i;
-                    bool hot=ui.Hot(left,v,span,96),focus=hot || LanFocus==2+i;
+                    float left=x+(span+20)*(i-first);
+                    bool hot=ui.Hot(left,v,span,96),focus=hot || LanFocus==2+i-first;
                     var accent=focus?Lime:Sky;
                     ui.Rect(left,v,span,96,hot?Over:focus?C(0x143651):C(0x0d2a45));
                     ui.Fade(left,v,span,96,A(accent,26),A(accent,0));
@@ -146,7 +160,7 @@ namespace Tidebreak
                 footer+=118;
             }
             LabelButton(x+8,footer,T("返回","BACK"),Mark.Back,Op.Back,118);
-            ui.Text(T("方向键选择   /   回车确认","ARROWS   /   ENTER TO SELECT"),x+w,footer,17,Soft,false,1,.65f,w-138);
+            if(!android) ui.Text(T("方向键选择   /   回车确认","ARROWS   /   ENTER TO SELECT"),x+w,footer,17,Soft,false,1,.65f,w-138);
         }
 
         void AdapterPicker(string adapter,bool canCycle,float right,float y)
@@ -235,7 +249,7 @@ namespace Tidebreak
             ui.Dot(x+6,status,4.5f,failed?Ember:Sky);
             string summary=pending?T("正在连接……","CONNECTING..."):
                 failed?T("搜索不可用，可通过邀请网址加入。","Discovery unavailable. Use an invite URL."):
-                rooms.Count==0?T("自动搜索中","SCANNING"):rooms.Count+T(" 个房间可加入"," AVAILABLE");
+                rooms.Count==0?T("自动搜索中","SCANNING"):rooms.Count+T(" 个附近房间"," NEARBY");
             ui.Text(summary,x+23,status,18,Ice,false,0,.65f,w-175);
             if(pages>1 && !pending)
             {
@@ -249,13 +263,14 @@ namespace Tidebreak
                 }
             }
             ui.Rect(x,py+525,w,1.4f,A(Ice,69));
-            ui.Text(T("邀请网址","INVITE URL"),x,py+566,22,Milk,false,0,.7f,w);
+            ui.Text(android?T("邀请地址","INVITE"):T("邀请网址","INVITE URL"),x,py+566,22,Milk,false,0,.7f,w);
             if(!pending)
             {
                 float entry=w-169;
                 ui.Rect(x,py+597,entry,60,C(0x142f4a));
                 ui.Rect(x,py+655,entry,2,Sky);
-                string hint=T("粘贴邀请网址","Paste invite URL")+(Application.platform==RuntimePlatform.OSXPlayer?"  /  Cmd + V":"  /  Ctrl + V");
+                if(android && ui.Click(x,py+597,entry,60)) Choose(Op.EditInvite);
+                string hint=android?T("点击输入或粘贴邀请地址","Tap to enter or paste an invite"):T("粘贴邀请网址","Paste invite URL")+(Application.platform==RuntimePlatform.OSXPlayer?"  /  Cmd + V":"  /  Ctrl + V");
                 string cursor=Repeat(Time.unscaledTime,1)<.58f?"|":"";
                 ui.Text(typed==""?hint:typed+cursor,x+18,py+627,21,typed==""?Soft:Milk,false,0,0,entry-36);
                 Button(x+entry+13,py+597,145,60,T("加入","JOIN"),Mark.Next,Op.Join);
@@ -291,30 +306,33 @@ namespace Tidebreak
         }
 
         // Avoid accepting a click if the room at that position changed during this frame.
-        readonly string[] lastShown=new string[3];
+        readonly (string url,string release)[] lastShown=new (string,string)[3];
         internal int RoomPage;
 
         void RoomRow(Listing item,int index,float x,float y,float w)
         {
             bool hot=ui.Hot(x,y,w,75);
             bool narrow=w<706;
-            var accent=item.Relay?Sky:Lime;
+            var accent=!item.Compatible?Soft:item.Relay?Sky:Lime;
             float art=narrow?86:133,mode=x+w*(narrow?.51f:.49f),join=x+w-(narrow?89:126);
             ui.Rect(x,y,w,75,hot?Over:C(0x102f4b));
             ui.Postcard(item.Course,x,y,art,75);
             ui.Rect(x+art,y,3,75,accent);
             var spec=CourseSpec.List[item.Course];
             ui.Text(T(spec.Chinese,spec.English),x+art+19,y+24,23,Milk,false,0,.3f,mode-x-art-43);
-            ui.Text("#"+item.Code,x+art+19,y+55,18,Ice,false,0,1.4f);
+            string release=item.Release==""?T("旧版","OLDER"):"v"+item.Release;
+            ui.Text("#"+item.Code+"   /   "+release,x+art+19,y+55,18,item.Compatible?Ice:Lime,false,0,.5f,mode-x-art-32);
             if(!narrow) marks.Draw(item.Relay?Mark.Crew:Mark.Race,mode-10,y+38,29,accent);
             ui.Text(item.Relay?T("双艇组队","TEAM PAIRS"):T("竞速对战","VERSUS"),mode+(narrow?0:17),y+38,20,accent,false,0,.25f,narrow?75:117);
             float countX=join-(narrow?44:70);
             ui.Text(item.Seats+" / "+item.Capacity,countX,y+(item.Bots>0?25:38),22,Milk,false,.5f);
             if(item.Bots>0) ui.Text("AI × "+item.Bots,countX,y+53,16,Sky,false,.5f);
             ui.Rect(join,y+12,x+w-join-20,51,hot?Milk:accent,5);
-            ui.Text(T("加入","JOIN"),join+(x+w-join-15)/2,y+38,En?24:20,Ink,En,.5f,1);
-            if(ui.Click(x,y,w,75) && lastShown[index%3]==item.Url) Choose(Op.PickRoom,index);
-            lastShown[index%3]=item.Url;
+            ui.Text(item.Compatible?T("加入","JOIN"):T("版本不同","MISMATCH"),join+(x+w-join-15)/2,y+38,
+                En?24:20,Ink,En,.5f,.65f,x+w-join-28);
+            var identity=(item.Url,item.Release);
+            if(ui.Click(x,y,w,75) && lastShown[index%3]==identity) Choose(Op.PickRoom,index);
+            lastShown[index%3]=identity;
         }
 
         public void Reconnecting()=>Banner(T("正在恢复连接……","RECONNECTING..."),H*.39f,Lime);

@@ -14,7 +14,7 @@ namespace Tidebreak
         const int Capacity=(int)Duration*Race.Frequency/Stride+4;
         readonly struct Pose
         {
-            readonly float s,x,v,side,steer,h,vy,burst,air;
+            readonly float s,x,v,side,steer,h,vy,burst,air,strike,age;
             readonly int skin,serial;
             readonly Signal signal;
             readonly bool boost,rolling;
@@ -23,6 +23,7 @@ namespace Tidebreak
             {
                 s=p.S+(local?0:p.Coast); x=p.X; v=p.V; side=p.Side; steer=p.Steer;
                 h=p.H; vy=p.Vy; burst=p.Burst; air=p.AirTime; skin=p.Skin;
+                strike=p.Strike;age=p.StrikeAge;
                 serial=p.EventSerial; signal=p.LastEvent; boost=p.Boost; rolling=p.Rolling;
             }
 
@@ -34,6 +35,8 @@ namespace Tidebreak
                 actor.H=Lerp(h,next.h,a);actor.Vy=Lerp(vy,next.vy,a);actor.Burst=Lerp(burst,next.burst,a);
                 actor.AirTime=rolling==next.rolling?Lerp(air,next.air,a):a<1?air:next.air;
                 actor.Skin=skin;actor.Boost=a<1?boost:next.boost;actor.Rolling=a<1?rolling:next.rolling;
+                actor.Strike=a<1?strike:next.strike;
+                actor.StrikeAge=strike==next.strike && age<=next.age?Lerp(age,next.age,a):a<1?age:next.age;
                 actor.EventSerial=a<1?serial:next.serial;actor.LastEvent=a<1?signal:next.signal;
             }
         }

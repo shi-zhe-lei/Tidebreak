@@ -58,7 +58,7 @@ async function launch({ua='iPhone AppleWebKit',platform='iPhone',touches=5,query
   const flush=()=>frames.splice(0).forEach(cb=>cb());
   flush();
   assert.equal(config.matchWebGLToCanvasSize,true);
-  assert.equal(config.productVersion,'1.12.1');
+  assert.equal(config.productVersion,'1.13.0');
   assert.equal(nodes.value.textContent,'50%');
   assert.equal(logs.includes('TIDEBREAK_WEB_STARTED'),!reject);
   if(offline){

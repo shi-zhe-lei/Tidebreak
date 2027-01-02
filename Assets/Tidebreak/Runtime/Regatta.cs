@@ -7,7 +7,7 @@ using static UnityEngine.Mathf;
 
 namespace Tidebreak
 {
-    /// <summary>Entry point for the shared desktop and Web scene. Owns the route, clock and lifetime of a match.</summary>
+    /// <summary>Entry point for the shared desktop, Android and Web scene. Owns the route, clock and lifetime of a match.</summary>
     public sealed partial class Regatta : MonoBehaviour
     {
         public Course Track {get;private set;}
@@ -55,6 +55,8 @@ namespace Tidebreak
         string personal;
         double Now=>Time.realtimeSinceStartupAsDouble;
         static bool Browser=>Application.platform==RuntimePlatform.WebGLPlayer;
+        internal static bool Android=>Preferences.Android;
+        static bool Desktop=>!Browser && !Android;
         Course Venue(int id)=>tracks[id]??=new Course(id);
         Mode EventMode=>prefs.Event switch {1=>Mode.Cup,2=>Mode.TimeTrial,_=>Mode.Sprint};
 
@@ -69,6 +71,11 @@ namespace Tidebreak
             loadSettings|=Option("-tideprofile")=="hdr";
 #endif
             prefs=loadSettings?Preferences.Load():new Preferences();
+            if(Android)
+            {
+                helm.Touch=true;
+                Application.runInBackground=false;
+            }
             Lens=GetComponentInChildren<Camera>();
             world=new Flotilla(transform,Lens,prefs);
             deck=new Deck(transform,prefs);
@@ -126,7 +133,7 @@ namespace Tidebreak
             page=Page.Race;flyby=0;
             world.Open(Track,false,run.Story!=null,run.Race.Challenges && !prefs.ChallengesOff);
             run.Stamp=()=>{if(!prefs.ChallengesOff) radio.Stamp();};
-            run.Event=kind=>{world.Feedback(kind);radio.Feedback(kind);};
+            run.Event=kind=>{world.Feedback(kind);radio.Feedback(kind,Mathf.Abs(run.Race.Me.Strike));};
             run.Beep=radio.Tick;
             run.Listen=radio.Clue;
             if(run.Countdown>2) radio.Tick(3);
@@ -234,7 +241,7 @@ namespace Tidebreak
                 world.RaceFrame(run.Race,t,advance,run.Countdown,ghost,lead);
             }
             else world.Attract(dt,page==Page.Hangar,helm.Drag,helm.Held,deck.Detail);
-#if !UNITY_WEBGL || UNITY_EDITOR
+#if UNITY_STANDALONE || UNITY_EDITOR
             if(watchOpen) DrawShare();
             else
 #endif
@@ -249,7 +256,7 @@ namespace Tidebreak
                     else if(helm.Touch) deck.TouchPad(run.Race.Me.Energy,run.Race.Me.Boost);
                     if(peer!=null && peer.Stalled(Now)) deck.Reconnecting();
                     break;
-                case Page.Pause: deck.Paused(Online,run,!Browser,SharingRace);break;
+                case Page.Pause: deck.Paused(Online,run,Desktop,SharingRace);break;
                 case Page.Replay: deck.ShowReplay(clip,run.Race);break;
                 case Page.Finish:
                     if(run.Story!=null) deck.Briefing(run.Story.Chapter,run);
@@ -284,6 +291,10 @@ namespace Tidebreak
 
         void Update()
         {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if(suspended) return;
+            KeepAwake(page==Page.Race || page==Page.Spectate || page==Page.Replay || Online);
+#endif
             float dt=Min(.2f,Time.unscaledDeltaTime);
 #if UNITY_STANDALONE && !UNITY_EDITOR
             if(leaving)
@@ -296,7 +307,7 @@ namespace Tidebreak
             if(!testing && page==Page.Hangar && UnityEngine.InputSystem.Keyboard.current?.f9Key.wasPressedThisFrame==true)
                 photo.Toggle(Lens,transform);
 #endif
-#if !UNITY_WEBGL || UNITY_EDITOR
+#if UNITY_STANDALONE || UNITY_EDITOR
             if(mobileIdle) { MobileTick(dt);return; }
 #endif
             if(!testing) prefs.UpdateRate();
@@ -304,7 +315,9 @@ namespace Tidebreak
             helm.Read(dt,page==Page.Race);
             if(helm.Click || helm.Accept || helm.Jump || helm.Control.Throttle ||
                Mathf.Abs(helm.Control.Steer)>.02f || helm.Sound) radio.Activate();
-            deck.Begin(helm.Point,helm.Click);
+            // A keyboard dismissal must not also accept the invitation or close the form below it.
+            bool editing=inviteKeyboard!=null;
+            deck.Begin(helm.Point,helm.Click && !editing);
             var input=helm.Control;
             if(helm.Touch && page==Page.Race && !CanWatchCrew) deck.ReadTouch(ref input);
             else deck.Drive.Reset();
@@ -317,11 +330,11 @@ namespace Tidebreak
             HandleAddress();
             if(audience!=null) ReadView();
             else Simulate(dt,input);
-#if !UNITY_WEBGL || UNITY_EDITOR
+#if UNITY_STANDALONE || UNITY_EDITOR
             PublishWatch();
 #endif
             Draw(dt);
-            Commands();
+            if(!editing) Commands();
             if(deck.Command!=Op.None)
             {
                 if(deck.Command!=Op.Pick || page!=Page.Listening) radio.Click();
@@ -329,10 +342,45 @@ namespace Tidebreak
             }
         }
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+        bool suspended,awake;
+
+        void KeepAwake(bool active)
+        {
+            if(awake==active) return;
+            awake=active;
+            Screen.sleepTimeout=active?SleepTimeout.NeverSleep:SleepTimeout.SystemSetting;
+        }
+
+        /// <summary>Pause solo play and release the discovery receiver, but keep short LAN app switches
+        /// (such as sharing a copied invite) subject to the same heartbeat timeouts as other clients.</summary>
+        void OnApplicationPause(bool paused)
+        {
+            if(suspended==paused || deck==null) return;
+            suspended=paused;
+            deck.Drive.Reset();
+            if(paused)
+            {
+                KeepAwake(false);
+                UnbindKeyboard();
+                if(!Online && page==Page.Race) page=Page.Pause;
+                if(page==Page.Replay) run.Race.Recap.Paused=true;
+                if(CanBrowse) StopDiscovery();
+                Save();
+            }
+            else
+            {
+                prefs.UpdateRate(true);
+                stats.Reset();
+                if(CanBrowse || LanMenu(LanRole.Host)) OpenLan(NetworkRole);
+            }
+        }
+#endif
+
         void OnApplicationFocus(bool focused)
         {
             if(!focused) deck?.Drive.Reset();
-#if !UNITY_WEBGL || UNITY_EDITOR
+#if UNITY_STANDALONE || UNITY_EDITOR
             if(mobileIdle) { MobilePacing(focused);return; }
 #endif
             if(focused && !testing) prefs?.UpdateRate(true);
@@ -341,6 +389,9 @@ namespace Tidebreak
 
         void OnDestroy()
         {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            KeepAwake(false);
+#endif
 #if UNITY_STANDALONE && !UNITY_EDITOR
             Application.wantsToQuit-=PrepareQuit;
 #endif

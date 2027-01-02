@@ -28,6 +28,42 @@ namespace Tidebreak.Tests
             finally { base.TearDown(); }
         }
 
+        [Test]
+        public void OffsetPedalAndSwipeUseTheSameSafeRectangleAfterRotation()
+        {
+            var origin=new Vector2(137,57);
+            const float scale=1.25f;
+            void Tap(int id,Phase phase,float x,float y)=>
+                Contact(id,phase,origin.x+x*scale,origin.y+y*scale);
+            Controls Read()
+            {
+                InputSystem.Update();
+                var input=default(Controls);
+                drive.Read(screen,1_600,900,scale,ref input,origin:origin);
+                return input;
+            }
+
+            Tap(1,Phase.Began,1_495,178);
+            Tap(2,Phase.Began,370,410);
+            Assert.AreEqual(new Controls{Throttle=true},Read());
+            Tap(1,Phase.Moved,1_495,272);
+            Tap(2,Phase.Moved,469,490);
+            Assert.AreEqual(new Controls{Throttle=true,Boost=true,Steer=1,Jump=true},Read());
+            Tap(1,Phase.Moved,1_495,84);
+            Assert.AreEqual(new Controls{Brake=true,Steer=1},Read());
+
+            // Rotating to the other landscape orientation can change only the origin.
+            origin=new Vector2(0,57);
+            Assert.AreEqual(default(Controls),Read());
+            Tap(3,Phase.Began,580,-9);
+            Tap(3,Phase.Moved,684,126);
+            Assert.AreEqual(default(Controls),Read(),"Do not steal a gesture that started below the safe area.");
+            var pause=new TouchLayout(1_600,900).Pause;
+            Tap(4,Phase.Began,pause.x,900-pause.y);
+            Read();
+            Assert.IsTrue(drive.Pause);
+        }
+
         void Contact(int id,Phase phase,float x,float y,float scale=1)
         {
             InputSystem.QueueStateEvent(screen,new TouchState {

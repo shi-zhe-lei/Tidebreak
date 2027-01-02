@@ -49,12 +49,12 @@ namespace Tidebreak
             Code=((uint)id.GetHashCode()%1_000_000).ToString("D6",CultureInfo.InvariantCulture);
             requestId=answer=0;first=true;next=0;Message="";
             unavailableSince=-1;
-            departure=new Departure(origin+"/mobile",token+"|"+Code+"|bye|0|");
+            departure=new Departure(origin+"/mobile",Wire.Prefix+token+"|"+Code+"|bye|0|");
         }
 
         UnityWebRequest Post(string op,string profile)
         {
-            var body=Encoding.ASCII.GetBytes(token+"|"+Code+"|"+op+"|"+answer.ToString(CultureInfo.InvariantCulture)+"|"+profile);
+            var body=Encoding.ASCII.GetBytes(Wire.Prefix+token+"|"+Code+"|"+op+"|"+answer.ToString(CultureInfo.InvariantCulture)+"|"+profile);
             var req=new UnityWebRequest(origin+"/mobile","POST",new DownloadHandlerBuffer(),new UploadHandlerRaw(body));
             req.SetRequestHeader("Content-Type","text/plain");
             req.redirectLimit=0;req.timeout=4;
@@ -93,14 +93,16 @@ namespace Tidebreak
         internal void Receive(string reply,Preferences prefs)
         {
             if(!Active) return;
-            var fields=reply.Split('|');
+            if(string.IsNullOrEmpty(reply)) { Close("offline");return; }
+            if(!reply.StartsWith(Wire.Prefix,StringComparison.Ordinal)) { Close("version");return; }
+            var fields=reply.Substring(Wire.Prefix.Length).Split('|');
             if(fields.Length!=4 || fields[1]!="0" && fields[1]!="1" ||
                 !int.TryParse(fields[2],NumberStyles.None,CultureInfo.InvariantCulture,out int seq))
             { Close("offline");return; }
             if(fields[0]=="pending" && !Linked) return;
             if(fields[0]!="ok")
             {
-                Close(fields[0] switch { "closed"=>"closed", "busy"=>"busy", _=>"gone" });
+                Close(fields[0] switch { "closed"=>"closed", "version"=>"version", "busy"=>"busy", _=>"gone" });
                 return;
             }
             Linked=true;

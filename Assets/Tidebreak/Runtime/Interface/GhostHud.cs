@@ -22,7 +22,7 @@ namespace Tidebreak
             var ink=enabled?Sky:Ice;
             ui.Rect(x,y,w,56,hot?Over:C(0x11314a),6);
             GhostIcon(ui,x+31,y+28,ink);
-            ui.Text(T("幽灵艇  /  G","GHOST  /  G"),x+56,y+28,21,Milk,false,0,.65f,135);
+            ui.Text(android?T("幽灵艇","GHOST"):T("幽灵艇  /  G","GHOST  /  G"),x+56,y+28,21,Milk,false,0,.65f,135);
             if(enabled && game?.Ghost!=null)
             {
                 string whose=game.DemoGhost?T("示范","DEMO"):T("个人","YOURS");

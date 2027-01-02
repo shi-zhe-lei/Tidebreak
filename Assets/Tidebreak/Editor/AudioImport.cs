@@ -19,7 +19,7 @@ namespace Tidebreak.Tools
             var options=importer.defaultSampleSettings;
             bool station=importer.assetPath.Contains("/Station");
             options.compressionFormat=AudioCompressionFormat.Vorbis;
-            options.quality=station?.72f:.68f;
+            options.quality=station && EditorUserBuildSettings.activeBuildTarget==BuildTarget.Android?.51f:station?.72f:.68f;
             options.loadType=station?AudioClipLoadType.CompressedInMemory:AudioClipLoadType.DecompressOnLoad;
             options.preloadAudioData=true;
             options.sampleRateSetting=AudioSampleRateSetting.PreserveSampleRate;

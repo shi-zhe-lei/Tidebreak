@@ -18,7 +18,7 @@ Shader "Tidebreak/Spray"
                 Vary o;
                 float3 ws=TransformObjectToWorld(v.p);
                 // Both the surface mesh and the airborne spray start on the displaced water.
-                if(v.uv.x<1.5 || v.uv.x>3.5)
+                if(v.uv.x<1.5 || (v.uv.x>3.5 && v.uv.x<11.5))
                     ws.y+=surfaceHeight(ws.xz)+min(.14,.038+distance(_WorldSpaceCameraPos,ws)*.0015);
                 o.clearance=(v.uv.x>1.5 && v.uv.x<3.5)?ws.y-surfaceHeight(ws.xz):1;
                 if(v.uv.x<1.5 || (v.uv.x>=6 && v.uv.x<8))
@@ -76,6 +76,20 @@ Shader "Tidebreak/Spray"
 
             float4 frag(Vary i):SV_Target
             {
+                if(i.uv.x>11.5)
+                {
+                    float2 q=float2(i.uv.x-12,frac(i.uv.y*.5)*2)*2-1;
+                    float id=floor(i.uv.y*.5);
+                    float2 uv=q*.23+float2(id*.173,_Motion.x*.14+id*.73);
+                    float4 curl=tex2D(_BreakNoise,uv);
+                    float wisps=tex2D(_BreakNoise,uv*3.73+curl.gb*.19).g;
+                    float edge=saturate(1-dot(q,q));
+                    float density=smoothstep(.22,.80,curl.r*.58+wisps*.42+edge*.19)*edge;
+                    density*=.64+.36*smoothstep(.17,.79,wisps);
+                    float3 ash=lerp(float3(.069,.087,.115),_Shade.rgb*.65+.16,.16+.52*wisps);
+                    ash+=_SunTint.rgb*(.032+.073*(1-edge));
+                    return float4(toLight(ash),density*i.c.a);
+                }
                 if(i.uv.x>9.5) return sideSheet(i);
                 if(i.uv.x>3.5 && i.uv.x<5.5) return breakingWater(i);
                 float kind=floor((i.uv.x+.25)*.5);

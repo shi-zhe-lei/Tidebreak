@@ -6,7 +6,7 @@ using static UnityEngine.Mathf;
 namespace Tidebreak
 {
     public enum Mode { Sprint, Cup, TimeTrial, Versus, Relay, Story }
-    public enum Signal { Jump, Splash, Ramp, Miss, Perfect, Gate, Air, Skim, Vault, Impact, Rail, LastLap, Finish, Boost, Linked }
+    public enum Signal { Jump, Splash, Ramp, Miss, Perfect, Gate, Air, Skim, Vault, Impact, Rail, LastLap, Finish, Boost, Linked, Contact }
     public readonly struct RaceEvent
     {
         public readonly Signal Type;
@@ -30,6 +30,11 @@ namespace Tidebreak
         public float ChallengeFill;
         public float S, X, V, Side, Steer, H, Vy, Energy=40, Burst, Cooldown, Draft, Stun, Hit;
         public float Top, FirstLap, Finish, AirTime, BoostTime, WakeTime, Coast;
+        // Signed impact is positive on the starboard side. Age follows the authoritative 120 Hz clock.
+        public float Strike,StrikeAge;
+        internal float Recoil=>Strike*Exp(-StrikeAge*7.2f)*Sin(StrikeAge*23);
+        internal float SmokeLoad=>InverseLerp(.17f,.79f,Abs(Strike))*
+            (1-SmoothStep(0,1,InverseLerp(.28f,.74f+1.75f*Abs(Strike),StrikeAge)));
         public int Lap=1, Place, Chain, MaxChain, Score, Gates, Perfect, Jumps, Bumps, Next, Dodges;
         public bool Boost, Rolling;
         public int EventSerial;
@@ -172,13 +177,28 @@ namespace Tidebreak
             for(int i=0;i<Order.Length;i++) Order[i].Place=i+1;
         }
 
-        void Hurt(Pilot p,bool wall)
+        // Normal closing speed governs the initial jolt. A continuing scrape is not a new impact each tick.
+        bool Strike(Pilot p,float side,float force,Signal signal)
+        {
+            if(force<.075f || p.Finish>0) return false;
+            if(p.Strike!=0 && p.StrikeAge<.34f && force<Abs(p.Strike)+.17f) return false;
+            if(p.SmokeLoad>.28f && force<Abs(p.Strike)*.48f) return false;
+            p.Strike=Sign(side)*Clamp01(force);p.StrikeAge=0;
+            Notify(p,signal,Abs(p.Strike));
+            return true;
+        }
+
+        void Hurt(Pilot p,bool wall,float side,float severity)
         {
             if(p.Stun>0 || p.Finish>0) return;
-            p.Stun=wall ? .68f : 1.1f; p.Hit=.38f; p.Bumps++; p.Chain=0; p.Burst=0;
-            p.V*=wall ? .8f : .56f; p.Energy=Max(0,p.Energy-(wall?5:13));
+            float force=Clamp01(severity);
+            Strike(p,side,force,wall?Signal.Rail:Signal.Impact);
+            p.Stun=wall?Lerp(.34f,.75f,force):Lerp(.51f,1.12f,force);
+            p.Hit=Lerp(.065f,.4f,force);
+            p.Bumps++;p.Chain=0;p.Burst=0;
+            p.V*=1-(wall?Lerp(.021f,.23f,force):Lerp(.114f,.46f,force));
+            p.Energy=Max(0,p.Energy-(wall?5:13)*(.26f+.74f*force));
             p.Boost=false;
-            Notify(p,wall?Signal.Rail:Signal.Impact);
         }
 
         /// <summary>Resolve contact at the interpolated crossing, never a nearest-frame proximity test.</summary>
@@ -190,7 +210,15 @@ namespace Tidebreak
             bool inside=dx<=line.Radius;
             if (line.Kind==Feature.Boom)
             {
-                if(inside && h<1.68f) Hurt(p,false);
+                if(inside && h<1.68f)
+                {
+                    float side=Abs(x-line.X)>.12f?Sign(line.X-x):Sign(p.Side);
+                    float span=Clamp01(dx/Max(.1f,line.Radius));
+                    float severity=(.37f+.63f*InverseLerp(8,89,p.V))*(1-.43f*span*span)*
+                        (1-.61f*InverseLerp(.48f,1.68f,h));
+                    Hurt(p,false,side,severity);
+                    p.Side=p.Side*.64f-side*severity*span*6;
+                }
                 else if(inside || dx<line.Radius+1.9f)
                 {
                     p.Energy=Min(100,p.Energy+16); p.Dodges++; p.Score+=175;
@@ -227,6 +255,11 @@ namespace Tidebreak
         void Drive(Pilot p)
         {
             const float dt=Step;
+            if(p.Strike!=0)
+            {
+                p.StrikeAge+=dt;
+                if(p.StrikeAge>=3) p.Strike=p.StrikeAge=0;
+            }
             if(p.Finish>0)
             {
                 p.V=Max(0,p.V-16*dt); p.Coast+=p.V*dt;
@@ -270,9 +303,13 @@ namespace Tidebreak
             float rail=Track.Width-1.22f;
             if(Abs(p.X)>rail)
             {
-                p.X=Sign(p.X)*rail;
-                if(Abs(p.Side)>3.5f) Hurt(p,true);
-                p.Side=-Sign(p.X)*Max(5,Abs(p.Side)*.52f);
+                float side=Sign(p.X),normal=Max(0,p.Side*side);
+                p.X=side*rail;
+                float force=InverseLerp(2,26,normal)*(.56f+.44f*InverseLerp(9,72,p.V));
+                if(normal>3.5f) Hurt(p,true,side,force);
+                // Slide along the rail at a shallow angle. Only a closing velocity can rebound.
+                if(normal>0) p.Side=-side*normal*Lerp(.08f,.52f,force);
+                if(normal<3.5f) p.V*=1-.044f*dt;
             }
             if (u.Jump && p.H<=0 && p.Cooldown<=0 && p.V>8)
             {
@@ -308,20 +345,42 @@ namespace Tidebreak
             }
         }
 
-        /// <summary>Soft side contacts cost position. Crewmates can line up through the same narrow gate.</summary>
+        /// <summary>Approximate the narrow bows and wide shoulders with a waterline ellipse. Resolve
+        /// relative velocity along its normal without moving either pilot backwards across a scored gate.</summary>
         void Contacts()
         {
-            if(Mode==Mode.Relay) return;
+            const float beam=4.06f,length=7.35f;
             for(int i=0;i<Pilots.Length;i++) for(int j=0;j<i;j++)
             {
-                var a=Pilots[i]; var b=Pilots[j];
-                if(a.Finish>0||b.Finish>0||Abs(a.H-b.H)>1.6f||Abs(a.S-b.S)>4.3f) continue;
-                float gap=a.X-b.X;
-                if(Abs(gap)>=3.9f) continue;
-                float shove=Sign(gap)*Min(.18f,(3.9f-Abs(gap))*.23f);
+                if(Mode==Mode.Relay && TeamOf(i)==TeamOf(j)) continue;
+                var a=Pilots[i];var b=Pilots[j];
+                float z=a.S-b.S,x=a.X-b.X,vertical=Abs(a.H-b.H);
+                if(a.Finish>0 || b.Finish>0 || vertical>=1.58f || Abs(z)>=length || Abs(x)>=beam) continue;
+                float hull=1-InverseLerp(.46f,1.58f,vertical);
+                float reach=beam*Sqrt(Max(0,1-z*z/(length*length)))*Sqrt(hull);
+                if(Abs(x)>=reach) continue;
+                float side=Abs(x)>.025f?Sign(x):a.Id>b.Id?1:-1;
+                var normal=new Vector2(side*Max(.085f,Abs(x))/(beam*beam),z/(length*length)).normalized;
+                float closing=-(normal.x*(a.Side-b.Side)+normal.y*(a.V-b.V));
+                if(closing>0)
+                {
+                    float impulse=Min(32,.57f*closing)*hull;
+                    float kick=impulse*normal.x;
+                    a.Side=Clamp(a.Side+kick,-34,34);
+                    b.Side=Clamp(b.Side-kick,-34,34);
+                    float along=impulse*normal.y;
+                    a.V=Clamp(a.V+Min(along,along*.62f),0,108);
+                    b.V=Clamp(b.V+Min(-along,-along*.62f),0,108);
+                    float force=InverseLerp(2.8f,27,closing)*hull;
+                    if(force>.12f)
+                    {
+                        Strike(a,-side,force,Signal.Contact);
+                        Strike(b,side,force,Signal.Contact);
+                    }
+                }
+                float shove=side*Min(.125f,(reach-Abs(x))*.23f)*(.09f+.91f*Abs(normal.x));
                 float edge=Track.Width-1.22f;
-                a.X=Clamp(a.X+shove,-edge,edge); b.X=Clamp(b.X-shove,-edge,edge);
-                a.Side+=shove*1.3f; b.Side-=shove*1.3f;
+                a.X=Clamp(a.X+shove,-edge,edge);b.X=Clamp(b.X-shove,-edge,edge);
             }
         }
 

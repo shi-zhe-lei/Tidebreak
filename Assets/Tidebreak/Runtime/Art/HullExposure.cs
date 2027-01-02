@@ -29,7 +29,8 @@ namespace Tidebreak
                 Side=p!=null && Abs(p.X)>.1f?Sign(p.X):1;
                 contacts=bumps;
             }
-            float fresh=Max(impact,(p?.Stun??0)/1.1f);
+            float fresh=Clamp01(Max(impact,p?.SmokeLoad??0));
+            if(p!=null && p.Strike!=0) Side=Sign(p.Strike);
             if(fresh>0 && Side==0) Side=1;
             Smoke=Clamp01(Max(fresh,Smoke-dt*.75f));
             Wear=Max(Clamp01(bumps*.39f),Max(fresh*.71f,Wear-dt*.06f));
@@ -75,7 +76,6 @@ namespace Tidebreak
             for(int i=0;i<fades.Length;i++) if(fades[i]) fades[i].enabled=false;
             if(pilots==null) return;
             int quality=options.Level(Effect.Hull);
-            bool wear=options.Enabled(Effect.Wear);
             foreach(var p in pilots)
             {
                 int seat=p.Id;
@@ -88,7 +88,7 @@ namespace Tidebreak
                 if(filters[seat].sharedMesh!=mesh) filters[seat].sharedMesh=mesh;
                 bool blend=f>0 && f<1;
                 block.SetVector(State,new Vector4(options.Level(Effect.Wet)>0?.51f*InverseLerp(5,50,p.V):0,0,
-                    wear?Clamp01(p.Bumps*.39f):0,p.X<0?-1:1));
+                    Max(Clamp01(p.Bumps*.39f),p.SmokeLoad*.71f),p.Strike!=0?Sign(p.Strike):p.X<0?-1:1));
                 block.SetVector(Tier,new Vector4(1,p.Boost?1:0,blend?1:0,f));
                 ship.SetPropertyBlock(block);
                 if(!blend) continue;
@@ -163,7 +163,7 @@ namespace Tidebreak
             float range=lens?(group.position-lens.transform.position).magnitude:float.MaxValue;
             exposure.Sample(time,speed,p?.H??0,landing,impact,p,still,reset);
             int wet=options.Level(Effect.Wet);
-            float damage=options.Enabled(Effect.Wear)?exposure.Wear:0;
+            float damage=exposure.Wear;
             block.SetVector(State,new Vector4(wet>0?exposure.Water:0,exposure.Travel,damage,exposure.Side));
             block.SetVector(Tier,new Vector4(wet,power,0,0));
             parent.SetPropertyBlock(block);
@@ -178,7 +178,8 @@ namespace Tidebreak
             }
             Articulate(range,level,steer,power,landing,still);
             float heat=options.Enabled(Effect.Heat) && !still?power:0;
-            float smoke=options.Enabled(Effect.Smoke) && !still?exposure.Smoke:0;
+            // The hot core rides with the exhaust. Wake renders the detached trail, including on other boats.
+            float smoke=(p==null?exposure.Smoke:p.SmokeLoad)*(still?.53f:1);
             bool visible=!inside && range<34 && (heat>.035f || smoke>.035f);
             if(visible && !plume)
             {

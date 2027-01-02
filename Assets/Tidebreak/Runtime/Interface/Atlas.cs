@@ -81,7 +81,7 @@ namespace Tidebreak
                 }
             }
             if(!Tall)
-                ui.Text(T("点击赛道即可选择，方向键移动，回车确认","SELECT A CARD   /   ARROWS TO MOVE   /   ENTER TO SELECT"),M,py+750,16,Soft,false,.5f,1.1f);
+                ui.Text(android?T("点击赛道即可选择","TAP A COURSE TO SELECT"):T("点击赛道即可选择，方向键移动，回车确认","SELECT A CARD   /   ARROWS TO MOVE   /   ENTER TO SELECT"),M,py+750,16,Soft,false,.5f,1.1f);
         }
     }
 }

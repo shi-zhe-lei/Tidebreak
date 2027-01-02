@@ -136,8 +136,12 @@ namespace Tidebreak.Tests
             using var service=Harbour.ServeSolo(LanAdapter.Loopback,folder);
             var channel=service.Channel;
             string Call(string op,string token=Id)=>
-                Request(service,"POST","/mobile",token+"|"+Code+"|"+op);
+                Request(service,"POST","/mobile",Wire.Prefix+token+"|"+Code+"|"+op);
             string hello="hello|0|M1.A";
+            string old=Id+"|"+Code+"|"+hello;
+            foreach(var body in new[]{old,"1.0.0|"+old})
+                StringAssert.EndsWith(Wire.Prefix+"version|0|0|",Request(service,"POST","/mobile",body));
+            Assert.IsFalse(channel.Pending);
             string foreign=Transfer(service,"POST","/mobile",Encoding.ASCII.GetBytes(Id+"|"+Code+"|"+hello),
                 origin:"https://other.invalid");
             Assert.AreEqual("",foreign);
@@ -183,12 +187,12 @@ namespace Tidebreak.Tests
                 return data;
             }
             string Post(byte[] payload)=>Transfer(service,"POST","/frame",payload);
-            Request(service,"POST","/mobile",Id+"|"+Code+"|hello|0|");
+            Request(service,"POST","/mobile",Wire.Prefix+Id+"|"+Code+"|hello|0|");
             StringAssert.StartsWith("HTTP/1.1 404",Post(Image(Id,7)));
             Assert.IsTrue(channel.Allow(channel.Epoch));
             StringAssert.StartsWith("HTTP/1.1 404",Post(Image(Id,7)));
             channel.Preview=true;
-            StringAssert.EndsWith("ok|1|0|",Request(service,"POST","/mobile",Id+"|"+Code+"|poll|0|"));
+            StringAssert.EndsWith("ok|1|0|",Request(service,"POST","/mobile",Wire.Prefix+Id+"|"+Code+"|poll|0|"));
             StringAssert.StartsWith("HTTP/1.1 404",Post(Image(Other,7)));
             StringAssert.StartsWith("HTTP/1.1 200",Post(Image(Id,7)));
             StringAssert.StartsWith("HTTP/1.1 200",Post(Image(Id,MobileChannel.MaxFrame)));

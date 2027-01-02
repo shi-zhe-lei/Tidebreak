@@ -40,7 +40,7 @@ namespace Tidebreak
             Cache=Reach>0 && p.Enabled(Effect.ShadowCache);
             int budget=p.Quality switch {0 or 1=>1_024,2=>1_536,3=>2_048,_=>3_072};
             if(Preferences.Mac) budget=Min(budget,2_048);
-            if(Preferences.Web) budget=Min(budget,1_024);
+            if(Preferences.Web || Preferences.Android) budget=Min(budget,1_024);
             Size=Reach==0?0:Min(limit,Cache?budget:Min(1_024,budget/2));
         }
 

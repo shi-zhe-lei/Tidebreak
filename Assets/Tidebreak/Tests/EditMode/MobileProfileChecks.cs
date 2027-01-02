@@ -25,13 +25,41 @@ namespace Tidebreak.Tests
             Assert.AreEqual(10,p.Music);Assert.AreEqual(0,p.Fx);Assert.AreEqual(1,p.Language);
             Assert.AreEqual(2,p.Stats);Assert.IsTrue(p.LessMotion);Assert.IsFalse(p.Hint);
             Assert.AreEqual(BearingMode.Off,p.Bearings);Assert.AreEqual(5,p.Skin);Assert.AreEqual(2,p.Class);
-            for(int i=0;i<(int)Effect.Count;i++) Assert.AreEqual(Preferences.MaxLevel((Effect)i)+1,p.GraphicsLevels[i]);
+            for(int i=0;i<(int)Effect.Count;i++)
+            {
+                var e=(Effect)i;
+                Assert.AreEqual(e is Effect.Wear or Effect.Smoke?0:Preferences.MaxLevel(e)+1,p.GraphicsLevels[i]);
+            }
             Assert.AreEqual(5,p.Course);Assert.AreEqual(2,p.Event);Assert.AreEqual("keep",p.Reply);
             Assert.AreEqual(2,p.Chapter);Assert.AreEqual(6,p.BestStamps[2]);
             Assert.IsTrue(p.StoryDone && p.ChallengesOff && p.RaceGhost && p.TrialGhostOff && p.VSync && p.HdrDisabled);
             Assert.AreEqual(1,p.Limit);Assert.AreEqual(2,p.White);Assert.AreEqual(3,p.Peak);
             p.GraphicsLevels[1]=0;
             Assert.AreEqual(saved.Encode(),edit.Encode());
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LegacyImpactOverridesAreAcceptedAndRemovedFromPhoneBackups(bool extended)
+        {
+            const int header=23;
+            var source=new Preferences();
+            source.GraphicsLevels[(int)Effect.Heat]=2;
+            if(extended) source.GraphicsLevels[(int)Effect.FarShadows]=1;
+            string expected=MobileProfile.Pack(source);
+            StringAssert.StartsWith(extended?"M2.":"M1.",expected);
+            var text=expected.ToCharArray();
+            text[header+39]=text[header+40]='1';
+            Assert.IsTrue(MobileProfile.TryRead(new string(text),out var profile));
+            Assert.AreEqual(expected,profile.Encode());
+            var target=new Preferences();
+            profile.Apply(target);
+            Assert.IsTrue(target.Enabled(Effect.Wear) && target.Enabled(Effect.Smoke));
+            Assert.IsFalse(target.Pinned(Effect.Wear) || target.Pinned(Effect.Smoke));
+            Assert.IsTrue(target.Enabled(Effect.Heat) && target.Pinned(Effect.Heat));
+            Assert.AreEqual(expected,MobileProfile.Pack(target));
+            text[header+40]='3';
+            Assert.IsFalse(MobileProfile.TryRead(new string(text),out _));
         }
 
         [Test]

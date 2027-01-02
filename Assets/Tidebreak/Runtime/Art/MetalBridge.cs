@@ -1,3 +1,4 @@
+#if !UNITY_ANDROID || UNITY_EDITOR
 using System;
 using System.Runtime.InteropServices;
 using UnityEngine;
@@ -226,3 +227,4 @@ namespace Tidebreak
         }
     }
 }
+#endif

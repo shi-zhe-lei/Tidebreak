@@ -344,15 +344,16 @@ namespace Tidebreak.Tests
         }
 
         [UnityTest]
-        public IEnumerator CancellingBeforeTheFirstReplyReleasesTheLastSeat()
+        public IEnumerator CancellingAfterVersionCheckBeforeJoinReplyReleasesTheLastSeat()
         {
             var room=new Net.Room("341506",Mode.Relay,app.Track,0);
             using var server=new Net.Harbour(room,Net.LanAdapter.Loopback,null);
             using var guest=new Net.Follower(server.Url,0);
-            guest.Poll(0,0,default);
             double until=Time.realtimeSinceStartupAsDouble+4;
             while(room.Seats==1 && Time.realtimeSinceStartupAsDouble<until)
             {
+                // Let the version probe complete. Stop polling as soon as the host grants the seat.
+                guest.Poll(0,0,default);
                 server.Pump(0);
                 yield return null;
             }

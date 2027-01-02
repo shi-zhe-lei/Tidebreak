@@ -164,7 +164,8 @@ namespace Tidebreak
             ui.Rect(x,py+538,w,1,A(Ice,73));
             if(host)
             {
-                ui.Text(hasWeb?T("邀请网址  ·  浏览器可加入","INVITE URL   /   Browser ready"):T("邀请网址  ·  仅原生版","INVITE URL   /   Native only"),
+                ui.Text(android?T("邀请地址  ·  在游戏中加入","INVITE   /   Join from the game"):
+                    hasWeb?T("邀请网址  ·  浏览器可加入","INVITE URL   /   Browser ready"):T("邀请网址  ·  仅原生版","INVITE URL   /   Native only"),
                     x,py+570,19,Soft,false,0,.5f,w-182);
                 string label=grid.Count==6?T("已满员","FULL"):privateRoom?T("仅邀请","INVITE ONLY"):
                     failed?T("搜索不可用","UNLISTED"):url.Contains("127.0.0.1")?T("仅本机","THIS DEVICE"):T("同网可见","VISIBLE ON LAN");
@@ -188,7 +189,7 @@ namespace Tidebreak
                     challenges?VenueInk(track.Id):Soft,false,0,.55f,w);
             }
             string note=Explain(problem);
-            if(note=="" && host && failed && grid.Count<6) note=T("无法公布房间，请分享邀请网址。","Cannot list this room. Share the invite URL.");
+            if(note=="" && host && failed && grid.Count<6) note=T("无法公布房间，请分享邀请地址。","Cannot list this room. Share the invitation.");
             if(note=="" && host && url.Contains("127.0.0.1")) note=T("仅本机可见，其他设备需要局域网地址。","Local only. Select a LAN adapter to invite another device.");
             if(note=="" && host && grid.Count==6 && grid.BotCount>0) note=T("移除电脑可给朋友留位。","Remove an AI to make room for a friend.");
             ui.Text(note,x,py+715,18,Lime,false,0,.31f,w);

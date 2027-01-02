@@ -31,6 +31,7 @@ namespace Tidebreak
         {
             if(!testing) yield break;
             diagnostic=true;
+            if(Application.version!=Wire.Release) throw new InvalidOperationException("Build and LAN release differ.");
             if(int.TryParse(Option("-tidecourse"),out int selected) && selected>=0 && selected<CourseSpec.Count)
                 Act(Op.SelectCourse,selected);
             Application.targetFrameRate=-1;
@@ -79,6 +80,8 @@ namespace Tidebreak
             else if(recap!=null) yield return RecapBench();
             else if(graphics) yield return GraphicsCheck();
             else if(Option("-tidephoto")!=null) yield return PhotoCheck();
+            else if(captureRoot!=null && Option("-tideabout")!=null) yield return AboutCheck();
+            else if(captureRoot!=null && Option("-tideimpact")!=null) yield return ImpactCheck();
             else if(captureRoot!=null && Option("-tidewater")!=null) yield return WaterCheck();
             else if(captureRoot!=null && Option("-tidecraft")!=null) yield return InspectCraft();
             else if(captureRoot!=null && Option("-tideshadows")!=null) yield return ShadowViews();
@@ -138,6 +141,47 @@ namespace Tidebreak
                 if(coast) {u.Throttle=false;u.Boost=false;}
                 run.Advance(Race.Step,u);
             }
+        }
+
+        /// <summary>Reproduce a two-boat impact on the simulation clock without opening a LAN room.</summary>
+        IEnumerator ImpactCheck()
+        {
+            hold=true;prefs.Muted=true;prefs.Hint=false;prefs.View=0;prefs.LessMotion=false;
+            prefs.Quality=1;
+            foreach(var effect in new[]{Effect.Adaptive,Effect.Wear,Effect.Smoke,Effect.Droplets,
+                Effect.Mist,Effect.Wake,Effect.SprayCurtain,Effect.GpuSpray,Effect.Heat})
+                prefs.GraphicsLevels[(int)effect]=1;
+            world.Ocean.SetQuality(prefs.Quality);
+            JoinRace(new RegattaRun(new Race(Venue(0),Mode.Versus),false));
+            run.Countdown=0;
+            var a=run.Race.Me;
+            var b=run.Race.Pilots[1];
+            var crew=new Controls[2];
+            a.S=b.S=32;a.X=-2;b.X=2;a.V=b.V=49;
+            yield return Shot("impact-before");
+            void Step(int frames)
+            {
+                for(int i=0;i<frames;i++)
+                {
+                    run.Advance(2*Race.Step,default,crew);
+                    world.RaceFrame(run.Race,run.Race.Time+3,1/60f,0,null);
+                }
+            }
+            a.Side=16;b.Side=-16;
+            Step(8);
+            if(a.LastEvent!=Signal.Contact || run.Impact<=0 || run.Notice!=0 ||
+               a.Strike<=0 || b.Strike>=0 || a.SmokeLoad<=0 || b.SmokeLoad<=0)
+                throw new InvalidOperationException("Hull contact feedback or prompt failed");
+            Debug.Log($"TIDEBREAK_IMPACT notice={run.Notice:F2} flash={run.Impact:F2} smoke={a.SmokeLoad:F2}/{b.SmokeLoad:F2}");
+            yield return Shot("impact-contact");
+            prefs.LessMotion=true;
+            Step(12);
+            if(a.SmokeLoad<=0 || b.SmokeLoad<=0) throw new InvalidOperationException("Missing reduced-motion smoke");
+            yield return Shot("impact-reduced");
+            Step(161);
+            if(a.SmokeLoad>0 || b.SmokeLoad>0) throw new InvalidOperationException("Smoke did not clear");
+            yield return Shot("impact-clear");
+            Debug.Log("TIDEBREAK_IMPACT Complete");
         }
 
         /// <summary>Compare the same instant at different boat headings after a long menu visit.</summary>
@@ -311,6 +355,7 @@ namespace Tidebreak
             prefs.ChangeEffect((int)Effect.Count);
             world.Ocean.SetQuality(0);
             var seen=new bool[(int)Effect.Count];
+            int controls=0;
             for(int group=0;group<Deck.Categories.Length;group++)
             {
                 Act(Op.Display,3+group);
@@ -329,7 +374,7 @@ namespace Tidebreak
                 {
                     int row=(int)effect;
                     if(seen[row]) throw new InvalidOperationException($"Duplicate effect {effect}");
-                    seen[row]=true;
+                    seen[row]=true; controls++;
                     int initial=prefs.Level(effect);
                     if(effect==Effect.Upscale || effect==Effect.FrameGeneration)
                     {
@@ -366,7 +411,9 @@ namespace Tidebreak
                         throw new InvalidOperationException($"Graphics reversal failed: {effect}");
                 }
             }
-            if(Array.IndexOf(seen,false)>=0) throw new InvalidOperationException("A graphics row is unreachable");
+            for(int n=0;n<seen.Length;n++)
+                if(seen[n]!=Preferences.Selectable((Effect)n,Preferences.Android))
+                    throw new InvalidOperationException($"Unexpected graphics row {(Effect)n}");
             yield return Shot("individual");
             Act(Op.Display,0);
             var pins=(int[])prefs.GraphicsLevels.Clone();
@@ -378,7 +425,7 @@ namespace Tidebreak
                 if(prefs.Quality!=(i+1)%Preferences.Presets || prefs.GraphicsValues!=choices || prefs.GraphicsOverrides!=8_191)
                     throw new InvalidOperationException("Preset discarded a legacy setting");
                 for(int n=0;n<pins.Length;n++)
-                    if(prefs.GraphicsLevels[n]!=pins[n] || !prefs.Pinned((Effect)n))
+                    if(prefs.GraphicsLevels[n]!=pins[n] || prefs.Pinned((Effect)n)!=seen[n])
                         throw new InvalidOperationException($"Lost override {(Effect)n}");
                 Render();
             }
@@ -394,7 +441,7 @@ namespace Tidebreak
             Act(Op.Start);
             Seek(5.15f);
             yield return Shot("race");
-            Debug.Log($"TIDEBREAK_GRAPHICS toggles={(int)Effect.Count} groups={Deck.Categories.Length} presets={Preferences.Presets} reset=ok course={Track.Id}");
+            Debug.Log($"TIDEBREAK_GRAPHICS toggles={controls} groups={Deck.Categories.Length} presets={Preferences.Presets} reset=ok course={Track.Id}");
         }
 
         int benchSeconds=12;
@@ -780,6 +827,24 @@ namespace Tidebreak
                 throw new InvalidOperationException("The room browser stayed active outside the join page.");
             if(expected==LanRole.Choose && adapters!=null)
                 throw new InvalidOperationException("Network adapters were enumerated before selecting a role.");
+        }
+
+        IEnumerator AboutCheck()
+        {
+            yield return Shot("version");
+            Act(Op.About);
+            if(page!=Page.Setting || deck.Tab!=4) throw new InvalidOperationException("About shortcut failed.");
+            yield return Shot("about");
+            prefs.Language=1;
+            yield return Shot("about-en");
+            Act(Op.Back);
+            Act(Op.Settings);Act(Op.Display,4);
+            if(deck.Tab!=3 || deck.Group!=1) throw new InvalidOperationException("Advanced group conflict.");
+            Act(Op.About);Act(Op.Back);
+            prefs.Language=0;
+            Act(Op.Local);Act(Op.LanJoin);
+            problem="version";deck.RemoteRelease="1.0.0";
+            yield return Shot("mismatch");
         }
 
         /// <summary>Render both roles and the live list from temporary loopback announcements.</summary>

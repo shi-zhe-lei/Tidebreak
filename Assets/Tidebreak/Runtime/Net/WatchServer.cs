@@ -56,7 +56,7 @@ namespace Tidebreak.Net
             }
         }
 
-        /// <summary>Older viewers have no identity. They still need time to receive a terminal reply.</summary>
+        /// <summary>Viewers in their first poll have no identity. They still need time to receive a terminal reply.</summary>
         internal bool Close()
         {
             lock(gate)
@@ -97,7 +97,7 @@ namespace Tidebreak.Net
             return sources[index].Admit(now,48) && total.Admit(now,160);
         }
 
-        /// <summary>Version 1 allows the original anonymous poll or a presence token with an optional bye.
+        /// <summary>Require the exact viewer protocol and release before accepting polls, presence or departures.
         /// No endpoint here can reserve a seat or forward control input.</summary>
         internal byte[] Read(IPAddress address,string body)
         {

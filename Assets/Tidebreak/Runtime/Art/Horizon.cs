@@ -29,6 +29,15 @@ namespace Tidebreak
         readonly Atmosphere atmosphere;
         readonly HarbourProbe probe;
         InstrumentsPass hud;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        const bool Presenting=false;
+        bool generate;
+        public float BaseFps=>0;
+        public bool FrameGenerationActive=>false;
+        public bool FrameGenerationPending=>false;
+        internal void MotionContext(int page,bool moving) { }
+#else
+        bool Presenting=>presentation!=null;
         MetalPresentation presentation;
         int motionPage,retrySerial;
         bool generate,inMotion;
@@ -42,6 +51,7 @@ namespace Tidebreak
             motionPage=page;
             inMotion=moving;
         }
+#endif
         int aa,up,mirrorFrame;
         readonly int oldCascade,oldMap;
         readonly float oldSplit,oldBorder,oldDepthBias,oldNormalBias;
@@ -59,11 +69,15 @@ namespace Tidebreak
         {
             1=>"2x MSAA",2=>"4x MSAA",3=>"8x MSAA",4=>"FXAA",5=>"SMAA",6=>"TAA",7=>"SSAA",_=>"OFF"
         };
+#if UNITY_ANDROID && !UNITY_EDITOR
+        public string Mode=>up==1?"FSR 1 + "+AntiName(aa):AntiName(aa);
+#else
         public string Mode=>up switch {1=>"FSR 1",2=>"STP",3=>"FSR 2",4=>"DLSS",5=>"DLAA",
             6=>presentation!=null && (MetalBridge.State & MetalBridge.Spatial)!=0?"MFX S + "+AntiName(aa):"--",
             7=>presentation!=null && (MetalBridge.State & MetalBridge.Temporal)!=0?
                 $"MFX T {presentation.OutputScale(Screen.width)*100:F0}%":"--",
             _=>AntiName(aa)};
+#endif
         readonly Light sun;
         ResolutionBudget budget;
         int mirrorLevel,viewWidth,viewHeight;
@@ -84,10 +98,13 @@ namespace Tidebreak
             if(drawMirror) mirror.Render();
         }
         public int MirrorWidth=>target ? target.width : 0;
-        public float RenderScale=>presentation?.SceneScale(Screen.width)??
+        public float RenderScale=>
+#if !UNITY_ANDROID || UNITY_EDITOR
+            presentation?.SceneScale(Screen.width)??
+#endif
             (hud!=null && hud.Scale>0 && options.Enabled(Effect.NativeHud)?hud.Scale:pipeline.renderScale);
-        internal float RenderHeight=>camera.pixelHeight*(presentation!=null?1:RenderScale);
-        internal bool OutputHdr=>(presentation!=null || camera.targetTexture==null) && HdrActive;
+        internal float RenderHeight=>camera.pixelHeight*(Presenting?1:RenderScale);
+        internal bool OutputHdr=>(Presenting || camera.targetTexture==null) && HdrActive;
         public float CullDepth {get; private set;}
         public bool HdrInternal=>camera.allowHDR && pipeline.supportsHDR &&
             (SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf) ||
@@ -101,7 +118,7 @@ namespace Tidebreak
             camera.useOcclusionCulling=false; camera.clearFlags=CameraClearFlags.SolidColor;
             camera.backgroundColor=new Color(.3f,.59f,.85f);
             data=camera.GetUniversalAdditionalCameraData();
-            data.renderShadows=false;data.allowHDROutput=true;
+            data.renderShadows=false;data.allowHDROutput=!Preferences.Android;
             data.requiresDepthTexture=false; data.requiresColorTexture=false;
             sun=new GameObject("Course key").AddComponent<Light>();
             sun.transform.SetParent(camera.transform.parent,false);
@@ -156,7 +173,7 @@ namespace Tidebreak
         /// <summary>Most vertices sit below the near field. Distant planar facets fade into haze.</summary>
         Mesh Grid(int level)
         {
-            bool light=level<=1 || level==2 && (Preferences.Mac || Preferences.Web);
+            bool light=level<=1 || level==2 && (Preferences.Mac || Preferences.Web || Preferences.Android);
             if(light) return lightGrid??=OceanGrid(76);
             return fineGrid??=OceanGrid(116);
         }
@@ -261,6 +278,7 @@ namespace Tidebreak
             preview=false;
             waterFilter.sharedMesh=Grid(level);
             int next=GraphicsSupport.Upscale(options);
+#if !UNITY_ANDROID || UNITY_EDITOR
             // A grading or effects change need not tear down the temporal scaler, its render
             // targets and motion history. RenderScene checks the new size before the next draw.
             if(presentation!=null && presentation.Temporal && next==7 && presentation.OwnsTarget &&
@@ -268,6 +286,7 @@ namespace Tidebreak
                 presentation.ResetHistory();
             else StopPresentation();
             retrySerial=MetalBridge.FirstSerial;
+#endif
             up=next;
             generate=GraphicsSupport.Generate(options);
             aa=GraphicsSupport.Anti(options,up);
@@ -336,7 +355,7 @@ namespace Tidebreak
         {
             bool On(Effect e)=>options.Enabled(e);
             float Flag(Effect e)=>On(e)?1:0;
-            int detail=Preferences.Mac && quality==2?1:Clamp(quality,1,3);
+            int detail=(Preferences.Mac || Preferences.Android) && quality==2?1:Clamp(quality,1,3);
             seaEffects.Configure(options,detail);
             UpdateBanks();
             data.requiresDepthTexture=!Preferences.Web && (On(Effect.Transparency) || On(Effect.ShoreFoam) ||
@@ -360,7 +379,7 @@ namespace Tidebreak
         {
             viewWidth=camera.pixelWidth;viewHeight=camera.pixelHeight;
             budget.Reset(GraphicsSupport.Scale(options,viewWidth,viewHeight,up,aa,adaptive),viewWidth,viewHeight);
-            pipeline.renderScale=presentation!=null?1:budget.Scale;
+            pipeline.renderScale=Presenting?1:budget.Scale;
         }
 
         /// <summary>Draw only the native overlay. No water, mirror camera, temporal history or screen effects.</summary>
@@ -388,6 +407,10 @@ namespace Tidebreak
             camera.cullingMask=0;
         }
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+        static void StopPresentation() { }
+        static bool RenderScene(float clock)=>true;
+#else
         void StopPresentation()
         {
             if(presentation==null) return;
@@ -435,6 +458,8 @@ namespace Tidebreak
             hud?.Enable(true,DisplayCurve(options));
             return presentation.Begin(motionPage*100+options.View,clock,HdrActive);
         }
+
+#endif
 
         void AdjustResolution()
         {
@@ -518,6 +543,7 @@ namespace Tidebreak
         {
             if(level<=0 || width<2 || height<2) return default;
             int w=Min(level switch {1=>480,2=>832,_=>1_280},width);
+            if(Preferences.Android) w=Min(w,level switch {1=>352,2=>576,_=>832});
             return new Vector2Int(Max(64,w),Clamp(RoundToInt(w*(float)height/width),64,1_280));
         }
 
@@ -594,7 +620,7 @@ namespace Tidebreak
             optics.Frame(camera,options,t,altitude,speed,power,moored);
             // A PNG capture target is SDR even if the desktop swap chain runs in HDR.
             bool active=OutputHdr;
-            hud?.Enable(presentation!=null || options.Enabled(Effect.NativeHud),active?DisplayCurve(options):Vector2.zero);
+            hud?.Enable(Presenting || options.Enabled(Effect.NativeHud),active?DisplayCurve(options):Vector2.zero);
             var desired=Level(Effect.Tone)==2?TonemappingMode.ACES:
                 active || options.Enabled(Effect.Tone)?TonemappingMode.Neutral:TonemappingMode.None;
             if(tone.mode.value!=desired) tone.mode.Override(desired);

@@ -9,7 +9,7 @@ namespace Tidebreak
     /// <summary>One dynamic mesh for all hulls. UV bands explicitly separate spray, nozzles, foam and drops.</summary>
     internal sealed class Wake : IDisposable
     {
-        const float Mist=0,Jet=2,Foam=4,Drop=6,Impact=8,Curtain=10;
+        const float Mist=0,Jet=2,Foam=4,Drop=6,Impact=8,Curtain=10,Soot=12;
         readonly Geo batch=new();
         readonly Mesh mesh=new Mesh{name="Spindrift and jets"};
         readonly Material material=Material("Spray");
@@ -23,8 +23,9 @@ namespace Tidebreak
         Coast coast;
         WakeField field;
         Plume plume;
-        int wake=2,mist=2,drops=2,curtain=2,interaction;
-        bool gpu,showroom;
+        int wake=2,mist=2,drops=2,curtain=2,interaction,weather;
+        bool gpu,showroom,quiet;
+        Vector3 wind;
         Vector3 eye,right,up,travel,look;
 
         public Wake(Transform parent,Camera cam)
@@ -40,6 +41,8 @@ namespace Tidebreak
         public void Configure(Preferences options,Coast scenery=null)
         {
             coast=scenery;
+            quiet=options.LessMotion;
+            weather=options.Level(Effect.Weather)-1;
             wake=options.Level(Effect.Wake);
             mist=options.Level(Effect.Mist);
             drops=options.Level(Effect.Droplets);
@@ -70,6 +73,9 @@ namespace Tidebreak
         {
             batch.Clear(); time=elapsed;showroom=false;
             field?.Begin();
+            int scene=course?.Id??0;
+            var direction=Atmosphere.Direction(scene);
+            wind=V(direction.x,0,direction.y)*Atmosphere.Sample(weather,scene,time,false).Wind;
             travel=V(current.x,0,current.y);
             eye=lens.transform.position;right=lens.transform.right;up=lens.transform.up;look=lens.transform.forward;
         }
@@ -114,7 +120,7 @@ namespace Tidebreak
 
         /// <summary>Record the water pose even in bow view. The cockpit may use a separate stabilised rotation.</summary>
         public void Ship(Transform hull,float speed,float height,float steer,float boost,bool local,bool home,
-                         float landing=0,Quaternion? waterPose=null)
+                         float landing=0,Quaternion? waterPose=null,Pilot pilot=null)
         {
             var t=hull.position;
             if(!paths.TryGetValue(hull,out var path)) paths.Add(hull,path=new WakePath());
@@ -149,6 +155,9 @@ namespace Tidebreak
                 }
                 if(!home) Exhaust(hull,k,speed,boost);
             }
+            // Composite soot in front of the hot jet and the much brighter foam.
+            if(pilot!=null && distance<11_000 && pilot.Strike!=0)
+                CollisionTrail(path,pilot,local);
         }
 
         // Shared vertices form a cross section from churn to the breaking crest and the outer swell.
@@ -277,6 +286,53 @@ namespace Tidebreak
         }
 
         /// <summary>A brief crown at the landing point, separate from the moving runners.</summary>
+        /// <summary>Detached puffs stay at the previous nozzle position through a turn.
+        /// Damage sets the side and duration. Only spray is emitted for light glancing contacts.</summary>
+        void CollisionTrail(WakePath path,Pilot pilot,bool local)
+        {
+            float side=Sign(pilot.Strike),force=Abs(pilot.Strike),since=pilot.StrikeAge;
+            if(since<.34f && pilot.H<.85f)
+            {
+                // Ordinary water spray can be disabled independently of impact feedback.
+                int fragments=Max(1,drops)*(local?13:6);
+                for(int i=0;i<fragments;i++)
+                {
+                    var seed=seeds[i+106];
+                    float age=since-seed.y*.096f;
+                    float progress=age/(.14f+.17f*seed.z);
+                    if(age<0 || progress>=1 || !path.TrySample(age,out var pose)) continue;
+                    var rightSide=pose.Across*side;
+                    var forward=V(-pose.Across.z,0,pose.Across.x);
+                    float arc=seed.x*force;
+                    var p=pose.Center-travel+rightSide*(2.22f+age*(seed.z-.66f)*9)+forward*(1.37f+age*pilot.V*.29f);
+                    p.y=.22f+(1-progress)*progress*(1.8f+10*arc);
+                    var axis=(Up*(1-2*progress)-forward*.54f-rightSide*.25f).normalized;
+                    float radius=.008f+.032f*arc;
+                    Billboard(p,Vector3.Cross(look,axis).normalized*radius,axis*radius*3.7f,
+                        new Color32(218,245,255,(byte)(223*(1-progress))),Drop);
+                }
+            }
+            float amount=pilot.SmokeLoad*(quiet?.68f:1);
+            if(amount<=0) return;
+            int count=local?43:21;
+            for(int i=0;i<count;i++)
+            {
+                var seed=seeds[343+i];
+                float life=.26f+.19f*seed.z;
+                float phase=Repeat(time/life+seed.w,1);
+                float age=phase*life;
+                if(age>since || !path.TrySample(age,out var pose)) continue;
+                var forward=V(-pose.Across.z,0,pose.Across.x);
+                float spread=.32f+phase*1.44f;
+                var p=pose.Center-travel+pose.Across*(side*(1.65f+phase*.53f)+(seed.x-.5f)*spread)
+                    -forward*(3.26f+age*(2.3f-pilot.V*.74f))+wind*(age*age*13);
+                p.y=1.39f+pilot.H+phase*(1.46f+seed.y*2.13f)+phase*phase*.74f;
+                float radius=(.35f+.88f*phase)*(.76f+.51f*seed.x)*(.74f+.36f*force);
+                float alpha=Min(1,phase*15)*(1-SmoothStep(0,1,phase))*amount;
+                Billboard(p,right*radius,up*radius*1.14f,new Color32(255,255,255,(byte)(alpha*216)),Soot,2*i);
+            }
+        }
+
         public void Splash(Vector3 p,float strength)
         {
             if(strength<.01f) return;

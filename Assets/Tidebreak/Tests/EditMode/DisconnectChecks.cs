@@ -13,7 +13,8 @@ namespace Tidebreak.Tests
     public class DisconnectChecks
     {
         const string Code="012345",Key="0123456789abcdef0123456789abcdef",Other="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-        const string Watch="1|"+Code+"|",Phone=Key+"|"+Code+"|";
+        static readonly string Watch=WatchSnapshot.Request(Code)+"|";
+        const string Phone=Key+"|"+Code+"|";
 
         static string Post(Harbour service,string path,string body,string origin=null)
         {
@@ -33,6 +34,18 @@ namespace Tidebreak.Tests
         static string Packet(string id,bool leave=false)=>JsonUtility.ToJson(new Request {
             code=Code,peer=id,serial=leave?2:1,join=!leave,leave=leave
         });
+
+        [Test]
+        public void AStaleReleaseCannotEvictTheCurrentGuest()
+        {
+            var room=Lobby();
+            room.Dispatch(Packet(Key),0);
+            var old=Packet(Key,true).Replace(Wire.Release,"1.0.0");
+            Assert.AreEqual(Wire.Fail("version"),room.Dispatch(old,.1));
+            Assert.AreEqual(2,room.Seats);
+            Assert.AreEqual(Wire.Fail("left"),room.Dispatch(Packet(Key,true),.2));
+            Assert.AreEqual(1,room.Seats);
+        }
 
         [Test]
         public void NoCancelledJoinCanReoccupyTheSeatDuringGrace()
@@ -81,7 +94,7 @@ namespace Tidebreak.Tests
             double now=0;
             var feed=new WatchServer(Code,()=>now);
             byte[] Read(string body)=>feed.Read(IPAddress.Loopback,body);
-            Read("1|"+Code);
+            Read(WatchSnapshot.Request(Code));
             Assert.AreEqual(0,feed.Viewers);
             Read(Watch+Key);
             Read(Watch+Key);
@@ -150,14 +163,14 @@ namespace Tidebreak.Tests
                 foreach(var suffix in new[]{"loader.js","framework.js","wasm","data"})
                     File.WriteAllText(Path.Combine(folder,"Build","Tidebreak."+suffix),"test");
                 using var service=Harbour.ServeSolo(LanAdapter.Loopback,folder);
-                Post(service,"/mobile",Phone+"hello|0|");
+                Post(service,"/mobile",Wire.Prefix+Phone+"hello|0|");
                 var link=service.Channel;
                 Assert.IsTrue(link.Allow(link.Epoch));
                 link.Preview=true;
                 service.Shutdown();
                 Assert.IsFalse(link.Preview);
                 Assert.AreEqual(0,link.FrameTicket(Key));
-                StringAssert.EndsWith("closed|0|0|",Post(service,"/mobile",Phone+"poll|0|"));
+                StringAssert.EndsWith("closed|0|0|",Post(service,"/mobile",Wire.Prefix+Phone+"poll|0|"));
             }
             finally { Directory.Delete(folder,true); }
         }

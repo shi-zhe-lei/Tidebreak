@@ -4,6 +4,10 @@ using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+#if UNITY_ANDROID && !UNITY_EDITOR
+using UnityEngine;
+using UnityEngine.Android;
+#endif
 #endif
 
 namespace Tidebreak.Net
@@ -11,14 +15,15 @@ namespace Tidebreak.Net
     /// <summary>One joinable lobby. The address comes from the datagram source, never from an advertised URL.</summary>
     public readonly struct Listing
     {
-        public readonly string Url,Code,Host;
+        public readonly string Url,Code,Host,Release;
+        internal bool Compatible=>Release==Wire.Release;
         public readonly int Port,Course,Seats,Capacity,Bots;
         public readonly bool Relay;
 
-        internal Listing(string host,int port,string code,int course,int seats,bool relay,int bots=0)
+        internal Listing(string host,int port,string code,int course,int seats,bool relay,int bots=0,string release=Wire.Release)
         {
             Host=host;Port=port;Code=code;Course=course;Seats=seats;Relay=relay;
-            Capacity=SeatGrid.Capacity;Bots=bots;
+            Capacity=SeatGrid.Capacity;Bots=bots;Release=release;
             Url=$"http://{host}:{port}/?join={code}";
         }
     }
@@ -27,9 +32,10 @@ namespace Tidebreak.Net
     /// <summary>Fixed-width, versioned advertisements. A seat count of zero withdraws a specific invitation.</summary>
     internal sealed class RoomBoard
     {
-        // Magic + discovery revision + game protocol, port offset, course, mode, seats and six ASCII digits.
+        // Magic + discovery revision + game protocol, port offset, course, mode, seats and six ASCII digits followed by major, minor and patch.
         static readonly byte[] Header=Encoding.ASCII.GetBytes("TIDEBREAK\x01");
-        internal const int Size=21;
+        const int LegacySize=21;
+        internal const int Size=LegacySize+3;
         internal const int Limit=48;
         internal const double Lifetime=3.2;
         readonly List<Listing> entries=new(Limit);
@@ -53,18 +59,23 @@ namespace Tidebreak.Net
             bytes[13]=(byte)(room.Event==Mode.Relay?1:0);
             bytes[14]=Occupancy(room.Grid);
             Encoding.ASCII.GetBytes(room.Code,0,6,bytes,15);
+            bytes[21]=checked((byte)Wire.Build.Major);
+            bytes[22]=checked((byte)Wire.Build.Minor);
+            bytes[23]=checked((byte)Wire.Build.Build);
             return bytes;
         }
 
         /// <summary>Maintain first-seen ordering. A restarted host can reuse its old HTTP port with a new code.</summary>
         internal void Receive(byte[] bytes,int length,IPAddress source,double now)
         {
-            if(length!=Size || bytes.Length<Size || bytes[10]!=Wire.Version || bytes[11]>=10 ||
+            if(bytes.Length<length || length<LegacySize) return;
+            bool legacy=length==LegacySize && bytes[10]==5;
+            if(!legacy && (length!=Size || bytes[10]!=Wire.Version) || bytes[11]>=10 ||
                bytes[12]>=CourseSpec.Count || bytes[13]>1) return;
             int seats=bytes[14]&7,bots=bytes[14]>>3;
             if(seats>=SeatGrid.Capacity || (seats==0?bots!=0:bots>=seats)) return;
             for(int i=0;i<Header.Length;i++) if(bytes[i]!=Header[i]) return;
-            for(int i=15;i<Size;i++) if(bytes[i]<'0' || bytes[i]>'9') return;
+            for(int i=15;i<LegacySize;i++) if(bytes[i]<'0' || bytes[i]>'9') return;
             if(!network.Accept(source)) return;
             if(!IPAddress.IsLoopback(source))
             {
@@ -88,7 +99,8 @@ namespace Tidebreak.Net
                 return;
             }
             if(at==Limit) return;
-            var entry=new Listing(host,port,code,bytes[12],seats,bytes[13]==1,bots);
+            string release=legacy?"":new Version(bytes[21],bytes[22],bytes[23]).ToString();
+            var entry=new Listing(host,port,code,bytes[12],seats,bytes[13]==1,bots,release);
             if(at==entries.Count) {entries.Add(entry);expiry.Add(now+Lifetime);}
             else {entries[at]=entry;expiry[at]=now+Lifetime;}
         }
@@ -122,6 +134,26 @@ namespace Tidebreak.Net
 
         public IReadOnlyList<Listing> Rooms=>board.Rooms;
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+        // Some Wi-Fi radios filter LAN broadcasts. Relax the filter only while the join form listens.
+        AndroidJavaObject wifiLock;
+        void ListenOnWifi()
+        {
+            try
+            {
+                using var wifi=AndroidApplication.currentContext.Call<AndroidJavaObject>("getSystemService","wifi");
+                wifiLock=wifi?.Call<AndroidJavaObject>("createMulticastLock","Tidebreak:room-list");
+                wifiLock?.Call("acquire");
+            }
+            catch(AndroidJavaException)
+            {
+                wifiLock?.Dispose();
+                wifiLock=null;
+                Debug.LogWarning("Wi-Fi broadcast reception may be limited. Direct invites are still available.");
+            }
+        }
+#endif
+
         /// <summary>Only local tests use unicast. Refuse point-to-point and non-contiguous masks.</summary>
         internal static IPAddress Broadcast(LanAdapter network)
         {
@@ -154,6 +186,9 @@ namespace Tidebreak.Net
                     socket.SetSocketOption(SocketOptionLevel.Socket,SocketOptionName.ReuseAddress,true);
                     var listen=IPAddress.IsLoopback(adapter.Address)?IPAddress.Loopback:IPAddress.Any;
                     socket.Bind(new IPEndPoint(listen,Port));
+#if UNITY_ANDROID && !UNITY_EDITOR
+                    if(listen==IPAddress.Any) ListenOnWifi();
+#endif
                 }
             }
             catch
@@ -227,7 +262,15 @@ namespace Tidebreak.Net
             disposed=true;
             try { Withdraw(); }
             catch(SocketException) { /* The selected interface may already have disappeared. */ }
-            finally { socket.Dispose(); }
+            finally
+            {
+                socket.Dispose();
+#if UNITY_ANDROID && !UNITY_EDITOR
+                try { wifiLock?.Call("release"); }
+                catch(AndroidJavaException) { Debug.LogWarning("Wi-Fi lock no longer available."); }
+                finally { wifiLock?.Dispose();wifiLock=null; }
+#endif
+            }
         }
     }
 #endif

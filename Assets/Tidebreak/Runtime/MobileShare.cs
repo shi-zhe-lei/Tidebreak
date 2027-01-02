@@ -1,4 +1,4 @@
-#if !UNITY_WEBGL || UNITY_EDITOR
+#if UNITY_STANDALONE || UNITY_EDITOR
 using System;
 using System.IO;
 using System.Net.Sockets;

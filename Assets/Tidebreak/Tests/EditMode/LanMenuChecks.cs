@@ -30,6 +30,76 @@ namespace Tidebreak.Tests
             Assert.AreEqual(Op.Join,Select(LanRole.Join,web:true));
         }
 
+        [TestCase(0)]
+        [TestCase(1)]
+        public void AndroidMenuKeepsNativeRoomsAndUsesTheFullSafeTouchArea(int language)
+        {
+            int focus=0;
+            Op Next()=>Regatta.LanCommand(LanRole.Choose,false,1,true,ref focus,android:true);
+            Assert.AreEqual(Op.LanJoin,Next());
+            Assert.AreEqual(Op.Spectate,Next());
+            Assert.AreEqual(Op.LanHost,Next());
+
+            var owner=new GameObject("Android touch area");
+            var ui=new Canvas2D(owner.transform);
+            var deck=new Deck(ui,new Preferences{Language=language,Refresh=120},android:true);
+            var track=new Course(1);
+            var safe=new Rect(120,60,2_150,900);
+            try
+            {
+                void Click(float x,float y,float height)
+                {
+                    deck.Begin(Vector2.zero,false);
+                    var point=new Vector2(safe.center.x+x,safe.center.y+height*.5f-y);
+                    ui.Begin(2_400,1_080,point,true,safe);
+                }
+                Op Draw(LanRole role,float x,float y,bool pending=false)
+                {
+                    Click(x,y,role==LanRole.Choose?710:role==LanRole.Watch?579:849);
+                    deck.Local(track,"127.0.0.1",false,"","",pending,"",System.Array.Empty<Listing>(),false,false,false,role);
+                    return deck.Command;
+                }
+                Assert.AreEqual(Op.LanHost,Draw(LanRole.Choose,-240,260));
+                Assert.AreEqual(Op.LanJoin,Draw(LanRole.Choose,240,260));
+                Assert.AreEqual(Op.Spectate,Draw(LanRole.Choose,-240,548),"Desktop browser hosting is absent.");
+                Assert.AreEqual(Op.Spectate,Draw(LanRole.Choose,240,548));
+                Assert.AreEqual(Op.None,Draw(LanRole.Choose,240,654),"A mobile seat does not advertise a login.");
+                Assert.AreEqual(Op.EditInvite,Draw(LanRole.Join,-150,627));
+                Assert.AreEqual(Op.EditInvite,Draw(LanRole.Watch,0,318));
+                Assert.AreEqual(Op.None,Draw(LanRole.Join,-150,627,true));
+                Assert.AreEqual(Op.None,Draw(LanRole.Watch,0,318,true));
+
+                Click(0,381,734);
+                deck.Settings();
+                Assert.AreEqual(Op.Tune,deck.Command);
+                Assert.AreEqual(3,deck.Value);
+                Click(0,561,734);
+                deck.Settings();
+                Assert.AreEqual(Op.None,deck.Command,"The old fullscreen row must not remain active.");
+
+                ui.Begin(2_400,1_080,safe.center,false,safe);
+                Assert.AreEqual(safe.min,ui.Origin);
+                Assert.AreEqual(new Vector2(ui.W*.5f,ui.H*.5f),ui.Pointer);
+                ui.Rect(0,0,ui.W,ui.H,Canvas2D.Milk);
+                ui.End();
+                var vertices=ui.Batch.vertices;
+                Assert.AreEqual(safe.xMin/2_400,vertices[0].x,.00001f);
+                Assert.AreEqual(1-safe.yMax/1_080,vertices[0].y,.00001f);
+                Assert.AreEqual(safe.xMax/2_400,vertices[2].x,.00001f);
+                Assert.AreEqual(1-safe.yMin/1_080,vertices[2].y,.00001f);
+                var centre=ui.SafeViewport(new Vector3(safe.center.x/2_400,safe.center.y/1_080,44));
+                Assert.AreEqual(.5f,centre.x,.00001f);
+                Assert.AreEqual(.5f,centre.y,.00001f);
+                Assert.AreEqual(44,centre.z);
+            }
+            finally
+            {
+                Object.DestroyImmediate(ui.InkMaterial);
+                Object.DestroyImmediate(ui.Batch);
+                Object.DestroyImmediate(owner);
+            }
+        }
+
         [TestCase(1_260,900,0)]
         [TestCase(1_600,900,1)]
         [TestCase(700,1_000,0)]

@@ -13,6 +13,16 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## Verification for 1.13.0
+
+Unity 6000.6.3f1 on Windows passed all 580 [EditMode](EditMode) and 46 [PlayMode](PlayMode) tests. Coverage includes all five Android presets, settings migration, touch safe areas, room versions, phone pairing and spectating. See [SprayImpactChecks](EditMode/SprayImpactChecks.cs) for impact coverage.
+
+- The Windows Player on an RTX 3070 Laptop showed contact without an impact message. Both boats emitted smoke, including with reduced motion. The smoke cleared. Checks covered 63 adjustable controls in eight groups, reset across five presets and the About panel.
+- The 40.6 MiB ARM64 APK passed v2 signature, alignment, manifest, IL2CPP architecture, CRC and release checks. Font atlas bytes and reference ghost data matched. The APK omits the MetalFX input shader and desktop GPU plug-ins. Shared Unity render structures still contain DLSS field names.
+- Two separate Windows builds completed a race over loopback. A probe with the same protocol but another release received a version error. The matching release succeeded. Finish order and times agreed.
+
+No Android device was connected. Launch, display cutouts, keyboard input, suspend and resume, cross-device discovery and frame rate still need device tests. No Mac hardware was available. Browser checks covered scripts and payloads without rendering on a mobile browser.
+
 ## Shadow checks
 
 Windows, Unity 6000.6.3f1, GeForce RTX 3070 Laptop, Direct3D 12. All 545 EditMode and 46 PlayMode tests passed. The standalone player saved 72 views at 1280 × 720, including the 608 m approach to the Harbour Works bridge and the exit. Enabling distant shadows changed 136,880 pixels in the elevated view. Enabling shading in reflections changed 28,879 pixels at the east pier. Repeating a stationary frame changed zero pixels beyond the tolerance. The graphics check visited 65 controls in eight groups, cycled all five presets and confirmed reset.

@@ -22,6 +22,17 @@ namespace Tidebreak.Tools
             imp.alphaSource=TextureImporterAlphaSource.FromInput;
             imp.mipmapEnabled=true;
             imp.maxTextureSize=4096;
+            // Leave the uncompressed glyph atlas and its metrics pixel-identical. ETC2 is available
+            // on both Android graphics APIs and preserves the independent alpha data of the maps.
+            if(EditorUserBuildSettings.activeBuildTarget==BuildTarget.Android && (tiled || assetPath.EndsWith("/Coasts.png")))
+            {
+                var phone=imp.GetPlatformTextureSettings("Android");
+                phone.overridden=true;
+                phone.maxTextureSize=1_024;
+                phone.format=TextureImporterFormat.ETC2_RGBA8;
+                phone.compressionQuality=65;
+                imp.SetPlatformTextureSettings(phone);
+            }
         }
     }
 }

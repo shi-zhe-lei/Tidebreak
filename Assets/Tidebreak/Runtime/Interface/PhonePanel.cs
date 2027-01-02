@@ -16,6 +16,7 @@ namespace Tidebreak
 
         string PhoneMessage(string reason)=>reason switch {
             "busy"=>T("已有手机连接，请先断开。","Another phone is connected."),
+            "version"=>T("版本不一致，请重新扫码打开电脑上的新版。","Versions differ. Scan the PC code again to reload."),
             "gone"=>T("电脑已结束连接，可继续单机。","PC disconnected. You can keep playing."),
             "closed"=>T("电脑已停止服务，可继续单机。","Sharing ended. You can keep playing."),
             "offline"=>T("电脑连接中断，可继续单机。","Connection lost. You can keep playing."),

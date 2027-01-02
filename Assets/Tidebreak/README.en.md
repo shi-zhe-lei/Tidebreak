@@ -4,6 +4,12 @@
 
 Open [Regatta.unity](Regatta.unity). The scene stores one `Regatta` root and a camera. Press Play to build the selected coast, boats, water, audio and instruments at runtime.
 
+## Android and LAN releases
+
+[AndroidExport](Editor/AndroidExport.cs) builds an ARM64 IL2CPP Player with the mobile pipeline, landscape orientation, frame pacing and medium managed stripping. [Manifest processing](Editor/AndroidManifest.cs) adds LAN permissions. [Mobile defaults](Runtime/Art/AndroidGraphics.cs) leave the simulation clock unchanged. The two impact IDs remain reserved for old saves and are excluded from menu traversal and phone overrides.
+
+[Room](Runtime/Net/Room.cs) defines `Wire.Release` for the build and LAN. Discovery, joining, spectating and phone pairing check the full release. Spectator snapshot v2 and race state carry impact direction and timing so smoke can be reconstructed at the right age.
+
 ## From input to the finish line
 
 1. [Helm](Runtime/Interface/Helm.cs) maps mouse, touch, controller and keyboard input to steering, throttle, brake, boost and jump. [Regatta](Runtime/Regatta.cs) coordinates play. [Commands](Runtime/Commands.cs) handles navigation and settings.
@@ -24,7 +30,7 @@ In 1.6.3, the large boat number at the top left of the [hangar](Runtime/Interfac
 
 ### Advanced graphics in 1.8.3
 
-The [fourth tab](Runtime/Interface/AdvancedPanel.cs) organizes 65 choices under Display, Light, Ocean, Spray, Craft, Sky, Lens and Scene. Up and down select an entry, left and right adjust it, and `[` or `]` changes groups. [GraphicsOptions](Runtime/Interface/GraphicsOptions.cs) keeps the 13 legacy bits from 1.7.0 and checks `GraphicsLevels` first. Zero follows the platform preset, one explicitly selects level zero and subsequent values store the selected level plus one. Append new IDs before `Effect.Count` and update limits, defaults, categories and both sets of labels together. RESET ALL clears the entire array and both legacy masks.
+The [fourth tab](Runtime/Interface/AdvancedPanel.cs) organizes 63 choices (62 on Android) under Display, Light, Ocean, Spray, Craft, Sky, Lens and Scene. Up and down select an entry, left and right adjust it, and `[` or `]` changes groups. [GraphicsOptions](Runtime/Interface/GraphicsOptions.cs) keeps the 13 legacy bits from 1.7.0 and checks `GraphicsLevels` first. Zero follows the platform preset, one explicitly selects level zero and subsequent values store the selected level plus one. Append new IDs before `Effect.Count` and update limits, defaults, categories and both sets of labels together. RESET ALL clears the entire array and both legacy masks.
 
 [CoastalShadows](Runtime/Art/CoastalShadows.cs) receives immutable meshes from Coast before the course furniture is added. Projected bounds select offscreen casters. A four-by-four ring in light space refreshes entering rows and columns on movement, and invalidates on scene, light, size or ownership changes. [The caster](Resources/ShoreShadow.shader) records the point nearest the sun. [The receiver](Shaders/CoastalShadows.hlsl) filters comparisons on the receiver plane, clamps live taps to each slice and blends the two sources once.
 
@@ -88,7 +94,7 @@ In 1.6.4, [WakePath](Runtime/Art/WakePath.cs) records recent water contact for e
 
 ### Six waterfronts in 1.10.0
 
-[Azure](Runtime/Art/Azure.cs), [Ember](Runtime/Art/Ember.cs), [Polar](Runtime/Art/Polar.cs), [Harbour](Runtime/Art/Port.cs), [Jade](Runtime/Art/Gorge.cs) and [Neon](Runtime/Art/City.cs) generate distinct shore districts, landscapes and home views. [Finish decorations](Runtime/Art/RaceColours.cs) share the timing beam's camera fade. Moving details follow the course clock. Static details are batched by sector. Routes, collisions, record keys, reference runs and protocol v5 are unchanged.
+- LAN protocol v6 checks the release and course count before granting a seat. The host computes bot inputs, race timing and crew links.
 
 [Shoreline](Runtime/Art/Shoreline.cs) extracts mean waterline segments from static geometry before mesh upload. Bounds reject dry, submerged and distant batches. Race furniture, moving craft and buoys are excluded. When shore foam or transmission is enabled, [Horizon](Runtime/Art/Horizon.cs) combines segments into a single R8 mask up to 1,536 pixels on the long edge. Changing scenes or disabling both effects releases it. Segments remain available for mid-race changes. The [water shader](Resources/Sea.shader) samples the mask in world space for shallow water and receding foam. Devices without R8 support retain the previous water path. This distance estimate is unsuitable for depth measurement or collision.
 
@@ -130,7 +136,7 @@ The [spectator lifecycle](Runtime/Spectating.cs) handles desktop broadcasts, ind
 - [Connection](Runtime/Connection.cs) manages discovery, hosting, joining and rematches. Opening the desktop LAN menu first shows a role choice. Only **JOIN A ROOM** listens on UDP port 37690 for listings from the selected IPv4 subnet and accepts pasted URLs. Changing adapters restarts the listener. Leaving the page closes it. **HOST A ROOM** configures the room. Broadcasts begin only after creating a visible room. Both pages lead back to the role choice. Browsers support joining only and connect automatically from a full invitation URL.
 - [Discovery](Runtime/Net/Discovery.cs) broadcasts the room code, port, course, mode, occupied slots and bot count on the selected subnet about every 0.8 seconds. Hosts withdraw listings when a room fills, starts a race or closes. Invite-only rooms stay silent. Guests listen passively, validate the protocol and fields, and build the join URL from the packet's source address. The list groups entries by address and port, holds up to 48 rooms and drops entries after 3.2 seconds without an update.
 - [Harbour](Runtime/Net/Harbour.cs) serves an allowlist of Web files and `/sync` on the selected host address using the first free TCP port from 37691 through 37700. HTTP works independently of discovery, so guests can try an invitation URL if the network blocks broadcasts.
-- Version 1.9.0 uses v5 for both discovery and racing, separating clients with incompatible layouts and gate counts. [Room](Runtime/Net/Room.cs) checks the protocol and course count before assigning a seat. Heat and packet sequence numbers filter stale input. Jump events have their own sequence. The host computes bot controls, finish times, stamps and crew links.
+- LAN protocol v6 checks the release and course count before granting a seat. The host computes bot inputs, race timing and crew links.
 - [Follower](Runtime/Net/Follower.cs) validates the grid, team counts and course bounds in each snapshot and rejects changes to seats or rules within a heat. A sustained disconnection ends the heat and returns the other pilots to the lobby. Rematches keep the grid and course event setting and reset progress. Guests receive stamps even with local markers hidden. LAN events never overwrite solo records.
 - After the finish, the host waits up to 1.5 seconds to generate a final response for each human guest before unlocking rematches and crew edits. The protocol has no separate acknowledgement of receipt.
 - When changing the wire format, update the host and client tests. Increment `Wire.Version` for incompatible changes, then rebuild desktop and Web players. Use a trusted shared IPv4 subnet.

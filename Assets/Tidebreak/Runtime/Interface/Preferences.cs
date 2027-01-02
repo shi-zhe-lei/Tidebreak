@@ -49,7 +49,12 @@ namespace Tidebreak
         public static Preferences Load()
         {
             var p=new Preferences();
-            if(Mac)
+            if(Android)
+            {
+                p.Quality=AndroidGraphics.DevicePreset();
+                if(p.Quality==0) p.Limit=0;
+            }
+            else if(Mac)
             {
                 long pixels=(long)Screen.width*Screen.height;
                 bool intel=SystemInfo.processorType.Contains("Intel");
@@ -64,6 +69,7 @@ namespace Tidebreak
             if(p.BestStamps==null || p.BestStamps.Length!=CourseSpec.Count) Array.Resize(ref p.BestStamps,CourseSpec.Count);
             for(int i=0;i<p.BestStamps.Length;i++) p.BestStamps[i]=Clamp(p.BestStamps[i],0,CourseChallenge.Total);
             p.Limit=Clamp(p.Limit,0,FollowScreen); p.Quality=Clamp(p.Quality,0,Presets-1);
+            if(Android) p.VSync=false;
             p.ValidateGraphics();
             p.Course=Clamp(p.Course,0,CourseSpec.Count-1); p.Class=Clamp(p.Class,0,2); p.Event=Clamp(p.Event,0,2);
             p.Skin=Clamp(p.Skin,0,5); p.Stats=Clamp(p.Stats,0,2); p.View=Clamp(p.View,0,3);
@@ -117,8 +123,12 @@ namespace Tidebreak
             double now=Time.realtimeSinceStartupAsDouble;
             if(!force && now<checkAt) return;
             checkAt=now+1;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            int hz=Nominal(Screen.currentResolution.refreshRateRatio.value,60);
+#else
             var display=Screen.mainWindowDisplayInfo.refreshRate;
             int hz=Nominal(display.value,Screen.currentResolution.refreshRateRatio.value);
+#endif
             if(!force && hz==Refresh) return;
             Refresh=hz;
             if(!rateInitialised && Refresh>0)
@@ -128,7 +138,7 @@ namespace Tidebreak
                 rateInitialised=true;
             }
             // If the window manager has no timing yet, let the compositor pace presentation.
-            QualitySettings.vSyncCount=VSync||hz==0?1:0;
+            QualitySettings.vSyncCount=!Android && (VSync||hz==0)?1:0;
             Application.targetFrameRate=FrameCap>0?FrameCap:-1;
 #endif
         }
@@ -138,7 +148,7 @@ namespace Tidebreak
         {
             ocean.SetQuality(Quality);
             UpdateRate(true);
-#if !UNITY_WEBGL || UNITY_EDITOR
+#if (!UNITY_WEBGL && !UNITY_ANDROID) || UNITY_EDITOR
             if(request && (Horizon.HdrAvailable||Horizon.HdrActive)) Horizon.RequestHdr(!HdrDisabled);
 #endif
         }

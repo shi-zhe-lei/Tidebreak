@@ -22,6 +22,7 @@ namespace Tidebreak
         bool CanBrowse=>!Browser && LanMenu(LanRole.Join);
         bool CanSelectAdapter=>CanBrowse || !Browser && (LanMenu(LanRole.Host) || LanMenu(LanRole.Mobile));
         Keyboard bound;
+        TouchScreenKeyboard inviteKeyboard;
         string invite="",address="",problem="",adapter="";
         bool canCycle,inviteOnly,discoveryFailed;
         double searchStart;
@@ -33,6 +34,8 @@ namespace Tidebreak
         List<LanAdapter> adapters;
         int device;
         Harbour server;
+        // Android serves the native sync endpoint only. Share the existing host:port/code short form.
+        string RoomInvite=>Android?adapter+":"+server.Port+"/"+room.Code:server.Url;
 #endif
 
         /// <summary>Browser clients may join only a URL served by the selected room itself.</summary>
@@ -50,10 +53,10 @@ namespace Tidebreak
             OpenLan(LanRole.Join);Connect(invite);
         }
 
-        /// <summary>The chooser never enumerates adapters. Only the desktop join form opens a receiver.</summary>
+        /// <summary>The chooser never enumerates adapters. Only the native join form opens a receiver.</summary>
         void OpenLan(LanRole role=LanRole.Choose)
         {
-            if(Online || Browser && (role==LanRole.Host || role==LanRole.Mobile)) return;
+            if(Online || Browser && role==LanRole.Host || !Desktop && role==LanRole.Mobile) return;
             UnbindKeyboard();
             StopDiscovery();
             if(role!=LanRole.Host || NetworkRole!=role) deck.LanFocus=Browser?1:0;
@@ -64,7 +67,9 @@ namespace Tidebreak
 #if !UNITY_WEBGL || UNITY_EDITOR
             adapters=null;
             if(role==LanRole.Choose || role==LanRole.Watch) return;
+#if UNITY_STANDALONE || UNITY_EDITOR
             if(role==LanRole.Mobile) BeginMobile();
+#endif
             try { adapters=testing?new List<LanAdapter>{LanAdapter.Loopback}:LanAdapter.Available(); }
             catch(Exception error) when(LanAdapter.Unavailable(error))
             {
@@ -142,8 +147,18 @@ namespace Tidebreak
         }
 #endif
 
+        /// <summary>Use the system editor for typing and pasting. Connecting remains a separate action.</summary>
+        void EditInvite()
+        {
+            if(!Android || !CanType || !TouchScreenKeyboard.isSupported || inviteKeyboard!=null) return;
+            UnbindKeyboard();
+            inviteKeyboard=TouchScreenKeyboard.Open(WatchForm?watchAddress:address,TouchScreenKeyboardType.URL,
+                false,false,false,false,WatchForm?"http://":"",96);
+        }
+
         void UnbindKeyboard()
         {
+            if(inviteKeyboard!=null) {inviteKeyboard.active=false;inviteKeyboard=null;}
             if(bound!=null) bound.onTextInput-=AddressKey;
             bound=null;
         }
@@ -161,7 +176,21 @@ namespace Tidebreak
 
         void HandleAddress()
         {
-            if(!CanType) {if(bound!=null) UnbindKeyboard();return;}
+            if(!CanType) {if(bound!=null || inviteKeyboard!=null) UnbindKeyboard();return;}
+            if(inviteKeyboard!=null)
+            {
+                var status=inviteKeyboard.status;
+                if(status==TouchScreenKeyboard.Status.Visible) return;
+                if(status==TouchScreenKeyboard.Status.Done)
+                {
+                    var text=inviteKeyboard.text.Trim();
+                    if(WatchForm) watchAddress=text;
+                    else address=text;
+                    problem="";
+                }
+                inviteKeyboard=null;
+                return;
+            }
             if(bound!=Keyboard.current)
             {
                 UnbindKeyboard();bound=Keyboard.current;
@@ -217,6 +246,7 @@ namespace Tidebreak
         /// <summary>Keep the browser files beside the app bundle and outside its code signature.</summary>
         static string WebFolder()
         {
+            if(Android) return null;
             var dir=new DirectoryInfo(Application.dataPath);
             if(Application.platform==RuntimePlatform.OSXPlayer)
             {
@@ -262,7 +292,7 @@ namespace Tidebreak
         {
 #if !UNITY_WEBGL || UNITY_EDITOR
             if(server==null) return;
-            GUIUtility.systemCopyBuffer=server.Url;
+            GUIUtility.systemCopyBuffer=RoomInvite;
             copied=Now+2;
 #endif
         }
@@ -286,8 +316,10 @@ namespace Tidebreak
             CloseFeed();
             discoveryFailed=false;
 #if !UNITY_WEBGL || UNITY_EDITOR
+#if UNITY_STANDALONE || UNITY_EDITOR
             StopBroadcast();
             EndMobile();
+#endif
             server?.Shutdown();server=null;copied=0;
 #endif
             if(peer!=null)
@@ -336,7 +368,7 @@ namespace Tidebreak
                     if(page!=Page.Replay) page=Page.Finish;
                     return;
                 }
-                if(peer.Error!=null) { LeaveLobby(peer.Error);return; }
+                if(peer.Error!=null) { deck.RemoteRelease=peer.RemoteRelease;LeaveLobby(peer.Error);return; }
                 if(!peer.Connected) return;
                 active=peer.Run;
             }
@@ -363,15 +395,15 @@ namespace Tidebreak
             if(Hosting)
             {
 #if !UNITY_WEBGL || UNITY_EDITOR
-                deck.Lobby(Track,true,room.Event==Mode.Relay,room.Grid,0,room.Difficulty,server.Url,Now<copied?"copied":room.Alert,
-                    server.WebReady,0,inviteOnly,discoveryFailed,challenges:room.Challenges,share:true,streaming:SharingRace);
+                deck.Lobby(Track,true,room.Event==Mode.Relay,room.Grid,0,room.Difficulty,RoomInvite,Now<copied?"copied":room.Alert,
+                    server.WebReady,0,inviteOnly,discoveryFailed,challenges:room.Challenges,share:Desktop,streaming:SharingRace);
 #endif
             }
             else
             {
                 var msg=peer.Last;
                 deck.Lobby(Track,false,msg.mode==(int)Mode.Relay,msg.Grid,msg.seat,msg.difficulty,peer.Url,msg.departed?"departed":problem,true,peer.Ping,
-                    challenges:msg.challenges,share:!Browser,streaming:SharingRace);
+                    challenges:msg.challenges,share:Desktop,streaming:SharingRace);
             }
         }
     }

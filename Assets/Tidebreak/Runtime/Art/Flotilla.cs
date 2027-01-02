@@ -116,7 +116,6 @@ namespace Tidebreak
         public void Feedback(Signal type)
         {
             if(type==Signal.Splash) landing=1;
-            if(type==Signal.Impact||type==Signal.Rail) impact=1;
         }
 
         void Select(int i,int skin)
@@ -259,8 +258,11 @@ namespace Tidebreak
                 -Clamp(frame.Bend*p.V*.3f,-.32f,.32f)*13+(bank-wave)*16*(1-flying);
             float pitch=-1.36f-(nose-wave)*13*(1-flying)-p.Vy*.91f*flying;
             if(p.Rolling && !settings.LessMotion) tilt+=360*SmoothStep(0,1,Clamp01((p.AirTime+lead)/1.413f));
-            var center=HullCentre(frame.Pos,wave,visualH[k],time,p.Id);
-            craft.SetPositionAndRotation(center,frame.Rotation*Quaternion.Euler(pitch,p.Steer*5.7f+p.Side*.34f,tilt));
+            float recoil=p.Recoil*(settings.LessMotion?.26f:1);
+            pitch+=Abs(recoil)*5.7f;
+            tilt+=recoil*10.6f;
+            var center=HullCentre(frame.Pos,wave,visualH[k],time,p.Id)-frame.Right*(recoil*.23f);
+            craft.SetPositionAndRotation(center,frame.Rotation*Quaternion.Euler(pitch,p.Steer*5.7f+p.Side*.34f-recoil*6.7f,tilt));
         }
 
         static Vector3 HullCentre(Vector3 position,float wave,float height,float time,int id)=>
@@ -275,8 +277,8 @@ namespace Tidebreak
             float amount=settings.LessMotion ? .17f : 1;
             float desired=Clamp(-frame.Bend*p.V*3.3f-p.Steer*2.05f,-5.4f,5.4f)*amount;
             roll=Lerp(roll,desired,1-Exp(-6.1f*dt));
-            float bank=roll+impact*Sin(time*81)*1.82f*amount;
-            float shake=impact*.11f*Sin(time*72)*amount;
+            float bank=roll+p.Recoil*3.7f*amount;
+            float shake=impact*.13f*Sin(p.StrikeAge*37)*amount;
             float aspect=Clamp01((1.37f-lens.aspect)*1.7f);
             float fov=56+fast*7.2f+boost*amount*10+aspect*11;
             lens.fieldOfView=fov;
@@ -369,7 +371,7 @@ namespace Tidebreak
         {
             var p=run.Me; local=p.Id;
             boost=Lerp(boost,p.Boost?1:p.Burst>0 ? .68f : 0,1-Exp(-9*dt));
-            impact=Max(0,impact-dt*2.15f);
+            impact=Abs(p.Strike)*Exp(-p.StrikeAge*5);
             coast.Tick(time);
             foreach(var pilot in run.Pilots) Pose(pilot,time,dt,lead);
             for(int i=run.Pilots.Length;i<6;i++) ships[i].enabled=false;
@@ -439,7 +441,7 @@ namespace Tidebreak
                 var obj=ships[pilot.Id];
                 bool own=pilot==p;
                 spray.Ship(obj.transform,pilot.V,visualH[pilot.Id],pilot.Steer,own?boost:pilot.Boost?1:0,
-                    own,false,own?landing:0,own?waterPose:null);
+                    own,false,own?landing:0,own?waterPose:null,pilot);
             }
             if(landing>0) spray.Splash(splashPoint,landing);
             spray.End();

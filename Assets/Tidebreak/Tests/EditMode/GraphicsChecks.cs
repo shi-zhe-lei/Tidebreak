@@ -130,13 +130,18 @@ namespace Tidebreak.Tests
                     Assert.Zero(prefs.GraphicsOverrides);
                     foreach(var e in rows) Assert.IsFalse(prefs.Pinned(e));
                 }
-                CollectionAssert.DoesNotContain(visited,false);
+                int controls=0;
+                for(int i=0;i<visited.Length;i++)
+                {
+                    Assert.AreEqual(Preferences.Selectable((Effect)i,Preferences.Android),visited[i]);
+                    if(visited[i]) controls++;
+                }
                 prefs.GraphicsLevels[(int)Effect.Upscale]=7;
                 prefs.GraphicsLevels[(int)Effect.FrameGeneration]=2;
                 var guide=new Deck(ui,prefs){Tab=3};
                 guide.OpenGuide((int)Deck.Categories[0][0]);
                 var explained=new HashSet<string>();
-                for(int i=0;i<visited.Length;i++)
+                for(int i=0;i<controls;i++)
                 {
                     int row=guide.Row;
                     Assert.IsTrue(guide.Reading);

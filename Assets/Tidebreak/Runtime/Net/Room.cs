@@ -9,7 +9,9 @@ namespace Tidebreak.Net
     public sealed class Request
     {
         public int version=Wire.Version;
+        public string release=Wire.Release;
         public string code,peer;
+        public bool probe;
         public int serial,heat,axis,buttons,jumps,courseCount;
         public bool join,leave;
         public Controls Decode(bool jump)=>new Controls {
@@ -22,7 +24,9 @@ namespace Tidebreak.Net
     public sealed class Snapshot
     {
         public int version=Wire.Version;
+        public string release=Wire.Release;
         public string error;
+        public bool ready;
         public int seat,course,skin,slots,heat,mode,links,tick;
         public int filled,bots,difficulty;
         public int[] teamLinks;
@@ -34,8 +38,19 @@ namespace Tidebreak.Net
 
     public static class Wire
     {
-        // Distance, steering and line indices refer to local geometry. Version 5 uses the rebuilt Ember and Polar.
-        public const int Version=5;
+        // The protocol protects packet shape. The release also covers changes in courses, physics and assets.
+        public const int Version=6;
+        public const string Release="1.13.0";
+        internal const string Prefix=Release+"|";
+        internal static readonly System.Version Build=new System.Version(Release);
+
+        /// <summary>Only show canonical numeric releases supplied by other machines.</summary>
+        internal static string DisplayRelease(string value)
+        {
+            if(string.IsNullOrEmpty(value) || value.Length>11 || !System.Version.TryParse(value,out var parsed)
+                || parsed.Build<0 || parsed.Revision>=0 || parsed.ToString()!=value) return "";
+            return value;
+        }
         public const int DefaultPort=37_691;
 
         /// <summary>Only literal private IPv4 addresses, plus loopback fixtures. No arbitrary web destinations.</summary>
@@ -71,7 +86,8 @@ namespace Tidebreak.Net
             endpoint="http://"+uri.Host+":"+uri.Port+"/sync";code=key;return true;
         }
 
-        public static string Fail(string reason)=>"{\"error\":\""+reason+"\"}";
+        public static string Fail(string reason)=>reason=="version"?
+            "{\"error\":\"version\",\"release\":\""+Release+"\"}":"{\"error\":\""+reason+"\"}";
     }
 
     /// <summary>A leave can outrun a cancelled join on another socket. Identities are random per attempt.
@@ -263,12 +279,14 @@ namespace Tidebreak.Net
         public string Dispatch(string json,double now)
         {
             if(string.IsNullOrWhiteSpace(json) || json.Length>1_024) return Wire.Fail("malformed");
-            var packet=new Request { version=0 };
+            var packet=new Request { version=0,release=null };
             try { JsonUtility.FromJsonOverwrite(json,packet); }
             catch(ArgumentException) { return Wire.Fail("malformed"); }
-            if(packet.version!=Wire.Version) return Wire.Fail("version");
+            if(packet.version!=Wire.Version || packet.release!=Wire.Release) return Wire.Fail("version");
             if(packet.code!=Code) return Wire.Fail("code");
             if(!Guid.TryParseExact(packet.peer,"N",out var token) || token==Guid.Empty) return Wire.Fail("malformed");
+            // Verify the game release and invite before reserving a seat.
+            if(packet.probe) return JsonUtility.ToJson(new Snapshot { ready=true });
             int at=Array.FindIndex(guests,g=>g!=null && g.Key==packet.peer);
             if(packet.leave)
             {

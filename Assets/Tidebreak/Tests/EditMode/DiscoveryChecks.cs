@@ -17,6 +17,74 @@ namespace Tidebreak.Tests
             new Room(code,mode,new Course(CourseSpec.Count-1),0);
 
         [Test]
+        public void AndroidLinkPrefixesMustPreserveTheActualLanBoundary()
+        {
+            Assert.IsTrue(LanAdapter.TryLink("10.23.5.84",22,out var wifi));
+            Assert.AreEqual(IPAddress.Parse("255.255.252.0"),wifi.Mask);
+            Assert.AreEqual(IPAddress.Parse("10.23.7.255"),Discovery.Broadcast(wifi));
+            Assert.IsTrue(wifi.Accept(IPAddress.Parse("10.23.7.11")));
+            Assert.IsFalse(wifi.Accept(IPAddress.Parse("10.23.8.11")));
+            foreach(string unavailable in new[]{null,"","127.0.0.1","::1","192.0.2.33"})
+                Assert.IsFalse(LanAdapter.TryLink(unavailable,24,out _));
+            foreach(int invalid in new[]{-1,0,15,31,32,64})
+                Assert.IsFalse(LanAdapter.TryLink("10.23.5.84",invalid,out _));
+            Assert.IsTrue(Wire.Address("10.23.5.84:37691/027152",out var endpoint,out var code));
+            Assert.AreEqual("http://10.23.5.84:37691/sync",endpoint);
+            Assert.AreEqual("027152",code);
+        }
+
+        [Test]
+        public void OldOrMismatchedRoomIsListedWithoutOfferingAJoin()
+        {
+            var board=new RoomBoard(LanAdapter.Loopback);
+            var packet=RoomBoard.Encode(Lobby(),Wire.DefaultPort);
+            board.Receive(packet,packet.Length,IPAddress.Loopback,0);
+            Assert.AreEqual(Wire.Release,board.Rooms[0].Release);
+            Assert.IsTrue(board.Rooms[0].Compatible);
+            packet[23]^=1;
+            board.Receive(packet,packet.Length,IPAddress.Loopback,1);
+            Assert.AreEqual(1,board.Rooms.Count);
+            Assert.IsFalse(board.Rooms[0].Compatible);
+            packet[10]=5;
+            board.Receive(packet,21,IPAddress.Loopback,2);
+            Assert.IsFalse(board.Rooms[0].Compatible);
+            Assert.AreEqual("",board.Rooms[0].Release);
+        }
+
+        [Test]
+        public void MatchingProtocolAloneCannotReserveASeatOrStartARace()
+        {
+            Assert.AreEqual(Application.version,Wire.Release);
+            var room=Lobby();
+            var action=new Request{code=room.Code,peer=Guid.NewGuid().ToString("N"),
+                courseCount=CourseSpec.Count,probe=true};
+            string Send()=>room.Dispatch(JsonUtility.ToJson(action),0);
+            using var follower=new Follower("127.0.0.1:37691/"+room.Code,0);
+            follower.Accept(Send(),0);
+            Assert.IsNull(follower.Error);
+            Assert.IsFalse(follower.Connected);
+            Assert.AreEqual(1,room.Seats);
+            action.probe=false;action.join=true;
+            foreach(var wrong in new[]{"1.0.0","",null})
+            {
+                action.release=wrong;
+                Assert.AreEqual(Wire.Fail("version"),Send());
+                Assert.AreEqual(1,room.Seats);
+            }
+            Assert.AreEqual(Wire.Fail("version"),room.Dispatch("{\"version\":"+Wire.Version+"}",0));
+            action.release=Wire.Release;
+            var packet=JsonUtility.FromJson<Snapshot>(Send());
+            Assert.AreEqual(2,room.Seats);
+            packet.release="1.0.0";
+            follower.Accept(JsonUtility.ToJson(packet),.1);
+            Assert.AreEqual("version",follower.Error);
+            Assert.AreEqual("1.0.0",follower.RemoteRelease);
+            Assert.IsNull(follower.Last);
+            Assert.IsNull(follower.Run);
+            Assert.AreEqual("",Wire.DisplayRelease("invalid\ntext"));
+        }
+
+        [Test]
         public void BroadcastUsesOnlyTheSelectedLan()
         {
             Assert.AreEqual(IPAddress.Loopback,Discovery.Broadcast(LanAdapter.Loopback));

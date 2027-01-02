@@ -2,6 +2,14 @@
 
 [中文](Play.md) · [LAN](#invite-a-friend) · [Advanced graphics](#advanced-graphics) · [MetalFX on Mac](#metalfx-and-frame-generation-on-mac) · [F3](#read-the-performance-overlay)
 
+## Android app
+
+Install `Tidebreak-Android-arm64.apk` and play in landscape. Use the long bar on the right for throttle, boost and braking. Drag sideways to steer and swipe up to jump. **Settings → Display** shows the graphics API, resolution, refresh rate, frame limit and telemetry controls. Backgrounding pauses solo play. In a LAN session, leave the room before switching apps.
+
+On the same LAN, scan for rooms or tap the field to paste an invitation. Android hosts share a short `host:port/code` address with native players. For browser play or desktop phone preview, use a web invitation from a desktop. Use a trusted LAN because room traffic is plain HTTP.
+
+Boat contact leaves gate and final-lap messages visible. A graze throws up spray. After a hard strike, look toward the affected side of the stern in Chase view to see the smoke disperse. Contact feedback, hull damage and smoke are always active, even with old settings and phone backups. Reduced motion still softens smoke.
+
 ## First race
 
 Extract the whole archive. Run `Tidebreak.exe` on Windows or open `Tidebreak.app` on macOS. Keep the adjacent `Web` folder so your friends can join a hosted room in a browser. No account is required.
@@ -105,7 +113,7 @@ In LAN play, the host's setting at room creation applies to every heat, includin
 
 ## Share or watch a race
 
-**Sharing from a computer**　Use 1.12.1 on a trusted LAN shared with the audience.
+**Sharing from a computer**　Use 1.13.0 on a trusted LAN shared with the audience.
 
 1. Open the share option in the pause menu during a solo race or in the LAN lobby. A desktop host or a desktop guest can share. Press **F8** during a race to open sharing directly. Opening it pauses solo racing. Network racing continues.
 2. Select the adapter on the audience's network and press **START SHARING**. Share the QR code or the full URL with its port and six digits after `/?watch=`. Racing, mobile solo and spectating have separate links. If you see **THIS DEVICE**, switch adapters.
@@ -142,12 +150,12 @@ Reopen the current sharing URL in Safari after updating the PC. Existing tabs ke
 
 - If the PC is waiting, keep the phone awake with the game tab visible. Uploads retry automatically. To switch phones, disconnect the first one on either side, then pair the new phone and compare codes.
 - If the browser releases the graphics context, use the reload prompt. Reloading ends the current race and requires a fresh pairing.
-- A phone can keep playing after the PC ends the link or stops serving. Leaving a stream updates the viewer count. Closing a room notifies its racers. Use 1.12.1 at both ends.
+- A phone can keep playing after the PC ends the link or stops serving. Leaving a stream updates the viewer count. Closing a room notifies its racers. Use 1.13.0 at both ends.
 - Prefer the in-game exit controls. A tab close also attempts to notify the other side. Backgrounding pauses image uploads. A prolonged suspension, forced quit or lost network can still require a timeout. Older spectators are not counted.
 
 ## Invite a friend
 
-Versions 1.9.0 through 1.12.1 share LAN protocol v5 for racing. Earlier clients cannot join. Update all clients and reopen mobile invitations from the new host. The host checks the protocol and course support. If a version warning appears, use the same game version on all devices. Connect all devices to the same trusted LAN and allow local network access if prompted.
+Release 1.13.0 uses LAN protocol v6. Select the main menu version or open **Settings → About**. Racing, watching and pairing require the same full release number. If a room shows a version mismatch, update both devices. Reopen the invitation from the updated desktop host in a browser.
 
 On Windows or Mac (1.6.2 or later), open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back from either page to choose again.
 
@@ -189,7 +197,7 @@ HDR on Windows and Mac requires a compatible display, system settings and graphi
 
 ### Advanced graphics
 
-In 1.12.1, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
+In 1.13.0, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, **ADVANCED**, in **SETTINGS** or cycle to it with **Tab**. Tap a group name and the arrows next to a value. On a keyboard, press `[` or `]` to switch groups, **↑ ↓** to select a setting and **← →** to adjust it. Confirm advances one step.
 
 Click a setting name or press **I** or **Y** on a controller to see what it does. Inside the guide, use **← →** to change the value and **↑ ↓** or **Previous / Next** to browse. Use Back to return.
 
@@ -201,7 +209,7 @@ Yellow dots mark your choices. They carry over between presets. **RESET ALL** cl
 | Light | Bounce light, shadow map, cascades, shadow range, penumbra, contact, far shadows, shadow cache, mirror shade, blend shadows |
 | Ocean | Ripples, caustics, transmission, refraction, whitecaps, shore foam, FFT waves, local waves |
 | Spray | Wake, mist, splash, side spray, GPU spray, lens drops, glass drops, wet surface |
-| Craft | Hull detail, PBR finish, wear, smoke, heat haze, motion blur, focus, lens flare |
+| Craft | Hull detail, PBR finish, heat haze, motion blur, focus, lens flare |
 | Sky | High clouds, weather, volume cloud, cloud shade, scattering, light shafts, fog, rainfall, lightning, adaptation |
 | Lens | Bloom, film LUT, tonemap, fringe, grain, vignette, distortion, sharpen |
 | Scene | Occlusion, screen GI, screen rays, probes |

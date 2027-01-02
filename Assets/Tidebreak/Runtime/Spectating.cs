@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 using Tidebreak.Net;
-#if !UNITY_WEBGL || UNITY_EDITOR
+#if UNITY_STANDALONE || UNITY_EDITOR
 using System.Collections.Generic;
 using System.Net.Sockets;
 #endif
@@ -61,7 +61,7 @@ namespace Tidebreak
         void ReadView()
         {
             audience.Poll(Now);
-            if(audience.Error!=null) {ExitView(audience.Error);return;}
+            if(audience.Error!=null) {deck.RemoteRelease=audience.RemoteRelease;ExitView(audience.Error);return;}
             if(!audience.Connected) return;
             page=Page.Spectate;
             var next=audience.Race;
@@ -133,7 +133,7 @@ namespace Tidebreak
         internal bool SharingRace
         {
             get {
-#if !UNITY_WEBGL || UNITY_EDITOR
+#if UNITY_STANDALONE || UNITY_EDITOR
                 return broadcaster!=null;
 #else
                 return false;
@@ -141,7 +141,7 @@ namespace Tidebreak
             }
         }
 
-#if !UNITY_WEBGL || UNITY_EDITOR
+#if UNITY_STANDALONE || UNITY_EDITOR
         Harbour broadcaster;
         List<LanAdapter> shareAdapters;
         int shareDevice,watchHeat;

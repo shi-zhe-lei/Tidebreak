@@ -43,6 +43,42 @@ namespace Tidebreak.Tests
         }
 
         [Test]
+        public void IncompatibleViewerCannotStartPresenceOrConsumeAFrame()
+        {
+            var server=new WatchServer(Code);
+            var request=WatchSnapshot.Request(Code).Replace(Wire.Release,"1.0.0")+"|"+Guid.NewGuid().ToString("N");
+            Assert.AreEqual(Wire.Fail("version"),Encoding.ASCII.GetString(server.Read(IPAddress.Loopback,request)));
+            Assert.AreEqual(0,server.Viewers);
+            using var feed=new WatchFeed(Link,0);
+            var packet=WatchSnapshot.Capture(null,0,1,false);
+            packet.release="1.0.0";
+            feed.Accept(JsonUtility.ToJson(packet),0);
+            Assert.AreEqual("version",feed.Error);
+            Assert.AreEqual("1.0.0",feed.RemoteRelease);
+            Assert.IsFalse(feed.Connected);
+            Assert.IsNull(feed.Race);
+        }
+
+        [Test]
+        public void SpectatorPacketCarriesOnlyBoundedImpactStrengthAndAge()
+        {
+            var race=new Race(new Course(0),Mode.TimeTrial);
+            var run=new RegattaRun(race,false){Countdown=0};
+            race.Me.Strike=-.84f;race.Me.StrikeAge=.21f;
+            using var feed=new WatchFeed(Link,0);
+            feed.Accept(Frame(run),.1);
+            Assert.IsNull(feed.Error);
+            Assert.AreEqual(race.Me.Strike,feed.Race.Me.Strike);
+            Assert.AreEqual(race.Me.SmokeLoad,feed.Race.Me.SmokeLoad);
+            var packet=WatchSnapshot.Capture(run,0,1,false);
+            packet.boats[0].strike=-1.1f;
+            Assert.IsFalse(packet.Valid(race.Track));
+            packet.boats[0].strike=-1;
+            packet.boats[0].age=-.01f;
+            Assert.IsFalse(packet.Valid(race.Track));
+        }
+
+        [Test]
         public void SpectatorsCannotJoinOrInjectInputsEvenWhenAllBoatsAreOccupied()
         {
             var room=new Room("115577",Mode.Relay,new Course(1),3);
@@ -58,10 +94,10 @@ namespace Tidebreak.Tests
             service.Publish(room.Run,room.Course,room.Heat,false,1);
             foreach(var path in new[]{"/sync","/mobile","/frame"})
                 StringAssert.StartsWith("HTTP/1.1 404",Post(service,path,"{}"));
-            StringAssert.EndsWith(Wire.Fail("code"),Post(service,"/watch","1|111111"));
+            StringAssert.EndsWith(Wire.Fail("code"),Post(service,"/watch",WatchSnapshot.Request("111111")));
             StringAssert.EndsWith(Wire.Fail("version"),Post(service,"/watch","0|"+Code));
-            StringAssert.EndsWith(Wire.Fail("malformed"),Post(service,"/watch","1|"+Code+"|throttle"));
-            string response=Post(service,"/watch","1|"+Code);
+            StringAssert.EndsWith(Wire.Fail("malformed"),Post(service,"/watch",WatchSnapshot.Request(Code)+"|throttle"));
+            string response=Post(service,"/watch",WatchSnapshot.Request(Code));
             StringAssert.StartsWith("HTTP/1.1 200",response);
             StringAssert.DoesNotContain(room.Code,response);
             foreach(var field in new[]{"peer","join","Plan","Reply","Ghost","controls","settings"})

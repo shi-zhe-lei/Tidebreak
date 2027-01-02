@@ -8,27 +8,28 @@ namespace Tidebreak.Net
     [Serializable]
     internal sealed class WatchSnapshot
     {
-        internal const int Version=1;
+        internal const int Version=2;
+        public string release;
         public int version,layout,course,heat,mode,source,tick,filled,bots,difficulty;
         public bool started,paused,finished,challenges,presence;
         public float countdown;
         public int[] teamLinks;
         public Boat[] boats;
         public string error="";
-        internal static string Request(string code)=>Version.ToString(System.Globalization.CultureInfo.InvariantCulture)+"|"+code;
+        internal static string Request(string code)=>Version.ToString(System.Globalization.CultureInfo.InvariantCulture)+"@"+Wire.Prefix+code;
 
         [Serializable]
         internal struct Boat
         {
             public int id,skin,lap,next,stamps,score,gates,perfect,jumps,bumps;
-            public float s,x,v,side,steer,h,vy,energy,burst,hit,draft,air,coast,finish,fill;
+            public float s,x,v,side,steer,h,vy,energy,burst,hit,draft,air,coast,finish,fill,strike,age;
             public bool boost,rolling;
 
             internal static Boat From(Pilot p)=>new Boat {
                 id=p.Id,skin=p.Skin,lap=p.Lap,next=p.Next,stamps=p.Stamps,score=p.Score,
                 gates=p.Gates,perfect=p.Perfect,jumps=p.Jumps,bumps=p.Bumps,s=p.S,x=p.X,v=p.V,
                 side=p.Side,steer=p.Steer,h=p.H,vy=p.Vy,energy=p.Energy,burst=p.Burst,hit=p.Hit,
-                draft=p.Draft,air=p.AirTime,coast=p.Coast,finish=p.Finish,fill=p.ChallengeFill,
+                draft=p.Draft,air=p.AirTime,coast=p.Coast,finish=p.Finish,fill=p.ChallengeFill,strike=p.Strike,age=p.StrikeAge,
                 boost=p.Boost,rolling=p.Rolling
             };
 
@@ -38,7 +39,7 @@ namespace Tidebreak.Net
                 p.Gates=gates;p.Perfect=perfect;p.Jumps=jumps;p.Bumps=bumps;
                 p.S=s;p.X=x;p.V=v;p.Side=side;p.Steer=steer;p.H=h;p.Vy=vy;p.Energy=energy;
                 p.Burst=burst;p.Hit=hit;p.Draft=draft;p.AirTime=air;p.Coast=coast;
-                p.Finish=finish;p.ChallengeFill=fill;p.Boost=boost;p.Rolling=rolling;
+                p.Finish=finish;p.ChallengeFill=fill;p.Strike=strike;p.StrikeAge=age;p.Boost=boost;p.Rolling=rolling;
             }
 
             internal bool Valid(int index,Course track,int laps,int ticks)
@@ -53,13 +54,13 @@ namespace Tidebreak.Net
                     energy>=0 && energy<=100 && burst>=0 && burst<=2 && hit>=0 && hit<=1 &&
                     draft>=0 && draft<=1 && air>=0 && air<=5 && coast>=0 && coast<400 &&
                     finish>=0 && finish<=ticks*Race.Step+.01f && (finish==0 || s>=total-.01f) &&
-                    fill>=0 && fill<=1;
+                    fill>=0 && fill<=1 && Mathf.Abs(strike)<=1 && age>=0 && age<=3;
             }
         }
 
         internal static WatchSnapshot Capture(RegattaRun run,int course,int heat,bool pause)
         {
-            var packet=new WatchSnapshot {presence=true,version=Version,layout=Wire.Version,course=course,heat=heat};
+            var packet=new WatchSnapshot {presence=true,version=Version,release=Wire.Release,layout=Wire.Version,course=course,heat=heat};
             if(run==null) return packet;
             var race=run.Race;
             packet.started=true;packet.paused=pause;packet.finished=race.Finished;
@@ -75,7 +76,7 @@ namespace Tidebreak.Net
         /// <summary>Check the full field, including compacted LAN grids and solo finishes with opponents still racing.</summary>
         internal bool Valid(Course track)
         {
-            if(version!=Version || layout!=Wire.Version || course!=track.Id || heat<0 || tick<0 ||
+            if(version!=Version || release!=Wire.Release || layout!=Wire.Version || course!=track.Id || heat<0 || tick<0 ||
                !(countdown>=0 && countdown<=3) || countdown>0 && tick>0 || (uint)difficulty>2 ||
                (uint)mode>(int)Mode.Story || paused && finished) return false;
             int count=boats?.Length??0,teams=teamLinks?.Length??0;

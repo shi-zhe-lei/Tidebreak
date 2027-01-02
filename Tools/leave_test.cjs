@@ -8,11 +8,13 @@ const assert = require('node:assert/strict');
 const script = fs.readFileSync(path.join(__dirname, '../Assets/Tidebreak/Runtime/Departure.jslib'), 'utf8');
 const origin = 'http://127.0.0.1:37691';
 const first = 'a'.repeat(32), second = 'b'.repeat(32);
-const mobile = token => token + '|001234|bye|0|';
+const release = fs.readFileSync(path.join(__dirname,'../ProjectSettings/ProjectSettings.asset'),'utf8')
+    .match(/bundleVersion: (\d+\.\d+\.\d+)/)[1];
+const mobile = token => release + '|' + token + '|001234|bye|0|';
 const packets = {
     '/mobile': mobile(first),
-    '/sync': JSON.stringify({peer:first,code:'001234',leave:true}),
-    '/watch': '1|001234|' + first + '|bye'
+    '/sync': JSON.stringify({version:6,release,peer:first,code:'001234',leave:true}),
+    '/watch': '2@'+release+'|001234|' + first + '|bye'
 };
 const flush = () => new Promise(resolve => setImmediate(resolve));
 

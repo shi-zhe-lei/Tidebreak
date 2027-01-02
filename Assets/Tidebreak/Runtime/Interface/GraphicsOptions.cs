@@ -23,6 +23,11 @@ namespace Tidebreak
         public int[] GraphicsLevels=new int[(int)Effect.Count];
         internal static bool Web=>Application.platform==RuntimePlatform.WebGLPlayer;
         internal static bool Mac=>Application.platform==RuntimePlatform.OSXPlayer;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        internal static bool Android=>true;
+#else
+        internal static bool Android=>false;
+#endif
         internal const int Presets=5;
         static readonly int[] limits={1,3,3,7,3,1,3,3,3,3,1,9,1,7,5,1,6,3,3,10,2,3,3,3,3,3,3,3,1,3,3,3,3,3,3,1,3,1,3,1,1,1,3,3,3,3,3,3,3,3,3,1,3,3,2,3,3,3,3,3,1,1,1,1,1};
         // IDs 0–3 are saved by older games. Use a separate order for stepping through metres.
@@ -30,6 +35,22 @@ namespace Tidebreak
         static readonly int[] distanceOrder={0,1,4,2,3,5,6,7,8,9,10};
         internal static int ShadowMetres(int value)=>distances[Clamp(value,0,distances.Length-1)];
         internal static int MaxLevel(Effect e)=>(uint)e<(uint)Effect.Count?limits[(int)e]:0;
+
+        // Preserve the saved IDs. Native phones only offer modes implemented by their renderer.
+        static readonly int[] androidAA={0,1,2,4,5};
+        internal static bool Selectable(Effect e,bool android)=>
+            (uint)e<(uint)Effect.Count && e is not (Effect.Wear or Effect.Smoke) &&
+            (!android || e!=Effect.FrameGeneration);
+
+        /// <summary>Adapt imported desktop choices without rewriting their stored values.</summary>
+        internal static int AndroidLevel(Effect e,int value)=>e switch
+        {
+            Effect.FrameGeneration=>0,
+            Effect.Upscale=>value==1?1:0,
+            Effect.Antialias=>value switch {3 or 7=>2,6=>4,_=>value},
+            Effect.Soft=>Min(value,1),
+            _=>value
+        };
 
         internal static bool DefaultEffect(Effect effect,int quality,bool web,bool mac)=>
             Baseline(effect,quality,web,mac)>0;
@@ -51,6 +72,7 @@ namespace Tidebreak
                 Effect.Reflection=>q>=(portable?2:1)?tier:0,
                 Effect.Cadence=>portable && q<=2?1:0,
                 Effect.Weather=>q>0?1:0,
+                Effect.Wear or Effect.Smoke=>1,
                 Effect.Light or Effect.Foam or Effect.Waves or Effect.Sky or Effect.Caustics=>q>0?tier:0,
                 Effect.Hull or Effect.Finish or Effect.Transparency or Effect.Wet or Effect.ShoreFoam=>q>=2?tier:0,
                 Effect.Bloom=>q>=2?(q==2?1:2):0,
@@ -67,19 +89,24 @@ namespace Tidebreak
             return Min(MaxLevel(e),value);
         }
 
+        // M1/M2 and player saves reserve these slots even though both effects are always active.
+        internal static void ClearImpactOverrides(int[] levels)=>
+            levels[(int)Effect.Wear]=levels[(int)Effect.Smoke]=0;
+
         internal void ValidateGraphics()
         {
             if(GraphicsLevels==null || GraphicsLevels.Length!=(int)Effect.Count)
                 System.Array.Resize(ref GraphicsLevels,(int)Effect.Count);
             for(int i=0;i<GraphicsLevels.Length;i++)
                 if((uint)GraphicsLevels[i]>MaxLevel((Effect)i)+1) GraphicsLevels[i]=0;
+            ClearImpactOverrides(GraphicsLevels);
             GraphicsOverrides&=8191; GraphicsValues&=GraphicsOverrides;
         }
 
         internal bool Pinned(Effect e)
         {
             int i=(int)e;
-            return (uint)i<(uint)Effect.Count &&
+            return Selectable(e,Android) &&
                 ((GraphicsLevels!=null && i<GraphicsLevels.Length && GraphicsLevels[i]>0) ||
                  i<13 && (GraphicsOverrides & (1<<i))!=0);
         }
@@ -88,14 +115,32 @@ namespace Tidebreak
         {
             int i=(int)e;
             if((uint)i>=(uint)Effect.Count) return 0;
+            if(e is Effect.Wear or Effect.Smoke) return 1;
+            int value;
             if(GraphicsLevels!=null && i<GraphicsLevels.Length && GraphicsLevels[i]>0)
-                return Min(MaxLevel(e),GraphicsLevels[i]-1);
-            if(i<13 && (GraphicsOverrides & (1<<i))!=0)
-                return (GraphicsValues & (1<<i))==0?0:Max(1,Baseline(e,Quality,Web,Mac));
-            return Baseline(e,Quality,Web,Mac);
+                value=Min(MaxLevel(e),GraphicsLevels[i]-1);
+            else
+            {
+                value=Android?AndroidGraphics.Baseline(e,Quality):Baseline(e,Quality,Web,Mac);
+                if(i<13 && (GraphicsOverrides & (1<<i))!=0)
+                    value=(GraphicsValues & (1<<i))==0?0:Max(1,value);
+            }
+            return Android?AndroidLevel(e,value):value;
         }
 
         internal bool Enabled(Effect e)=>Level(e)>0;
+
+        /// <summary>Cycle in display order, skipping unsupported modes in either direction.</summary>
+        internal static int NextLevel(Effect e,int old,int step,bool android)
+        {
+            if(android) old=AndroidLevel(e,old);
+            if(step==0) return old>0?0:1;
+            int[] order=e==Effect.Range?distanceOrder:android && e==Effect.Antialias?androidAA:null;
+            int n=order!=null?order.Length:android && (e is Effect.Upscale or Effect.Soft)?2:MaxLevel(e)+1;
+            int index=order!=null?System.Array.IndexOf(order,old):old;
+            int next=(index+n+step%n)%n;
+            return order!=null?order[next]:next;
+        }
 
         /// <summary>Store selections independently, including explicit off. Zero step toggles for diagnostics.</summary>
         internal void ChangeEffect(int row,int step=0)
@@ -106,13 +151,10 @@ namespace Tidebreak
                 GraphicsLevels=new int[(int)Effect.Count];
                 return;
             }
-            if((uint)row>=(uint)Effect.Count) return;
-            ValidateGraphics();
             var e=(Effect)row;
-            int n=MaxLevel(e)+1,old=Level(e);
-            int value=step==0?(old>0?0:1):(old+n+step)%n;
-            if(e==Effect.Range && step!=0)
-                value=distanceOrder[(System.Array.IndexOf(distanceOrder,old)+n+step)%n];
+            if(!Selectable(e,Android)) return;
+            ValidateGraphics();
+            int value=NextLevel(e,Level(e),step,Android);
             GraphicsLevels[row]=value+1;
             if(row>=13) return;
             int bit=1<<row;

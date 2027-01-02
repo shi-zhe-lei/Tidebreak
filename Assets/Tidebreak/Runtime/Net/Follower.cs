@@ -12,6 +12,7 @@ namespace Tidebreak.Net
     {
         readonly Request command;
         readonly string endpoint;
+        internal string RemoteRelease {get;private set;}="";
         UnityWebRequest pending;
         Departure departure;
         double sent,received,next,joined;
@@ -31,7 +32,7 @@ namespace Tidebreak.Net
             Url=url;
             joined=received=now;
             if(!Wire.Address(url,out endpoint,out string code)) { Error="address";return; }
-            command=new Request {peer=Guid.NewGuid().ToString("N"),code=code,join=true,courseCount=CourseSpec.Count};
+            command=new Request {peer=Guid.NewGuid().ToString("N"),code=code,probe=true,courseCount=CourseSpec.Count};
         }
 
         UnityWebRequest Send()
@@ -52,7 +53,7 @@ namespace Tidebreak.Net
         /// <summary>Reject mismatched versions and malformed seats before indexing any arrays.</summary>
         public static bool Valid(Snapshot snap)
         {
-            if(snap==null || snap.version!=Wire.Version || snap.seat<1 || snap.seat>=snap.slots ||
+            if(snap==null || snap.version!=Wire.Version || snap.release!=Wire.Release || snap.seat<1 || snap.seat>=snap.slots ||
                snap.slots>SeatGrid.Capacity || snap.course<0 || snap.course>=CourseSpec.Count ||
                (uint)snap.skin>=6 || (uint)snap.difficulty>2 ||
                snap.tick<0 || snap.heat<0 || !(snap.countdown>=0 && snap.countdown<=3) ||
@@ -78,7 +79,7 @@ namespace Tidebreak.Net
                     (!snap.challenges && (p.Stamps!=0 || p.ChallengeFill!=0)) ||
                     !(p.V>=0 && p.V<120) || !(Abs(p.X)<36) || !(Abs(p.Side)<256) ||
                     !(p.H>=0 && p.H<30) || !(Abs(p.Vy)<100) || p.Next<0 || p.Next>limit ||
-                    !(p.Energy>=0 && p.Energy<=100)) return false;
+                    !(p.Energy>=0 && p.Energy<=100 && Abs(p.Strike)<=1 && p.StrikeAge>=0 && p.StrikeAge<=3)) return false;
             }
             return true;
         }
@@ -86,11 +87,20 @@ namespace Tidebreak.Net
         /// <summary>Apply the room's rules and authoritative per-seat progress regardless of local HUD choices.</summary>
         internal void Accept(string json,double now)
         {
-            var packet=new Snapshot { version=0,difficulty=-1,bots=-1 };
+            var packet=new Snapshot { version=0,release=null,difficulty=-1,bots=-1 };
             try { JsonUtility.FromJsonOverwrite(json,packet); }
             catch(ArgumentException) { Error="malformed";return; }
+            if(packet.error=="version" || string.IsNullOrEmpty(packet.error) &&
+                (packet.version!=Wire.Version || packet.release!=Wire.Release))
+            { RemoteRelease=Wire.DisplayRelease(packet.release);Error="version";return; }
             if(!string.IsNullOrEmpty(packet.error)) { Error=packet.error;return; }
-            if(packet.version!=Wire.Version) { Error="version";return; }
+            if(packet.ready)
+            {
+                if(!command.probe) { Error="malformed";return; }
+                command.probe=false;command.join=true;
+                next=now;
+                return;
+            }
             if(packet.heat<heat) return;
             if(!Valid(packet)) { Error="malformed";return; }
             if(Last!=null)
@@ -116,7 +126,7 @@ namespace Tidebreak.Net
                     if(boat.S>track.Length*Race.Laps+.1f) { Error="malformed";return; }
             int ms=RoundToInt((float)(now-sent)*1_000);
             Ping=Ping<0 ? ms : RoundToInt(Lerp(Ping,ms,.23f));
-            received=now; command.join=false;
+            received=now;command.probe=command.join=false;
             Last=packet; Track=track;
             command.heat=packet.heat;
             if(!packet.started) Run=null;

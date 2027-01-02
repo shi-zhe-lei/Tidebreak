@@ -10,7 +10,7 @@ namespace Tidebreak
     internal enum Op
     {
         None, Back, Home, Resume, Retry, Next, Start, PreviousCourse, NextCourse,
-        Settings, Manual, Hangar, Event, Story, Local, Mute, Expand, Close, Quit,
+        Settings, About, Manual, Hangar, Event, Story, Local, Mute, Expand, Close, Quit,
         Quick, Cup, Trial, Difficulty, SkinPrev, SkinNext, Pick, PlayStory, Reply, LeaveBlank, ReplayStory,
         General, Audio, Display, Tune, HostDuel, HostRelay, Join, Copy, BeginRoom, Leave, LanPrev, LanNext,
         LanHost, LanJoin, RefreshRooms, RoomPage, PickRoom, Visibility,
@@ -18,7 +18,7 @@ namespace Tidebreak
         ToggleBot, MoveSeat, FillBots, ClearBots, BotSkill, EditCrews, Guide, Browse, CopyMetal, Mobile, ShareMobile,
         AllowMobile, DropMobile, PreviewMobile, MobileSlot, SaveMobile, LoadMobile,
         MobileQuality, MobileView, MobileMute, PhoneLink, PhonePair, PhoneEnd,
-        Spectate, WatchOpen, WatchStart, WatchStop, WatchConnect, WatchView, WatchPilot, WatchLead, WatchCrew
+        Spectate, WatchOpen, WatchStart, WatchStop, WatchConnect, WatchView, WatchPilot, WatchLead, WatchCrew, EditInvite
     }
 
     /// <summary>The deck draws from snapshots and posts one intent. Scene changes are owned by Regatta.</summary>
@@ -28,6 +28,7 @@ namespace Tidebreak
         Horizon oceanView;
         internal void Bind(Horizon ocean) { oceanView=ocean; ocean.Bind(ui); }
         readonly Preferences options;
+        readonly bool android;
         readonly Marks marks;
         public Op Command {get;private set;}
         public int Value {get;private set;}
@@ -45,13 +46,13 @@ namespace Tidebreak
         static readonly Color32 Panel=C(0x071d32,225),Over=C(0x174568,246);
 
         public Deck(Transform owner,Preferences settings) : this(new Canvas2D(owner),settings) {}
-        internal Deck(Canvas2D canvas,Preferences settings)
+        internal Deck(Canvas2D canvas,Preferences settings,bool? android=null)
         {
-            ui=canvas; marks=new Marks(ui); options=settings;
+            ui=canvas; marks=new Marks(ui); options=settings; this.android=android??Regatta.Android;
         }
         public void Begin(Vector2 pointer,bool primary)
         {
-            ui.Begin(Screen.width,Screen.height,pointer,primary);
+            ui.Begin(Screen.width,Screen.height,pointer,primary,Regatta.Android?Screen.safeArea:default);
             Command=Op.None; Value=0;
         }
         public void End()=>ui.End();
@@ -143,7 +144,7 @@ namespace Tidebreak
             if(!Tall) Emblem(Pad,62);
             else marks.Flagship(Pad,39,42,Lime);
             float topY=62;
-            int icons=Application.platform==RuntimePlatform.WebGLPlayer?4:5;
+            int icons=android?3:Application.platform==RuntimePlatform.WebGLPlayer?4:5;
             for(int i=0;i<icons;i++)
             {
                 int j=icons-1-i;
@@ -172,6 +173,13 @@ namespace Tidebreak
             LabelButton(x+4,navY,mode,Mark.Cup,Op.Event,En?188:162);
             ui.Rect(x+(En?183:154),navY-10,1.45f,20,C(0xedffff,133));
             LabelButton(x+(En?216:184),navY,T("机库","HANGAR"),Mark.Wing,Op.Hangar,152);
+            // Use the footer on landscape and the spare end of the navigation row in portrait.
+            float badgeX=Tall?W-Pad-111:x,badgeY=Tall?navY:H-26;
+            bool info=ui.Hot(badgeX-5,badgeY-21,121,42);
+            ui.Rect(badgeX,badgeY-14,108,28,C(0x03182d,info?220:125),3);
+            ui.Rect(badgeX,badgeY-9,2,18,info?Lime:Sky);
+            ui.Text("v"+Net.Wire.Release,badgeX+55,badgeY,18,info?Lime:Ice,false,.5f,1.3f,92);
+            if(ui.Click(badgeX-5,badgeY-21,121,42)) Choose(Op.About);
             float right=W-Pad, cy=Tall?H-84:H-85;
             float baseX=Tall?Pad:Max(W-Pad-437,W*.55f);
             if(Tall) ui.Rect(Pad,H-161,W-Pad*2,1,C(0xf5ffff,109));

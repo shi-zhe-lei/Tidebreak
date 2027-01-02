@@ -120,9 +120,10 @@ namespace Tidebreak
             while(Race.Events.Count!=0)
             {
                 var item=Race.Events.Dequeue(); Event?.Invoke(item.Type);
-                if(item.Type==Signal.Boost||item.Type==Signal.Jump||item.Type==Signal.Splash) continue;
+                // A hull tap gives sound and a directional flash without replacing a gate or lap prompt.
+                if(item.Type is Signal.Impact or Signal.Rail or Signal.Contact) Impact=Clamp01(item.Value);
+                if(item.Type is Signal.Boost or Signal.Jump or Signal.Splash or Signal.Contact) continue;
                 Cue=item.Type;SignalValue=item.Value;
-                if(Cue==Signal.Impact||Cue==Signal.Rail) Impact=1;
                 if(Cue==Signal.Gate||Cue==Signal.Perfect||Cue==Signal.Linked||Cue==Signal.Air) Flash=1;
                 Notice=Cue==Signal.Miss?0:Cue==Signal.LastLap?2.5f:1.22f;
             }

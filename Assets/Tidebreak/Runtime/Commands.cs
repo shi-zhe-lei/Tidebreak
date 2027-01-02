@@ -8,6 +8,7 @@ namespace Tidebreak
         static int Cycle(int n,int step,int count)=>(n+step+count)%count;
         void Fullscreen()
         {
+            if(Android) return;
 #if UNITY_STANDALONE && !UNITY_EDITOR
             desktop.Toggle(Now);
 #else
@@ -17,15 +18,15 @@ namespace Tidebreak
         }
 
         /// <summary>A desktop can share the solo game as well as host or join a race.</summary>
-        internal static Op LanCommand(LanRole role,bool browser,int direction,bool confirm,ref int focus)
+        internal static Op LanCommand(LanRole role,bool browser,int direction,bool confirm,ref int focus,bool android=false)
         {
             if(role==LanRole.Join) return confirm?Op.Join:Op.None;
             if(role==LanRole.Watch) return confirm?Op.WatchConnect:Op.None;
             if(role==LanRole.Mobile || browser && role==LanRole.Host) return Op.None;
             if(browser) focus=1;
-            else if(direction!=0) focus=Cycle(focus,direction,role==LanRole.Choose?4:2);
+            else if(direction!=0) focus=Cycle(focus,direction,role==LanRole.Choose?(android?3:4):2);
             if(!confirm) return Op.None;
-            if(role==LanRole.Choose) return focus==0?Op.LanHost:focus==1?Op.LanJoin:focus==2?Op.Mobile:Op.Spectate;
+            if(role==LanRole.Choose) return focus==0?Op.LanHost:focus==1?Op.LanJoin:focus==2 && !android?Op.Mobile:Op.Spectate;
             return focus==0?Op.HostDuel:Op.HostRelay;
         }
 
@@ -41,10 +42,10 @@ namespace Tidebreak
                 else if(helm.Tab) deck.Choose(Op.RefreshRooms);
                 return;
             }
-            if(helm.Broadcast && !Browser && (page==Page.Lobby || page==Page.Pause || page==Page.Race || page==Page.Finish))
+            if(helm.Broadcast && Desktop && (page==Page.Lobby || page==Page.Pause || page==Page.Race || page==Page.Finish))
                 deck.Choose(Op.WatchOpen);
             if(helm.Sound && page!=Page.Lan) deck.Choose(Op.Mute);
-            if(helm.Expand && !Browser) deck.Choose(Op.Expand);
+            if(helm.Expand && Desktop) deck.Choose(Op.Expand);
             if(helm.Back || helm.Pause && (page==Page.Race || page==Page.Pause)) deck.Choose(Op.Back);
             if(helm.Ghost && (page==Page.Event || page==Page.Race || page==Page.Pause) &&
                GhostRecords.Allowed(run?.Race.Mode??EventMode)) deck.Choose(Op.Ghost);
@@ -94,8 +95,9 @@ namespace Tidebreak
                         else if(side!=0) deck.Choose(Op.Tune,side*(deck.Row+1));
                         break;
                     }
-                    int count=deck.Tab==0?(Horizon.HdrActive?8:6):deck.Tab==1?3:8;
-                    if(helm.Tab) { deck.Choose(Op.Display,(deck.Tab+1)%4);break; }
+                    int count=deck.Tab==0?(Android?3:Horizon.HdrActive?8:6):deck.Tab==1?3:8;
+                    if(helm.Tab) { deck.Choose(deck.Tab==3?Op.About:Op.Display,(deck.Tab+1)%5);break; }
+                    if(deck.Tab==4) { if(ok) deck.Choose(Op.Back);break; }
                     if(deck.Tab==3)
                     {
                         if(helm.Info && deck.Row<(int)Effect.Count) { deck.Choose(Op.Guide,deck.Row);break; }
@@ -129,7 +131,7 @@ namespace Tidebreak
                 case Page.Lan:
                     if(!Online)
                     {
-                        var command=LanCommand(NetworkRole,Browser,side!=0?side:vertical,ok,ref deck.LanFocus);
+                        var command=LanCommand(NetworkRole,Browser,side!=0?side:vertical,ok,ref deck.LanFocus,Android);
                         if(command!=Op.None) deck.Choose(command);
                     }
                     break;
@@ -154,7 +156,7 @@ namespace Tidebreak
                 case Page.Listening: reply=null; page=Page.Finish;break;
                 case Page.Lan:
                     if(NetworkRole==LanRole.Choose) {GoHome();break;}
-#if !UNITY_WEBGL || UNITY_EDITOR
+#if UNITY_STANDALONE || UNITY_EDITOR
                     if(NetworkRole==LanRole.Mobile) {BackFromMobile();break;}
 #endif
                     if(NetworkRole==LanRole.Watch)
@@ -162,7 +164,7 @@ namespace Tidebreak
                         CloseFeed();
                         if(Browser) { GoHome();break; }
                         OpenLan();
-                        deck.LanFocus=3;
+                        deck.LanFocus=Android?2:3;
                         break;
                     }
                     if(peer!=null) Disconnect(true);
@@ -187,6 +189,11 @@ namespace Tidebreak
             switch(deck.Tab)
             {
                 case 0:
+                    if(Android)
+                    {
+                        if(row>2) return;
+                        if(row==2) row=4; // Telemetry follows quality and frame limit on Android.
+                    }
                     switch(row)
                     {
                         case 0: prefs.Quality=Cycle(prefs.Quality,step,Preferences.Presets); break;
@@ -260,7 +267,7 @@ namespace Tidebreak
         /// <summary>One owner for transitions. Single-player records never pass through the LAN state machine.</summary>
         internal void Act(Op action,int value=0)
         {
-#if !UNITY_WEBGL || UNITY_EDITOR
+#if UNITY_STANDALONE || UNITY_EDITOR
             if(LanMenu(LanRole.Mobile) && MobileAction(action)) return;
             if(watchOpen) { ShareCommand(action);return; }
             if(action==Op.WatchOpen) {ShowShare();return;}
@@ -292,6 +299,10 @@ namespace Tidebreak
                 case Op.Guide: deck.OpenGuide(value);break;
                 case Op.CopyMetal: if(page==Page.Setting && deck.Tab==3) deck.CopyMetal();break;
                 case Op.Browse: deck.BrowseGuide(value);break;
+                case Op.About:
+                    if(page==Page.Home) {returnTo=page;page=Page.Setting;}
+                    if(page==Page.Setting) {deck.CloseGuide();deck.Tab=4;deck.Row=0;}
+                    break;
                 case Op.Settings: deck.CloseGuide();deck.Tab=deck.Row=0; returnTo=page;page=Page.Setting;break;
                 case Op.Display:
                     deck.CloseGuide();deck.Tab=Min(value,3);deck.Row=0;
@@ -371,7 +382,7 @@ namespace Tidebreak
                 case Op.Spectate: if(!Browser && LanMenu(LanRole.Choose)) OpenLan(LanRole.Watch);break;
                 case Op.WatchConnect: TuneIn(watchAddress);break;
                 case Op.WatchCrew: FollowCrew();break;
-                case Op.Mobile: if(!Browser && LanMenu(LanRole.Choose)) OpenLan(LanRole.Mobile);break;
+                case Op.Mobile: if(Desktop && LanMenu(LanRole.Choose)) OpenLan(LanRole.Mobile);break;
                 case Op.LanHost: if(!Browser && LanMenu(LanRole.Choose)) OpenLan(LanRole.Host);break;
                 case Op.LanJoin: if(LanMenu(LanRole.Choose)) OpenLan(LanRole.Join);break;
                 case Op.HostDuel: Host(Mode.Versus);break;
@@ -381,8 +392,14 @@ namespace Tidebreak
                 case Op.Visibility: if(LanMenu(LanRole.Host)) inviteOnly=!inviteOnly;break;
                 case Op.RoomPage: if(CanBrowse) deck.RoomPage=value;break;
                 case Op.PickRoom:
-                    if(CanBrowse && value>=0 && value<nearby.Count) Connect(nearby[value].Url);
+                    if(CanBrowse && value>=0 && value<nearby.Count)
+                    {
+                        var item=nearby[value];
+                        if(item.Compatible) Connect(item.Url);
+                        else {deck.RemoteRelease=item.Release;problem="version";}
+                    }
                     break;
+                case Op.EditInvite: EditInvite();break;
                 case Op.Join: Connect(Browser?invite:address);break;
                 case Op.ToggleBot: case Op.MoveSeat: case Op.FillBots: case Op.ClearBots: case Op.BotSkill:
                     ArrangeRoom(action,value);break;

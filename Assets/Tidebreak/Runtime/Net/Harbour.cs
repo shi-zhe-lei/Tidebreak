@@ -8,6 +8,10 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
+#if UNITY_ANDROID && !UNITY_EDITOR
+using UnityEngine;
+using UnityEngine.Android;
+#endif
 
 namespace Tidebreak.Net
 {
@@ -39,10 +43,51 @@ namespace Tidebreak.Net
             error is NotSupportedException || error is NotImplementedException || error is SocketException ||
             error.GetType()==typeof(SystemException);
 
+        /// <summary>Android reports a prefix length, never guess that a Wi-Fi network is a /24.</summary>
+        internal static bool TryLink(string address,int prefix,out LanAdapter link)
+        {
+            link=default;
+            if(prefix<16 || prefix>30 || !Wire.IsLocal(address) || address=="127.0.0.1") return false;
+            uint bits=uint.MaxValue<<(32-prefix);
+            var mask=new IPAddress(new byte[]{255,255,(byte)(bits>>8),(byte)bits});
+            link=new LanAdapter(IPAddress.Parse(address),mask);
+            return true;
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        // Managed interface enumeration may not expose an IPv4 mask under IL2CPP. Do not use
+        // a cellular or VPN address even when the operator assigns a private IPv4 address.
+        static void ActiveLan(List<LanAdapter> choices)
+        {
+            using var manager=AndroidApplication.currentContext.Call<AndroidJavaObject>("getSystemService","connectivity");
+            using var network=manager?.Call<AndroidJavaObject>("getActiveNetwork");
+            if(network==null) return;
+            using var caps=manager.Call<AndroidJavaObject>("getNetworkCapabilities",network);
+            const int wifi=1,ethernet=3,vpn=4;
+            if(caps==null || caps.Call<bool>("hasTransport",vpn) ||
+                !caps.Call<bool>("hasTransport",wifi) && !caps.Call<bool>("hasTransport",ethernet)) return;
+            using var properties=manager.Call<AndroidJavaObject>("getLinkProperties",network);
+            using var addresses=properties?.Call<AndroidJavaObject>("getLinkAddresses");
+            int count=addresses?.Call<int>("size")??0;
+            for(int i=0;i<count;i++)
+            {
+                using var entry=addresses.Call<AndroidJavaObject>("get",i);
+                using var ip=entry.Call<AndroidJavaObject>("getAddress");
+                if(TryLink(ip.Call<string>("getHostAddress"),entry.Call<int>("getPrefixLength"),out var link))
+                    choices.Add(link);
+            }
+        }
+#endif
+
         /// <summary>Prefer an active physical NIC with a gateway. Local-only testing is always available.</summary>
         public static List<LanAdapter> Available()
         {
             var choices=new List<LanAdapter>();
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try { ActiveLan(choices); }
+            catch(AndroidJavaException) { Debug.LogWarning("Android network details unavailable. Trying interface discovery."); }
+            if(choices.Count!=0) {choices.Add(Loopback);return choices;}
+#endif
             foreach(var nic in NetworkInterface.GetAllNetworkInterfaces())
             {
                 try { AddInterface(nic,choices); }
@@ -251,7 +296,7 @@ namespace Tidebreak.Net
                 if(!hasHost) return;
                 if(watch!=null && route=="/watch" && start[0]=="POST")
                 {
-                    if(size<=0 || size>45 || end+size>data.Length || !ReadThrough(stream,data,length,end+size)) return;
+                    if(size<=0 || size>64 || end+size>data.Length || !ReadThrough(stream,data,length,end+size)) return;
                     if(peer.Client?.RemoteEndPoint is not IPEndPoint remote) return;
                     var response=watch.Read(remote.Address,Encoding.ASCII.GetString(data,end,size));
                     Header(stream,200,"application/json",response.Length);
@@ -265,9 +310,12 @@ namespace Tidebreak.Net
                 else if(mobile && route=="/mobile")
                 {
                     if(size<=0 || end+size>data.Length || !ReadThrough(stream,data,length,end+size)) return;
-                    var reply=Channel.Exchange(Encoding.ASCII.GetString(data,end,size));
+                    // Check the envelope before a stale phone can reserve the pairing slot or send a command.
+                    string body=Encoding.ASCII.GetString(data,end,size);
+                    var reply=body.StartsWith(Wire.Prefix,StringComparison.Ordinal)?
+                        Channel.Exchange(body.Substring(Wire.Prefix.Length)):"version|0|0|";
                     if(draining) reply="closed|0|0|";
-                    var answer=Encoding.ASCII.GetBytes(reply);
+                    var answer=Encoding.ASCII.GetBytes(Wire.Prefix+reply);
                     Header(stream,200,"text/plain",answer.Length);
                     stream.Write(answer,0,answer.Length);
                 }

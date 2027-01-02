@@ -80,10 +80,10 @@ namespace Tidebreak.Tests
             for(int i=0;i<expected.Length;i++)
             {
                 p.ChangeEffect(i);
-                expected[i]=!expected[i];
+                if(Preferences.Selectable((Effect)i,Preferences.Android)) expected[i]=!expected[i];
                 for(int j=0;j<expected.Length;j++)
                 {
-                    Assert.AreEqual(j<=i,p.Pinned((Effect)j));
+                    Assert.AreEqual(j<=i && Preferences.Selectable((Effect)j,Preferences.Android),p.Pinned((Effect)j));
                     Assert.AreEqual(expected[j],p.Enabled((Effect)j));
                 }
             }
@@ -238,6 +238,7 @@ namespace Tidebreak.Tests
             for(int i=0;i<(int)Effect.Count;i++)
             {
                 var e=(Effect)i;
+                if(!Preferences.Selectable(e,Preferences.Android)) continue;
                 int top=Preferences.MaxLevel(e);
                 Assert.That(top,Is.InRange(1,16),e.ToString());
                 int start=p.Level(e);
@@ -320,11 +321,91 @@ namespace Tidebreak.Tests
                 deck.MoveChoice(-1);
                 Assert.AreEqual((int)rows[rows.Length-1],deck.Row);
             }
-            CollectionAssert.DoesNotContain(seen,false);
+            Assert.AreEqual(63,System.Array.FindAll(seen,visible=>visible).Length);
+            for(int i=0;i<seen.Length;i++) Assert.AreEqual(Preferences.Selectable((Effect)i,false),seen[i]);
             deck.SelectGroup(-1);
             Assert.AreEqual(Deck.Categories.Length-1,deck.Group);
             deck.SelectGroup(Deck.Categories.Length);
             Assert.AreEqual(0,deck.Group);
+        }
+
+        [Test]
+        public void ImpactSlotsStayActiveWithoutMenuRowsOrOverrides()
+        {
+            Assert.AreEqual(39,(int)Effect.Wear);
+            Assert.AreEqual(40,(int)Effect.Smoke);
+            Assert.AreEqual(41,(int)Effect.Heat);
+            var old=new Preferences {GraphicsLevels=new int[61]};
+            old.GraphicsLevels[39]=old.GraphicsLevels[40]=old.GraphicsLevels[41]=1;
+            var p=JsonUtility.FromJson<Preferences>(JsonUtility.ToJson(old));
+            var deck=new Deck((Canvas2D)null,p);
+            foreach(var e in new[]{Effect.Wear,Effect.Smoke})
+            {
+                Assert.AreEqual(1,p.Level(e));
+                Assert.IsFalse(p.Pinned(e));
+                deck.OpenGuide((int)e);
+                Assert.IsFalse(deck.Reading);
+                Assert.IsEmpty(deck.Explain(e,false));
+                Assert.IsEmpty(deck.Explain(e,true));
+            }
+            p.ValidateGraphics();
+            for(int quality=0;quality<Preferences.Presets;quality++)
+            {
+                p.Quality=quality;
+                foreach(var e in new[]{Effect.Wear,Effect.Smoke})
+                {
+                    foreach(int step in new[]{-1,0,1}) p.ChangeEffect((int)e,step);
+                    Assert.IsTrue(p.Enabled(e));
+                    Assert.IsFalse(p.Pinned(e));
+                    Assert.Zero(p.GraphicsLevels[(int)e]);
+                    Assert.IsTrue(Preferences.DefaultEffect(e,quality,false,false));
+                    Assert.IsTrue(Preferences.DefaultEffect(e,quality,false,true));
+                    Assert.IsTrue(Preferences.DefaultEffect(e,quality,true,false));
+                }
+            }
+            Assert.IsTrue(p.Pinned(Effect.Heat));
+            Assert.IsFalse(p.Enabled(Effect.Heat));
+            p.ChangeEffect((int)Effect.Count);
+            Assert.IsTrue(p.Enabled(Effect.Wear) && p.Enabled(Effect.Smoke));
+        }
+
+        [Test]
+        public void NativeAndroidOffersOnlyItsDisplayModesAndPreservesSavedIds()
+        {
+            var groups=Deck.GroupsFor(true);
+            Assert.AreEqual(8,groups[0].Length);
+            var seen=new bool[(int)Effect.Count];
+            foreach(var group in groups)
+                foreach(var e in group)
+                {
+                    Assert.IsFalse(seen[(int)e]);
+                    seen[(int)e]=true;
+                }
+            Assert.AreEqual(62,System.Array.FindAll(seen,visible=>visible).Length);
+            for(int i=0;i<seen.Length;i++)
+            {
+                var e=(Effect)i;
+                bool available=e is not (Effect.FrameGeneration or Effect.Wear or Effect.Smoke);
+                Assert.AreEqual(available,seen[i],e.ToString());
+                Assert.AreEqual(available,Preferences.Selectable(e,true),e.ToString());
+            }
+            void Check(Effect e,int[] stored,int[] order)
+            {
+                Assert.AreEqual(Preferences.MaxLevel(e)+1,stored.Length);
+                for(int v=0;v<stored.Length;v++)
+                {
+                    int current=Preferences.AndroidLevel(e,v);
+                    Assert.AreEqual(stored[v],current);
+                    int k=System.Array.IndexOf(order,current);
+                    Assert.GreaterOrEqual(k,0);
+                    Assert.AreEqual(order[(k+1)%order.Length],Preferences.NextLevel(e,v,1,true));
+                    Assert.AreEqual(order[(k+order.Length-1)%order.Length],Preferences.NextLevel(e,v,-1,true));
+                }
+            }
+            Check(Effect.Antialias,new[]{0,1,2,2,4,5,4,2},new[]{0,1,2,4,5});
+            Check(Effect.Upscale,new[]{0,1,0,0,0,0,0,0},new[]{0,1});
+            Check(Effect.Soft,new[]{0,1,1},new[]{0,1});
+            Assert.Zero(Preferences.AndroidLevel(Effect.FrameGeneration,1));
         }
 
         [Test]
