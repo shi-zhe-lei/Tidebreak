@@ -157,17 +157,18 @@ namespace Tidebreak
                 float lo,hi,perpendicular,step;
                 if(side)
                 {
-                    lo=left && stats?498:232;
-                    float gauge=!left && touch?TouchLayout.SpeedY(h,tall,tap):instruments;
-                    hi=Min(rear-54,left && tall?h*.75f:gauge-129);
-                    perpendicular=left?Width/2+16:w-Width/2-16;
+                    lo=left && stats?(tall?600:498):tall?264:232;
+                    float lowerLimit=!left && touch?TouchLayout.RailBottom(h,tall,tap):instruments;
+                    hi=Min(rear-54,left && tall?h*.75f:lowerLimit-129);
+                    perpendicular=left?Width/2+16:w-Width/2-CourseRail.Gutter;
                     step=Height+7;
                 }
                 else
                 {
                     lo=(tall?(front?164:12):front?300:margin)+Width/2;
-                    hi=w-(tall?12:front?300:margin)-Width/2;
-                    perpendicular=front?(tall?130:121):rear;
+                    float rightInset=tall?(!front && !touch?CourseRail.Gutter:12):front?300:margin;
+                    hi=w-rightInset-Width/2;
+                    perpendicular=front?(tall?202:131):rear;
                     step=Width+7;
                 }
                 int count=0;
@@ -268,6 +269,7 @@ namespace Tidebreak
                 var projected=ui.SafeViewport(world.Project(hull+Vector3.up*2.9f));
                 if(projected.z<3 || projected.y<.29f || projected.y>.79f || projected.x<.07f || projected.x>.93f) continue;
                 float sx=projected.x*W,sy=H*(1-projected.y)-12;
+                if(sx>W-CourseRail.Gutter-82) continue;
                 bool friend=race.IsAlly(id);
                 var accent=friend?Sky:Milk;
                 ui.Tri(P(sx-6,sy-2),P(sx+6,sy-2),P(sx,sy+5),accent);

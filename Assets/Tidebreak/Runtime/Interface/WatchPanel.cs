@@ -60,21 +60,20 @@ namespace Tidebreak
             ui.Rect(edge,36,108,40,tint,6);
             ui.Dot(edge+19,56,5,Ink);
             ui.Text(state,edge+66,56,En?25:21,Ink,En,.5f,1,70);
-            ui.Text(T(race.Track.Spec.Chinese,race.Track.Spec.English),edge+137,56,En?34:30,Milk,En,
-                0,.7f,span-(touch?459:436));
+            SpeedMeter(boat);
+            ui.Text(T(race.Track.Spec.Chinese,race.Track.Spec.English),stack?edge:edge+137,stack?94:56,
+                stack?21:En?34:30,Milk,En,0,.7f,stack?M-edge-18:M-edge-290);
             float close=touch?ui.TapSize:64;
-            ui.Text(Timecode(boat.Finish>0?boat.Finish:race.Time),right-close-(touch?16:24),56,
-                touch && stack?36:42,Milk,true,1,.45f,touch?192:204);
+            ui.Text(Timecode(boat.Finish>0?boat.Finish:race.Time),right-close-(touch?16:24),stack?132:56,
+                stack?36:42,Milk,true,1,.45f,stack?Min(192,span-close-322):204);
             IconButton(right-close*.5f,56,Mark.Close,Op.Back,close);
 
-            ui.Text(T("名次","POS")+"   "+boat.Place+" / "+total,edge,117,26,Lime,En,0,.48f,134);
-            ui.Text(T("圈数","LAP")+"   "+boat.Lap+" / "+race.LapCount,edge+165,117,24,Milk,En,0,.55f,123);
+            ui.Text(T("名次","POS")+"   "+boat.Place+" / "+total,edge,stack?132:117,26,Lime,En,0,.48f,134);
+            ui.Text(T("圈数","LAP")+"   "+boat.Lap+" / "+race.LapCount,edge+(stack?139:165),stack?132:117,24,Milk,En,0,.55f,123);
             string net=ping<0?"":ping+" ms";
-            ui.Text(net,right,touch?127:117,touch?23:21,stalled?Ember:Ice,false,1,.35f,97);
-            float start=edge+316,length=span-440;
-            ui.Rect(start,114,length,6,A(Ice,72));
-            ui.Rect(start,114,length*Clamp01(boat.S/race.Total),6,Lime);
-            if(race.LapCount>1) ui.Rect(start+length*.5f-1,109,2,16,Milk);
+            ui.Text(net,right,stack?132:touch?127:117,touch?23:21,stalled?Ember:Ice,false,1,.35f,97);
+            float railBase=H-(stack?(touch?414:273):247);
+            DistanceMeter(new CourseRail(W,railBase),race,boat);
 
             if(finished) WatchStandings(race,boat,edge);
             if(stalled) Banner(T("画面已停留，正在重新连接","FEED INTERRUPTED    /    RECONNECTING"),H*(finished?.64f:.29f),Ember);
@@ -95,14 +94,12 @@ namespace Tidebreak
             float y=touch?H-25-bar*.5f:H-87;
             float cell=touch && stack?w:(w-(stack?14:touch?268:240))*.5f;
             float pilotY=touch && stack?y-bar-13:y;
-            float speedY=touch?pilotY-(stack?bar+13:bar*.5f+53):y-99;
-            float digits=ui.Text(RoundToInt(boat.V*3.6f).ToString("000"),x,speedY,57,Milk,true,0,.5f,112,.065f);
-            ui.Text("KM/H",x+digits+9,speedY+6,22,Sky,true,0,.55f,61);
+            float detailY=touch?pilotY-(stack?bar+13:bar*.5f+53):y-99;
             string detail=pair?PairLabel(race,boat.Id)+T("   同步门 ","   LINKS ")+
                 race.TeamLinks[race.TeamOf(boat.Id)]+" / "+race.LinkTarget:
                 boat.Finish>0?T("已冲线","FINISHED"):T("剩余 ","TO GO  ")+CeilToInt(Max(0,race.Total-boat.S))+" M";
-            ui.Text(detail,stack?x+191:x+w,speedY,25,pair?CrewInk(race.Grid.Team(boat.Id)):Milk,
-                En,stack?0:1,.6f,stack?w-411:340);
+            ui.Text(detail,x,detailY,25,pair?CrewInk(race.Grid.Team(boat.Id)):Milk,
+                En,0,.6f,stack?w-226:340);
             string paint=T(livery.Chinese,livery.English);
             WatchPicker(x,pilotY,cell,paint+"    #"+Index(livery.Number),WatchName(race,boat),
                 Color32.Lerp(C(livery.Body),Milk,.36f),Op.WatchPilot,total>1);
@@ -111,7 +108,7 @@ namespace Tidebreak
             {
                 float bw=touch?stack?202:226:stack?190:202,bh=touch?bar:stack?65:88;
                 float left=stack?x+w-bw:M-bw*.5f;
-                float top=touch?(stack?speedY:y)-bh*.5f:stack?y-131:y-44;
+                float top=touch?(stack?detailY:y)-bh*.5f:stack?y-131:y-44;
                 bool hot=ui.ExactHot(left,top,bw,bh);
                 var ink=autoLead?Lime:hot?Sky:Milk;
                 ui.Shade(left+bw*.5f,top+bh*.5f,bw*.75f,bh*.76f,autoLead?A(Lime,37):A(Ink,206));

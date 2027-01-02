@@ -4,7 +4,7 @@
 
 ## Android app
 
-**Android revision 4 (r4)** by solo developer **Gary_6Stones** uses game version **1.13.0** and APK version code `10130004`. Install `Tidebreak-Android-arm64.apk` and turn the device to landscape. The launcher icon has room for different masks. The game starts without a Unity splash logo. Scenery fills the display around camera cutouts while text, gauges, buttons and touch targets stay inside the safe area.
+**Android revision 5 (r5)** by solo developer **Gary_6Stones** uses game version **1.13.0** and APK version code `10130005`. Install `Tidebreak-Android-arm64.apk` and turn the device to landscape. The launcher icon has room for different masks. The game starts without a Unity splash logo. Scenery fills the display around camera cutouts while text, gauges, buttons and touch targets stay inside the safe area.
 
 Start with [Touch controls](#touch-controls). **Settings → Display** shows the graphics API, resolution, refresh rate, frame limit and telemetry controls. Backgrounding pauses solo play. In a LAN session, leave the room before switching apps.
 
@@ -19,6 +19,8 @@ Extract the whole archive. Run `Tidebreak.exe` on Windows or open `Tidebreak.app
 For offline play, open `Tidebreak-Offline.html` in a WebGL 2 browser. Click the game to activate audio. If the browser restricts local files, use the desktop edition or open a LAN invitation from a nearby host.
 
 To change the language, open the gear icon, select the third tab **驾驶**, then toggle its first row **语言**. Click **START RACE**. The boat cruises automatically. Steer through blue gates to collect energy. Boost with Shift and jump as the barrier warning changes to **SPACE**.
+
+**Read the gauges**　On every platform, speed and energy appear at the top center. The bar on the right fills from bottom to top over the entire race. Each tick marks a lap boundary. In a two-lap race you reach the midpoint at the end of lap one. In Story, watch for the yellow sail marker to know when to ease off.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -50,7 +52,7 @@ Choose another layout under **Settings → Pilot → Touch layout**.
 
 - **Select a course** by tapping the route map. Use its arrows to cycle through courses. In the hangar, drag the boat to rotate it, tap a part for a closer look and tap a colour to preview a livery.
 - **Change settings** using the side menu. It moves to the top in narrow windows. Extra options have page arrows. In Advanced, tap a name for an explanation, the left or right half of a value to step through levels, or a switch to toggle it.
-- **Change view or pause** with the camera and pause icons at the top right. You can keep steering with your other hand. Pausing stops solo races. LAN races continue.
+- **Change view or pause**　Tap the white boat with the blue arrow at the top right to change views while steering with another finger. Tap the two bars beside it to pause. Pausing stops solo races. LAN races continue.
 - **Join or watch** by tapping a room row or choosing the spectator option. Select the boat and camera independently. In a paired phone browser, tap and release the close icon beside the connection status to disconnect during a race. Steering swipes do not disconnect.
 
 ## More ways to race
@@ -76,7 +78,7 @@ In all three solo events, a cyan **DEMO** boat shows turns, gates and jumps unti
 
 Finish a valid race steering the boat yourself to record your own line, even if you take longer than the demo. Auto Gas counts. Autopilot disqualifies the run. Only a faster valid run replaces it. Recording continues with the ghost hidden, and any faster personal best from an older version stays intact.
 
-The countdown shows **MY GHOST** or **DEMO** and the recorded finish time. Once the race begins, the display compares your time with the ghost's at **the same distance along the course**. For example, if you reach a bend on lap two in 90 seconds and the ghost took 91 seconds to get there, you are one second ahead. In landscape, a cyan triangle on the progress bar shows where the ghost is now. The results show your final gap. **GHOST SAVED** confirms a new recording.
+The countdown shows **MY GHOST** or **DEMO** and the recorded finish time. Once the race begins, the display compares your time with the ghost's at **the same distance along the course**. For example, if you reach a bend on lap two in 90 seconds and the ghost took 91 seconds to get there, you are one second ahead. When the ghost marker is above yours on the right-hand bar, the ghost is ahead. The results show your final gap. **GHOST SAVED** confirms a new recording.
 
 The ghost fades when boats overlap. It cannot collide, provide a slipstream, take a place or earn cup points. Story mode, LAN races and finish replays leave ghosts out.
 
@@ -145,7 +147,7 @@ In LAN play, the host's setting at room creation applies to every heat, includin
 | Follow the leader | FOLLOW FIRST | Tab |
 | Leave the view | Top right × | Esc |
 
-Choose chase, cockpit, waterline, aerial, look back or director. Director cuts between cameras. Follow first selects the leading boat still racing. Enable both to follow the action automatically. Switching boats manually disables leader tracking. Single-boat races offer camera switching only.
+When you switch boats, the speed, energy and race progress gauges follow the boat you select. Choose chase, cockpit, waterline, aerial, look back or director. Director cuts between cameras. Follow first selects the leading boat still racing. Enable both to follow the action automatically. Switching boats manually disables leader tracking. Single-boat races offer camera switching only.
 
 **After crossing the line**　If other LAN pilots are still racing, select **WATCH RACE** or press Enter. Exit the view to return to your boat with your seat and time intact.
 
@@ -218,7 +220,7 @@ The host can choose **REMATCH** to keep substitutes. To let a friend return, cho
 
 ## Your last six seconds
 
-Select **Replay** or press R on a race results screen. Space pauses and resumes. Click the timeline or use the arrow keys to seek. C changes between cinematic and chase views. Esc returns to the results. LAN replays end at your own crossing. Starting the next heat replaces this in-memory clip.
+Select **Replay** or press R on a race results screen. Space pauses and resumes. Click the bottom timeline or use the arrow keys to seek. The gauges show speed, energy and race progress recorded at that instant. C changes between cinematic and chase views. Esc returns to the results. LAN replays end at your own crossing. Starting the next heat replaces this in-memory clip.
 
 ## Picture and performance
 

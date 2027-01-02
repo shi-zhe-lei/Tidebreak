@@ -72,7 +72,7 @@ namespace Tidebreak.Tests
             var race=new Race(new Course(0),Mode.Versus,0,1,2,1);
             for(int tick=5;tick<=2_400;tick+=5)
             {
-                var leader=new Pilot(1,2){S=MinDistance(tick),Finish=tick>=1_200?10:0};
+                var leader=new Pilot(1,2){S=MinDistance(tick),Energy=tick/24f,Finish=tick>=1_200?10:0};
                 var other=new Pilot(0,1){S=tick*.5f};
                 race.Receive(new []{other,leader},tick,0,tick==2_400);
             }
@@ -81,7 +81,11 @@ namespace Tidebreak.Tests
             Assert.IsTrue(clip.Ready);
             clip.Restart(true);Assert.AreEqual(4,clip.Time,.001f);
             Assert.AreEqual(480,clip.Me.S,.01f);
-            clip.Seek(6);Assert.AreEqual(1_200,clip.Me.S,.01f);
+            Assert.AreEqual(20,clip.Me.Energy,.01f);
+            clip.Seek(3.15f);Assert.AreEqual(35.75f,clip.Me.Energy,.01f);
+            clip.Seek(1);Assert.AreEqual(25,clip.Me.Energy,.01f);
+            Assert.AreEqual(100,race.Me.Energy,.01f);
+            clip.Seek(6);Assert.AreEqual(50,clip.Me.Energy,.01f);Assert.AreEqual(1_200,clip.Me.S,.01f);
             Assert.AreEqual(600,clip.Boats[0].S,.01f);
             Assert.AreEqual(1_200,race.Pilots[0].S,.01f);
             Assert.AreEqual(2_400,race.Ticks);

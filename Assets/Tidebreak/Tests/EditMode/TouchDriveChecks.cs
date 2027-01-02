@@ -60,7 +60,7 @@ namespace Tidebreak.Tests
             Assert.AreEqual(DriveKey.Jump,a.KeyAt(a.Jump));
             Assert.Greater(a.BoostRadius,a.ActionRadius);
             Assert.That(a.Jump.x,Is.InRange(a.Brake.x,a.Boost.x));
-            Assert.Greater(a.Jump.y-a.ActionRadius,a.GaugeY+43);
+            Assert.Greater(a.Jump.y-a.ActionRadius,a.RailBase+43);
             Assert.Less(a.Jump.y,a.Boost.y-a.BoostRadius);
             Assert.Greater(Vector2.Distance(a.Jump,a.Boost),a.BoostRadius+a.ActionRadius+6);
             Assert.Greater(a.Brake.x-a.ActionRadius,w*.5f+(tap+132)*.5f);
@@ -201,7 +201,7 @@ namespace Tidebreak.Tests
                 var p=centres[i];
                 float r=Radius(i);
                 Assert.That(p.x,Is.InRange(r+12,width-r-12));
-                Assert.That(p.y,Is.InRange(pad.GaugeY+43+r,height-r-12));
+                Assert.That(p.y,Is.InRange(pad.RailBase+43+r,height-r-12));
                 Assert.Greater(Mathf.Abs(p.x-width*.5f),gap+r);
                 for(int j=0;j<i;j++)
                     Assert.Greater(Vector2.Distance(p,centres[j]),r+Radius(j)+6);
@@ -345,7 +345,7 @@ namespace Tidebreak.Tests
             bool tall=height>width;
             float radius=layout.PedalRadius;
             float top=layout.Pedal.y-layout.Travel-radius;
-            Assert.Greater(top,layout.GaugeY+43);
+            Assert.Greater(top,layout.RailBase+43);
             Assert.LessOrEqual(layout.Pedal.y+layout.Travel+radius,height-20);
             Assert.Greater(layout.Pedal.x-radius,width-225);
             Assert.IsTrue(layout.OnPedal(layout.Pedal+Vector2.right*radius));
@@ -359,7 +359,7 @@ namespace Tidebreak.Tests
             if(tall)
             {
                 Assert.Less(rear+22,top);
-                Assert.Greater(rear-22,layout.GaugeY+40);
+                Assert.Greater(rear-22,layout.RailBase+40);
             }
             else Assert.Less(rear+22,height-179);
         }
@@ -549,12 +549,12 @@ namespace Tidebreak.Tests
             float r=layout.PedalRadius,half=r+layout.Travel;
             var pedal=new Rect(layout.Pedal.x-r,layout.Pedal.y-half,2*r,2*half);
             var rear=new Rect(tall?12:300,h-(tall?323:189)-21,w-(tall?24:600),44);
-            float by=TouchLayout.SpeedY(h,tall);
+            float by=TouchLayout.RailBottom(h,tall);
             Assert.AreEqual(h-(tall?388:395),by);
-            var instruments=new Rect(w-348,by-104,335,146);
+            var instruments=new Rect(w-CourseRail.Gutter,180,CourseRail.Gutter,by+42-180);
             Assert.IsTrue(pedal.xMin>=0 && pedal.yMin>=0 && pedal.xMax<=w && pedal.yMax<=h);
             Assert.IsFalse(pedal.Overlaps(rear),"Rear bearings");
-            Assert.IsFalse(pedal.Overlaps(instruments),"Speed and energy");
+            Assert.IsFalse(pedal.Overlaps(instruments),"Course progress");
             Assert.IsFalse(pedal.Overlaps(Deck.VenueBounds(w,h,true)),"Venue prompt");
             Assert.IsFalse(pedal.Overlaps(new Rect(18,157,240,313)),"Telemetry");
             if(!tall) Assert.IsFalse(pedal.Overlaps(new Rect(20,h-370,210,182)),"Route map");

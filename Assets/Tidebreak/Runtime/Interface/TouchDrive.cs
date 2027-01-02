@@ -15,7 +15,7 @@ namespace Tidebreak
         public readonly Vector2 Left,Right,Gas,Brake,Boost,Jump,Wheel;
         public readonly float ArrowRadius,GasRadius,ActionRadius,BoostRadius;
         public readonly bool Classic,AutoGas;
-        public readonly float Tap,ClockEnd,GaugeY,SteerRange,JumpTravel;
+        public readonly float Tap,ClockEnd,RailBase,SteerRange,JumpTravel;
         public bool Mobile=>Tap>0;
         public const float PauseSize=53;
         public readonly float Edge;
@@ -41,7 +41,7 @@ namespace Tidebreak
             float reach=portrait?(tap>0?30:34):phone?44:41;
             float bottom=phone?26:tap>0?30:22;
             Pedal=P(width-PedalRadius-reach,height-PedalRadius-Travel-bottom);
-            GaugeY=SpeedY(height,portrait,tap);
+            RailBase=RailBottom(height,portrait,tap);
             SteerRange=autoGas?(portrait?82:phone?108:94):phone?112:tap>0?96:88;
             JumpTravel=phone?82:tap>0?68:64;
 
@@ -62,7 +62,7 @@ namespace Tidebreak
                 P(width-(portrait?176:phone?275:244),height-(portrait?170:phone?290:254));
         }
 
-        public static float SpeedY(float height,bool portrait,float tap=0)=>
+        public static float RailBottom(float height,bool portrait,float tap=0)=>
             height-(tap>80?(portrait?438:441):tap>0?(portrait?408:404):portrait?388:395);
 
         internal static float RearY(float height,bool portrait,float tap)=>

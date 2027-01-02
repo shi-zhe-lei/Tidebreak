@@ -69,15 +69,15 @@ namespace Tidebreak
         }
 
         /// <summary>Measure time at equal course distance, even when the two boats are on different laps.</summary>
-        internal void GhostHud(RegattaRun game)
+        internal void GhostHud(RegattaRun game,CourseRail rail,float edge)
         {
             var race=game.Race;
             if(!GhostRecords.Allowed(race.Mode) || race.Finished || race.Me.Finish>0) return;
-            float x=Tall?(ui.TouchUI?Min(M-66,243):M-66):M;
+            float x=Tall?M:edge+281;
             if(!options.ShowGhost(race.Mode) || game.Ghost==null)
             {
                 if(game.GhostNotice>0)
-                    ui.Text(T("幽灵艇关闭","GHOST OFF"),x,Tall?58:26,18,Ice,false,.5f,.7f,140);
+                    ui.Text(T("幽灵艇关闭","GHOST OFF"),x,Tall?125:91,18,Ice,false,.5f,.7f,140);
                 return;
             }
             float delta=GhostDelta(game.Ghost,race.Me.S,race.Time);
@@ -87,21 +87,23 @@ namespace Tidebreak
             var ink=ready?Milk:delta<-.005f?Lime:delta>.005f?C(0xffbe7f):Milk;
             if(Tall)
             {
-                GhostIcon(ui,x-49,44,Sky);
-                ui.Text(key,x+11,44,16,Sky,false,.5f,.55f,78);
-                ui.Text(time,x,69,18,ink,false,.5f,.44f,135);
-                return;
+                GhostIcon(ui,x-49,110,Sky);
+                ui.Text(key,x+11,110,16,Sky,false,.5f,.55f,78);
+                ui.Text(time,x,136,18,ink,false,.5f,.44f,141);
             }
-            GhostIcon(ui,x-119,24,Sky);
-            ui.Text(key,x-96,24,17,Sky,false,0,.48f,99);
-            ui.Text(time,x+121,24,18,ink,false,1,.38f,114);
+            else
+            {
+                GhostIcon(ui,x-102,91,Sky);
+                ui.Text(key,x-80,91,17,Sky,false,0,.48f,93);
+                ui.Text(time,x+124,91,18,ink,false,1,.38f,109);
+            }
             if(ready) return;
             bool moving=Flotilla.TryGhostPose(race,game.Countdown,game.Ghost,game.Lead,out var pose);
             float metres=moving?pose.x:race.Total;
-            float w=Min(382f,W*.263f);
-            float gx=M+w*(metres/race.Total-.5f);
-            // The tip sits just above the progress rail, keeping the solid player dot readable at a tie.
-            ui.Tri(P(gx-6,40),P(gx+6,40),P(gx,48),Sky);
+            float y=rail.At(metres,race.Total),gx=rail.X+11;
+            // Point from outside the rail so coincident markers remain readable.
+            ui.Tri(P(gx-2,y),P(gx+16,y-10),P(gx+16,y+10),A(Ink,214));
+            ui.Tri(P(gx,y),P(gx+14,y-8),P(gx+14,y+8),Sky);
         }
 
         void GhostResult(RegattaRun game,float x,float y,float w)

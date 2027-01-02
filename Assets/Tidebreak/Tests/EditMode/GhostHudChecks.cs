@@ -59,19 +59,22 @@ namespace Tidebreak.Tests
                 Begin(0,false);
                 run.Countdown=0;
                 run.Advance(.12f,default);
-                deck.GhostHud(run);
+                deck.GhostHud(run,new CourseRail(ui.W,ui.H-76),new TouchLayout(ui.W,ui.H).Edge);
                 ui.End();
                 Assert.IsTrue(renderer.enabled);
                 bool tall=height>width;
                 foreach(var v in mesh.vertices)
                 {
                     float x=v.x*ui.W,y=v.y*ui.H;
-                    if(x<(tall?160:ui.Mid-204) || x>(tall?ui.W-310:ui.Mid+204) || y<0 || y>(tall?90:49))
+                    bool label=tall?x>=ui.Mid-82 && x<=ui.Mid+82 && y>96 && y<151:
+                        x>155 && x<ui.Mid-145 && y>74 && y<108;
+                    bool marker=x>ui.W-39 && x<ui.W-12 && y>180 && y<ui.H-52;
+                    if(!label && !marker)
                         Assert.Fail($"Ghost HUD out of bounds at {x}, {y}");
                 }
                 Begin(0,false);
                 options.ToggleGhost(Mode.Sprint);
-                deck.GhostHud(run);
+                deck.GhostHud(run,new CourseRail(ui.W,ui.H-76),new TouchLayout(ui.W,ui.H).Edge);
                 ui.End();
                 Assert.IsFalse(renderer.enabled);
             }

@@ -5,8 +5,82 @@ using static Tidebreak.Canvas2D;
 
 namespace Tidebreak
 {
+    /// <summary>All views use unwrapped metres for the right-hand rail, including the lap seam.</summary>
+    internal readonly struct CourseRail
+    {
+        internal const float Gutter=82;
+        internal readonly float X,Top,Bottom;
+        public CourseRail(float width,float bottom)
+        {
+            X=width-44;
+            Bottom=bottom;
+            Top=Max(width<1_260?266:216,bottom-Min(356,bottom*.57f));
+        }
+
+        internal float At(float fraction)=>Lerp(Bottom,Top,Clamp01(fraction));
+        internal float At(float metres,float total)=>At(total>0?metres/total:0);
+    }
+
     internal sealed partial class Deck
     {
+        /// <summary>A fixed three-digit readout keeps the helm axis stable when speed changes.</summary>
+        internal void SpeedMeter(Pilot pilot)
+        {
+            float scale=Tall?.78f:1;
+            float size=82*scale,numberX=M-8*scale;
+            var tint=pilot.Boost?Lime:Milk;
+            var charge=pilot.Boost?Lime:Sky;
+            string speed=RoundToInt(Max(0,pilot.V)*3.6f).ToString("000");
+            ui.Text(speed,numberX+1,43,size,A(Ink,166),true,.5f,-1.3f,136*scale);
+            ui.Text(speed,numberX,40,size,tint,true,.5f,-1.3f,136*scale);
+            ui.Text("KM/H",M+63*scale,51,19*scale,Ice,false,0,.55f,55*scale);
+
+            float level=Clamp01(pilot.Energy*.01f);
+            float y=Tall?78:86;
+            // Keep empty cells and the charge number legible over white spray and bright sky.
+            ui.Rect(M-141*scale,y-13,277*scale,26,A(Ink,149),5*scale);
+            marks.Draw(Mark.Bolt,M-119*scale,y,26*scale,charge);
+            float step=11.6f*scale,bar=9.1f*scale;
+            for(int i=0;i<16;i++)
+            {
+                float x=M-103*scale+i*step;
+                float fill=Clamp01(level*16-i);
+                ui.Rect(x,y-8,bar,16,A(Ice,65),3.5f);
+                if(fill>0) ui.Rect(x,y-8,bar*fill,16,charge,3.5f);
+            }
+            ui.Text(RoundToInt(level*100)+"%",M+132*scale,y,19*scale,Milk,false,1,.2f,46*scale);
+        }
+
+        /// <summary>The chequered flag is the finish. Gold marks the listening zone, cyan the ghost.</summary>
+        internal void DistanceMeter(CourseRail rail,Race race,Pilot boat,Story story=null)
+        {
+            float x=rail.X,top=rail.Top,bottom=rail.Bottom;
+            float portion=boat.Finish>0?1:Clamp01(boat.S/race.Total);
+            float dot=rail.At(portion);
+            ui.Rect(x-5,top-2,10,bottom-top+4,A(Ink,172));
+            ui.Rect(x-2,top,4,bottom-top,A(Ice,130));
+            if(dot<bottom) ui.Rect(x-2.5f,dot,5,bottom-dot,Lime);
+            for(int lap=1;lap<race.LapCount;lap++)
+            {
+                float y=rail.At((float)lap/race.LapCount);
+                ui.Rect(x-11,y-2.5f,22,5,A(Ink,210));
+                ui.Rect(x-10,y-1.5f,20,3,Milk);
+            }
+            if(story!=null)
+            {
+                float start=rail.At(story.Start,race.Total),end=rail.At(story.End,race.Total);
+                var gold=C(0xffc543);
+                ui.Rect(x-11,end,4,Max(4,start-end),gold);
+                ui.Tri(P(x-14,start),P(x-26,start),P(x-14,start-18),gold);
+            }
+            marks.Draw(Mark.Race,x+1,top-24,28,A(Ink,217));
+            marks.Draw(Mark.Race,x,top-26,28,Milk);
+            ui.Dot(x,dot,10,Ink,24);
+            ui.Dot(x,dot,7,Lime,24);
+            string percent=(portion>=1?100:FloorToInt(portion*100))+"%";
+            ui.Text(percent,x+1,bottom+28,22,A(Ink,205),true,.5f,.45f,60);
+            ui.Text(percent,x,bottom+26,22,Milk,true,.5f,.45f,60);
+        }
         public static string Timecode(float seconds)
         {
             int ms=RoundToInt(Max(0,seconds)*1_000);
@@ -32,10 +106,11 @@ namespace Tidebreak
         }
 
         // The compact chips show each pair's own gate count without displacing the navigation prompts.
-        void CrewProgress(Race race)
+        void CrewProgress(Race race,float edge)
         {
-            float step=Tall?(ui.TouchUI?47:55):86,mid=Tall?(ui.TouchUI?Min(M-76,243):M-76):M;
-            float y=Tall?54:24;
+            float step=Tall?55:78;
+            float mid=Tall?M:edge+165+step*race.TeamCount*.5f;
+            float y=Tall?125:91;
             for(int i=0;i<race.TeamCount;i++)
             {
                 int team=race.Grid.Team(i*2);
@@ -95,11 +170,11 @@ namespace Tidebreak
                 ui.Text(n,M,H*.38f+6,192,C(0x001d30,170),true,.5f,0,space);
                 ui.Text(n,M,H*.38f,192,game.Countdown>0?Milk:Lime,true,.5f,0,space);
                 if(game.Countdown>0)
-                    Banner(T(race.Track.Spec.Chinese,race.Track.Spec.English.ToUpperInvariant()),H*.219f,Milk);
+                    Banner(T(race.Track.Spec.Chinese,race.Track.Spec.English.ToUpperInvariant()),Tall?Max(257,H*.219f):H*.219f,Milk);
                 return;
             }
             var line=race.Ahead(p,out float gap);
-            float y=Tall?H*.244f:170;
+            float y=Tall?Max(263,H*.244f):179;
             var story=game.Story;
             if(story!=null && p.S>story.Start-280 && (p.S<story.End+180 || story.Remaining>0))
             {
@@ -196,62 +271,44 @@ namespace Tidebreak
             float w=ui.Text(solo?FloorToInt(p.S/race.Total*100)+"%":(pair?race.Links:p.Place).ToString(),
                 edge-2,top+14,solo?56:79,Lime,true,0,0,pair?65:0);
             if(!solo) ui.Text("/ "+(pair?race.LinkTarget:race.Pilots.Length),edge+w+8,top+19,39,Milk,true,0,0,pair?121-w:0);
-            if(pair && race.TeamCount>1) CrewProgress(race);
+            if(pair && race.TeamCount>1) CrewProgress(race,edge);
             if(!Tall)
             {
                 ui.Rect(edge+137,top-34,2,67,A(Milk,119),7);
                 string title=race.Mode==Mode.Cup?T("杯赛","CUP")+"    "+(cup.Leg+1)+" / 3":T(race.Track.Spec.Chinese,race.Track.Spec.English);
-                ui.Text(title,edge+165,top-24,22,Milk,false,0,1,M-Min(191,W*.1315f)-edge-179);
+                ui.Text(title,edge+165,27,22,Milk,false,0,1,M-Min(191,W*.1315f)-edge-179);
                 string lap=game.Story==null?T("圈数  ","LAP  ")+p.Lap+" / "+race.LapCount:T("空白六秒","SIX SECONDS");
-                ui.Text(lap,edge+164,top+14,24,Ice,false,0,.8f);
+                ui.Text(lap,edge+164,58,24,Ice,false,0,.8f);
             }
-            float end=W-edge;
-            float clock=layout.ClockEnd;
-            float limit=layout.Mobile?Min(222,clock-(Tall?320:M+Min(191,W*.1315f)+13)):222;
-            ui.Text(Timecode(p.Finish>0?p.Finish:race.Time),clock,top-11,46,Milk,true,1,.62f,limit);
+            SpeedMeter(p);
+            float clock=Tall?W-edge:layout.ClockEnd;
+            float limit=Tall?Min(183,M-edge-103):Min(222,clock-M-150);
+            ui.Text(Timecode(p.Finish>0?p.Finish:race.Time),clock,Tall?120:31,Tall?36:44,Milk,true,1,.62f,limit);
             string sub=game.Auto?T("自动领航","AUTOPILOT"):pair?
                 PilotLabel(race,p,true)+T("  /  队友 ","  /  ALLY ")+PilotLabel(race,race.Pilots[race.MateOf(p.Id)],true):
                 race.Network?PilotLabel(race,p,true)+"   /   LAN":
                 p.FirstLap>0?"L1   "+Timecode(p.FirstLap):T("得分  ","SCORE  ")+p.Score.ToString("00000");
-            ui.Text(sub,clock-2,top+(layout.Mobile && !Tall?21:31),layout.Mobile?20:18,
+            ui.Text(sub,clock-2,Tall?153:66,layout.Mobile?20:18,
                 game.Auto?Lime:pair?Sky:Ice,false,1,1.1f,Min(204,limit));
             if(!passive && (!layout.Mobile || p.Finish>0))
                 IconButton(layout.Pause.x,top,Mark.Pause,Op.Pause,layout.Mobile?layout.Tap*.83f:TouchLayout.PauseSize);
-            if(!Tall)
-            {
-                float d=Min(382f,W*.263f);
-                ui.Rect(M-d*.5f,52,d,4,A(Milk,124));
-                ui.Rect(M-d*.5f,52,d*p.S/race.Total,4,Lime);
-                if(race.LapCount>1) ui.Rect(M-1.6f,47,3.2f,14,Milk);
-                if(game.Story!=null) ui.Rect(M-d*.5f+d*game.Story.Start/race.Total,47,14,14,C(0xffac20));
-                ui.Dot(M-d*.5f+d*p.S/race.Total,54,6.3f,Lime);
-                if(p.Chain>1) ui.Text("×"+p.Chain+"    "+T("连续穿门","GATE CHAIN"),M,86,18,Milk,false,.5f,1.3f);
-            }
-            else ui.Text(game.Story!=null?T("空白六秒","SIX SECONDS"):"LAP  "+p.Lap+"/"+race.LapCount,edge,top+72,21,Milk);
+            if(!Tall && p.Chain>1)
+                ui.Text("×"+p.Chain+"    "+T("连续穿门","GATE CHAIN"),clock-2,94,18,Milk,false,1,1.1f,limit);
+            if(Tall) ui.Text(game.Story!=null?T("空白六秒","SIX SECONDS"):"LAP  "+p.Lap+"/"+race.LapCount,
+                edge,130,21,Milk,false,0,.4f,144);
 
-            if(!passive) GhostHud(game);
+            var rail=new CourseRail(W,touch?layout.RailBase:H-76);
+
             Traffic(game,world,touch);
-            float by=H-(touch?(Tall?388:layout.Classic?265:layout.Tap>80?321:288):106), ex=end-10;
+            float by=H-(touch?(Tall?388:layout.Classic?265:layout.Tap>80?321:288):106);
             if(!Tall)
             {
                 ui.Shade(edge+92,by-19,149,145,A(Ink,161));
                 RouteMap(race.Track,race,edge+92,by-19,157,A(Milk,212));
                 if(race.Track.Id!=0) Sector(race.Track,p.S,edge+92,by+60);
             }
-            if(touch) by=layout.GaugeY;
-            float kmh=p.V*3.6f;
-            ui.Shade(ex-103,by-13,282,175,C(0x04142e,174));
-            ui.Text(Mathf.RoundToInt(kmh).ToString("000"),ex-67,by-51,99,A(Ink,139),true,1,-1.7f);
-            ui.Text("KM/H",ex,by-51,20,Milk,false,1,.8f);
-            ui.Text(Mathf.RoundToInt(kmh).ToString("000"),ex-68,by-55,99,p.Boost?Lime:Milk,true,1,-1.7f);
-            ui.Text(Clamp(RoundToInt(p.Energy),0,100)+"%",ex,by+29,20,Milk,false,1);
-            float start=ex-273;
-            marks.Draw(Mark.Bolt,start+6,by+27,31,p.Boost?Lime:Sky);
-            for(int i=0;i<16;i++)
-            {
-                float u=start+28+i*11.3f;
-                ui.Rect(u,by+15,8.7f,23,p.Energy/100*16>i?(p.Boost?Lime:Sky):A(Milk,71),5);
-            }
+            DistanceMeter(rail,race,p,game.Story);
+            if(!passive) GhostHud(game,rail,edge);
             if(!passive) { VenuePrompt(game,touch); Prompts(game,touch); }
         }
 
@@ -309,7 +366,7 @@ namespace Tidebreak
             float margin=gutter<124?6:18;
             float room=gutter-margin-6;
             if(room<42) return;
-            float y=playing?157:ui.TouchUI?139:118;
+            float y=playing?(Tall?234:157):ui.TouchUI?139:118;
             bool full=options.Stats==2 && room>=224;
             bool generation=room>=224 && options.Enabled(Effect.FrameGeneration);
             float width=Min(room,full || generation?TelemetryWidth:ui.TouchUI?147:133);

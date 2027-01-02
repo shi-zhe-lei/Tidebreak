@@ -10,9 +10,11 @@ Six seconds are missing from the first island race tape. The timekeeper sends a 
 
 Tidebreak is a hydrofoil racer by solo developer **Gary_6Stones**. Catch a gate just above the waves, charge your jets in a rival's wake, or slow down at the yellow sails to hear an island conversation.
 
+All platforms show **speed and energy** at the top center. The **race progress** bar on the right rises from start to finish across all laps. When spectating, the gauges follow the selected boat. In the final six-second replay, use the bottom timeline to review the recorded readings.
+
 ## Native Android in 1.13.0
 
-**Android revision 4 (r4)** keeps game version **1.13.0** and uses APK version code `10130004`. Install `Tidebreak-Android-arm64.apk` for offline play on an ARM64 device running Android 8.0 or later with Vulkan or OpenGL ES 3.1. It can update an older APK signed with the same key.
+**Android revision 5 (r5)** keeps game version **1.13.0** and uses APK version code `10130005`. Install `Tidebreak-Android-arm64.apk` for offline play on an ARM64 device running Android 8.0 or later with Vulkan or OpenGL ES 3.1. It can update an older APK signed with the same key.
 
 Extra padding protects the launcher icon on circular and rounded masks. The game starts without a Unity splash logo. In either landscape orientation, scenery extends around camera cutouts while menus, instruments and touch targets stay inside the safe area.
 

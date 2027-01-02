@@ -15,7 +15,12 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 ## Verification for 1.13.0
 
-### Revision 4 checklist
+### Revision 5 checklist
+
+- **Touch view switch**　Check the bow and orbit arrow to the left of Pause on phones and tablets. Tap it once while steering. The view should change once and the original finger should keep control of steering.
+
+- **Race HUD**　Run two laps on Windows, macOS, Android and the web. Check speed and energy at the top center. The right-hand bar should rise to the midpoint after lap one and reach the top at the finish. Compare the ghost marker when ahead and behind, then check the yellow sail in Story. Rotate a phone both ways and check for overlap with cutouts and touch controls.
+- **Spectating and replay**　Switch between boats at different speeds and distances. Check that speed, energy and progress follow the selection. Pause the final six-second replay and seek in both directions on the bottom timeline. Compare all three readings with the same moments in the race. The right-hand scale should still span the full race.
 
 - **Camera cutouts and controls**　Repeat the [desktop capture](../../../Tools/README.en.md#build-android-arm64) at one resolution with `-tidetouch phone -tideinset left` and `-tidetouch phone -tideinset right`. Choose separate output folders. Compare with the [safe-area checks](EditMode/DriveScreenChecks.cs). Backgrounds should reach every edge while menu buttons, driving keys and touch targets move with the insets. On a phone, rotate between landscape orientations and tap near the cutout.
 - **Three layouts**　Start with a new profile and one without a saved layout. In Auto Gas, drag across the left half while using brake, boost and jump on the right. Releasing the brake should restore throttle. Switch to Buttons and Slider under **Settings → Pilot → Touch Layout**. Check that old touches release and the choice survives a restart.

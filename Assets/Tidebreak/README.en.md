@@ -10,7 +10,7 @@ Open [Regatta.unity](Regatta.unity). The scene stores one `Regatta` root and a c
 
 [AndroidExport](Editor/AndroidExport.cs) builds an ARM64 IL2CPP Player with the mobile pipeline, landscape orientation, frame pacing and medium managed stripping. [Manifest processing](Editor/AndroidManifest.cs) adds LAN permissions. [Mobile defaults](Runtime/Art/AndroidGraphics.cs) leave the simulation clock unchanged. The two impact IDs remain reserved for old saves and are excluded from menu traversal and phone overrides.
 
-Android revision 4 of 1.13.0 (`versionCode 10130004`) renders scenery and backgrounds across the entire display, including the camera cutout area. [Canvas2D](Runtime/Interface/Canvas2D.cs) keeps buttons, instruments and touch targets in the same safe area as the phone rotates between landscape orientations.
+Android revision 5 of 1.13.0 (`versionCode 10130005`) renders scenery and backgrounds across the entire display, including the camera cutout area. [Canvas2D](Runtime/Interface/Canvas2D.cs) keeps buttons, instruments and touch targets in the same safe area as the phone rotates between landscape orientations.
 
 **Gary_6Stones** is the solo developer. At normal Windows startup, [LegacyPrefs](Runtime/Interface/LegacyPrefs.cs) imports missing settings, phone backups, personal records and ghost runs from the previous publisher's local profile. It leaves the source and existing new values intact. Editor and batch sessions skip migration.
 
@@ -23,6 +23,8 @@ Android revision 4 of 1.13.0 (`versionCode 10130004`) renders scenery and backgr
 3. [RegattaRun](Runtime/Core/RegattaRun.cs) buffers jump presses across display frames and owns the countdown and feedback. It uses the simulation clock for results. Cup points post once per venue. [Replay](Runtime/Core/Replay.cs) encodes and interpolates solo recordings.
 4. [Art](Runtime/Art) maps course positions into the 3D world. Reflections, spray, boats and coastlines manage their own rendering resources. [Resources](Resources) contains shaders, a bilingual glyph atlas and audio clips.
 5. [Interface](Runtime/Interface) draws the menus and instruments and handles hit testing. Settings persist locally. F3 measures rendered frames independently of the simulation clock. Opening a menu pauses solo races. Online heats keep running.
+
+All platforms share the [race HUD](Runtime/Interface/Instruments.cs). Speed and energy sit at the top center. The right-hand bar plots cumulative distance over all laps from bottom to top. Lap boundaries, story sails and the ghost use the same scale. Spectators see the selected boat’s readings. The final six-second replay uses recorded readings at the playhead, with clip time on the bottom timeline. The LAN protocol is unchanged.
 
 Touch defaults to **AUTO GAS**. Drag horizontally on the left half to steer and use the right thumb for brake, boost and jump. Release the brake to accelerate again. Under **Settings → Pilot → Touch Layout**, **BUTTONS** gives you steering arrows on the left and a throttle you can slide to other actions on the right.
 

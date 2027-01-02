@@ -245,12 +245,7 @@ namespace Tidebreak
             Plate(layout.Pause,Drive.Pause);
             marks.Draw(Mark.Pause,layout.Pause.x,layout.Pause.y,r*1.02f,Drive.Pause?Ink:Milk);
             Plate(layout.Camera,Drive.Camera);
-            float x=layout.Camera.x,y=layout.Camera.y,s=r*.48f;
-            var ink=Drive.Camera?Ink:Milk;
-            ui.Rect(x-s,y-s*.58f,2*s,s*1.33f,ink);
-            ui.Rect(x-s*.49f,y-s*.84f,s*.98f,s*.32f,ink);
-            ui.Dot(x,y+s*.07f,s*.53f,Drive.Camera?Lime:Ink,24);
-            ui.Dot(x,y+s*.07f,s*.27f,ink,18);
+            marks.ChangeView(layout.Camera,r,Drive.Camera);
             if(Drive.Camera) Choose(Op.Camera);
             // Some embedded browsers expose only an emulated pointer. Touch devices dispatch
             // above from the per-finger snapshot to avoid a second event on synthetic clicks.

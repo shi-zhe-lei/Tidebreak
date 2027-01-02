@@ -118,8 +118,10 @@ namespace Tidebreak
             ui.ScreenFade(0,H-204,W,204,C(0x02152a,0),C(0x02152a,231),true);
             ui.Rect(margin,41,92,33,Lime,7);
             ui.Text("REPLAY",margin+49,57,18,Ink,false,.5f,1.1f);
-            ui.Text(T("最后六秒","FINAL SIX"),margin+117,57,22,Milk,false,0,2);
-            ui.Text(Timecode(clip.Time),W-margin-(ui.TouchUI?tap+12:85),58,42,Milk,true,1,.7f,Max(114,W-margin*2-tap-302));
+            ui.Text(T("最后六秒","FINAL SIX"),Tall?margin:margin+117,Tall?111:57,22,Milk,false,0,2);
+            SpeedMeter(clip.Me);
+            if(race!=null) DistanceMeter(new CourseRail(W,H-236),race,clip.Me);
+            ui.Text(Timecode(clip.Time),Tall?W-margin:W-margin-(ui.TouchUI?tap+12:85),Tall?130:58,42,Milk,true,1,.7f,Tall?202:Min(232,M-margin-tap-156));
             IconButton(W-margin-(ui.TouchUI?tap*.5f:24),57,Mark.Close,Op.Back,ui.TouchUI?TouchIcon:52);
             string number="#"+Index(Livery.All[clip.Me.Skin].Number);
             if(race?.Network==true)
@@ -128,7 +130,7 @@ namespace Tidebreak
                 if(race.Mode==Mode.Relay)
                     number=PairLabel(race,clip.Me.Id)+"   /   "+number+" + "+PilotLabel(race,clip.Boats[race.MateOf(clip.Me.Id)]);
             }
-            ui.Text(number+"   /   "+RoundToInt(clip.Me.V*3.6f)+" KM/H",margin,bottom-(ui.TouchUI?83:62),27,Milk,true,0,1.1f,W-2*margin-173);
+            ui.Text(number,margin,bottom-(ui.TouchUI?83:62),27,Milk,true,0,1.1f,W-2*margin-173);
             ui.Text((clip.Clock-FinishReplay.Duration).ToString("0.000")+" S",W-margin,bottom-(ui.TouchUI?83:59),23,Milk,false,1,1);
             IconButton(margin+(ui.TouchUI?tap*.5f:25),bottom,clip.Paused?Mark.Resume:Mark.Pause,Op.Freeze,ui.TouchUI?TouchIcon:54);
             float w=ui.TouchUI?(Tall?191:256):Tall?142:204;

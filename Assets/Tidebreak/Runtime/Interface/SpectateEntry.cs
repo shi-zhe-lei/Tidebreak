@@ -61,8 +61,8 @@ namespace Tidebreak
         /// <summary>Make active sharing visible even after the invitation has been dismissed.</summary>
         internal void OnAir(bool racing)
         {
-            // Team scores already occupy the centre above the progress line.
-            float x=racing?W-Pad-156:M-78,y=racing?126:5;
+            // Keep the top-centre speed readout clear during a broadcast.
+            float x=racing?W-Pad-156:M-78,y=racing?(Tall?229:126):5;
             ui.Rect(x,y,156,34,C(0x001729,210),4);
             ui.Dot(x+18,y+17,5,Ember);
             ui.Text(T("观战已开放","ON AIR")+"   F8",x+91,y+17,17,Milk,En,.5f,.48f,118);

@@ -244,15 +244,16 @@ namespace Tidebreak.Tests
                     bool touch=(flags&1)==1,stats=(flags&2)==2,tall=h>w;
                     layout.Place(31,BearingMode.All,w,h,touch,stats);
                     if(layout.Mask!=31) Assert.Fail("Lost a contact.");
+                    var rail=new CourseRail(w,touch?TouchLayout.RailBottom(h,tall):h-76);
                     float by=h-(touch?(tall?388:265):106);
                     for(int i=0;i<5;i++)
                     {
                         var p=layout.Positions[i];
                         var rect=new Rect(p.x-layout.Width/2,p.y-21,layout.Width,44);
                         if(rect.xMin<0 || rect.yMin<97 || rect.xMax>w || rect.yMax>h ||
-                           stats && rect.Overlaps(new Rect(18,157,240,313)) ||
+                           stats && rect.Overlaps(new Rect(18,tall?234:157,240,313)) ||
                            !tall && rect.Overlaps(new Rect(20,by-105,210,182)) ||
-                           rect.Overlaps(new Rect(w-348,(touch?TouchLayout.SpeedY(h,tall):by)-104,335,146)) ||
+                           rect.Overlaps(new Rect(w-CourseRail.Gutter,rail.Top-40,CourseRail.Gutter,rail.Bottom-rail.Top+81)) ||
                            touch && rect.Overlaps(new Rect(0,h-(tall?290:152),w,tall?290:152)))
                             Assert.Fail($"Overlap {rect} combo={combo} flags={flags}");
                         for(int j=0;j<i;j++) if(rect.Overlaps(occupied[j])) Assert.Fail($"Stacked {rect} {occupied[j]}");

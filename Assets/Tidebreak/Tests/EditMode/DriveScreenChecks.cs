@@ -82,6 +82,92 @@ namespace Tidebreak.Tests
             }
         }
 
+        [TestCase(1_600,900,0,0,false,false)]
+        [TestCase(2_670,1_200,132,0,true,false)]
+        [TestCase(2_670,1_200,0,132,true,false)]
+        [TestCase(1_280,960,0,0,true,true)]
+        [TestCase(700,1_100,0,0,true,false)]
+        public void DashboardUsesSafeCentreAndARightRailAboveControls(int w,int h,int left,int right,bool touch,bool tablet)
+        {
+            var root=new GameObject("Dashboard");
+            var ui=new Canvas2D(root.transform);
+            try
+            {
+                var deck=new Deck(ui,new Preferences());
+                var race=new Race(new Course(0));
+                var safe=new Rect(left,0,w-left-right,h);
+                ui.SetTouchLayout(touch,tablet);
+                void Begin()=>ui.Begin(w,h,Vector2.zero,false,safe);
+                void CheckBounds(float x0,float x1,float y0,float y1)
+                {
+                    ui.End();
+                    Assert.Greater(ui.Batch.vertexCount,0);
+                    foreach(var v in ui.Batch.vertices)
+                    {
+                        float x=(v.x*w-left)/ui.Scale,y=v.y*h/ui.Scale;
+                        if(x<x0 || x>x1 || y<y0 || y>y1) Assert.Fail($"Unexpected instrument vertex at {x}, {y}");
+                    }
+                }
+                Begin();
+                race.Me.V=108;race.Me.Boost=true;race.Me.Energy=27.4f;
+                deck.SpeedMeter(race.Me);
+                CheckBounds(ui.W*.5f-145,ui.W*.5f+145,0,108);
+                Begin();
+                var pad=new TouchLayout(ui.W,ui.H,ui.TapSize,autoGas:true);
+                var rail=new CourseRail(ui.W,touch?pad.RailBase:ui.H-76);
+                Assert.Greater(rail.Bottom,rail.Top);
+                Assert.AreEqual(rail.Bottom,rail.At(-1));
+                Assert.AreEqual(rail.Top,rail.At(1.1f));
+                Assert.AreEqual((rail.Bottom+rail.Top)*.5f,rail.At(race.Total*.5f,race.Total),.01f);
+                if(touch) Assert.Less(rail.Bottom+42,pad.Jump.y-pad.ActionRadius);
+                race.Me.S=race.Total*.78f;
+                deck.DistanceMeter(rail,race,race.Me);
+                CheckBounds(ui.W-CourseRail.Gutter,ui.W,rail.Top-43,rail.Bottom+43);
+            }
+            finally
+            {
+                Object.DestroyImmediate(ui.InkMaterial);
+                Object.DestroyImmediate(ui.Batch);
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [TestCase(2_670,1_200,false)]
+        [TestCase(1_280,960,true)]
+        public void ViewSwitchShowsHullAndOrbitWithinItsOwnHitTarget(int w,int h,bool tablet)
+        {
+            var root=new GameObject("View switch");
+            var ui=new Canvas2D(root.transform);
+            try
+            {
+                ui.SetTouchLayout(true,tablet);
+                ui.Begin(w,h,Vector2.zero,false,new Rect(0,0,w,h));
+                var pad=new TouchLayout(ui.W,ui.H,ui.TapSize,autoGas:true);
+                var deck=new Deck(ui,new Preferences());
+                deck.TouchPad(0,false);
+                ui.End();
+                var vertices=ui.Batch.vertices;
+                var colours=ui.Batch.colors32;
+                bool bow=false,arrow=false;
+                for(int i=0;i<vertices.Length;i++)
+                {
+                    var v=vertices[i];
+                    var p=P(v.x*w,v.y*h)/ui.Scale;
+                    if(!pad.OnCamera(p)) continue;
+                    Assert.IsFalse(pad.OnPause(p));
+                    if(p.y<pad.Camera.y && colours[i].Equals(Milk)) bow=true;
+                    if(p.y>pad.Camera.y && colours[i].Equals(Sky)) arrow=true;
+                }
+                Assert.IsTrue(bow && arrow);
+            }
+            finally
+            {
+                Object.DestroyImmediate(ui.InkMaterial);
+                Object.DestroyImmediate(ui.Batch);
+                Object.DestroyImmediate(root);
+            }
+        }
+
         [Test]
         public void WebInsetsFollowActualRenderSizeAndRejectStaleValues()
         {

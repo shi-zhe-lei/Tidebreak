@@ -20,6 +20,34 @@ namespace Tidebreak
             ui.Quad(V(.12f,.87f),V(.87f,.87f),V(1.31f,.68f),V(1.04f,1),tint);
         }
 
+        /// <summary>Twin bows and a horizontal orbit distinguish a change of viewpoint from taking a photo.</summary>
+        internal void ChangeView(Vector2 centre,float radius,bool pressed)
+        {
+            float s=radius/17;
+            Vector2 V(float x,float y)=>centre+P(x*s,y*s);
+            var hull=pressed?Ink:Milk;
+            var orbit=pressed?Ink:Sky;
+            // The canopy and sponsons share a hard chine. Leave a gap either side of the keel.
+            ui.Quad(V(-4,-4),V(-2,-9),V(2,-9),V(4,-4),hull);
+            ui.Quad(V(-2.4f,-4.6f),V(-1.1f,-7.4f),V(1.1f,-7.4f),V(2.4f,-4.6f),pressed?Lime:Ink);
+            ui.Tri(V(-4.6f,-4.2f),V(4.6f,-4.2f),V(0,3),hull);
+            ui.Quad(V(-9,-5.5f),V(-5.7f,-4),V(-3,1),V(-6.4f,1),hull);
+            ui.Quad(V(9,-5.5f),V(5.7f,-4),V(3,1),V(6.4f,1),hull);
+
+            const int steps=16;
+            Vector2 outer=default,inner=default;
+            for(int i=0;i<=steps;i++)
+            {
+                float angle=Lerp(208,23,i/(float)steps)*Deg2Rad;
+                float dx=Cos(angle),dy=Sin(angle);
+                var a=V(12*dx,2.5f+6.3f*dy);
+                var b=V(9.6f*dx,2.5f+3.9f*dy);
+                if(i>0) ui.Quad(outer,a,b,inner,orbit);
+                outer=a;inner=b;
+            }
+            ui.Tri(V(6.2f,3.9f),V(11.8f,-1.6f),V(13,6),orbit);
+        }
+
         public void Draw(Mark icon,float x,float y,float size,Color32 tint)
         {
             float s=size/24f;

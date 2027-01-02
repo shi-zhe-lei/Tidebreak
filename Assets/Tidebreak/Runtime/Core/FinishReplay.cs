@@ -14,7 +14,7 @@ namespace Tidebreak
         const int Capacity=(int)Duration*Race.Frequency/Stride+4;
         readonly struct Pose
         {
-            readonly float s,x,v,side,steer,h,vy,burst,air,strike,age;
+            readonly float s,x,v,side,steer,h,vy,burst,air,strike,age,energy;
             readonly int skin,serial;
             readonly Signal signal;
             readonly bool boost,rolling;
@@ -23,7 +23,7 @@ namespace Tidebreak
             {
                 s=p.S+(local?0:p.Coast); x=p.X; v=p.V; side=p.Side; steer=p.Steer;
                 h=p.H; vy=p.Vy; burst=p.Burst; air=p.AirTime; skin=p.Skin;
-                strike=p.Strike;age=p.StrikeAge;
+                strike=p.Strike;age=p.StrikeAge;energy=p.Energy;
                 serial=p.EventSerial; signal=p.LastEvent; boost=p.Boost; rolling=p.Rolling;
             }
 
@@ -31,6 +31,7 @@ namespace Tidebreak
             public void Show(Pilot actor,in Pose next,float a)
             {
                 actor.S=Lerp(s,next.s,a);actor.X=Lerp(x,next.x,a);actor.V=Lerp(v,next.v,a);
+                actor.Energy=Lerp(energy,next.energy,a);
                 actor.Side=Lerp(side,next.side,a);actor.Steer=Lerp(steer,next.steer,a);
                 actor.H=Lerp(h,next.h,a);actor.Vy=Lerp(vy,next.vy,a);actor.Burst=Lerp(burst,next.burst,a);
                 actor.AirTime=rolling==next.rolling?Lerp(air,next.air,a):a<1?air:next.air;

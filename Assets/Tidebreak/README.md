@@ -10,7 +10,7 @@
 
 [AndroidExport](Editor/AndroidExport.cs) 生成 ARM64 IL2CPP 包，使用移动渲染配置、横屏、帧节奏控制和中等级别的代码裁剪。[清单处理](Editor/AndroidManifest.cs) 加入局域网权限。[移动默认值](Runtime/Art/AndroidGraphics.cs) 与桌面渲染路径分开，不改变比赛时钟。碰撞外观的两个旧编号保留作存档兼容，不再参与菜单遍历或手机配置覆盖。
 
-1.13.0 的 Android 修订 4（`versionCode 10130004`）允许场景与背景铺满打孔屏。[Canvas2D](Runtime/Interface/Canvas2D.cs) 让按钮、仪表与触点共用安全区。翻转横屏时，画面延伸到开孔一侧，操作区随安全边距移动。
+1.13.0 的 Android 修订 5（`versionCode 10130005`）允许场景与背景铺满打孔屏。[Canvas2D](Runtime/Interface/Canvas2D.cs) 让按钮、仪表与触点共用安全区。翻转横屏时，画面延伸到开孔一侧，操作区随安全边距移动。
 
 游戏由个人开发者 **Gary_6Stones** 开发。Windows 正常启动时，[旧档导入](Runtime/Interface/LegacyPrefs.cs)从旧发布者的本机存档复制缺少的设置、手机备份、个人成绩和幽灵轨迹，保留旧档及新版已有值。编辑器和批处理跳过迁移。
 
@@ -23,6 +23,8 @@
 3. [RegattaRun](Runtime/Core/RegattaRun.cs) 接收两次模拟之间的跳跃输入，维护倒计时和提示。单场的时间由模拟时钟决定。杯赛积分只在每站结束时写入一次。[Replay](Runtime/Core/Replay.cs) 压缩和插值单人轨迹。
 4. [Art](Runtime/Art) 将航程映射到三维赛道。反射、浪花、艇身与岸线各自维护渲染资源。[Resources](Resources) 包含海面、天空、尾流和界面着色器、双语字形图集及音轨。
 5. [Interface](Runtime/Interface) 负责界面绘制和命中测试。设置会在本机保存。F3 统计渲染帧，模拟频率独立固定。单人暂停会停住模型，联机菜单仍同步比赛。
+
+各平台共用[比赛仪表](Runtime/Interface/Instruments.cs)。顶部中央显示速度和能量，右侧按累计航程占全程的比例从下向上标出进度，分圈线、剧情黄帆和幽灵艇使用同一刻度。观战读取选中艇的数据，最后六秒回放读取当前回放时刻的记录，底部时间轴只表示片段时间。联机协议保持不变。
 
 触屏默认 **自动给油**。在左半屏横拖转向，右手按刹车、冲刺或跳跃，松开刹车恢复给油。**设置 → 驾驶 → 触控布局** 还可选 **手动按键**，用左侧箭头转向，右手从油门滑向其他动作。
 
