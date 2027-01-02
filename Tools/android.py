@@ -49,6 +49,57 @@ def check_orientation(apk, aapt):
     print("Manifest OK, landscape in both directions")
 
 
+def check_icons(apk, aapt):
+    """Read the compiled application icon and every adaptive layer, independent of AAPT file renaming."""
+    def dump(*args):
+        return subprocess.check_output([str(aapt), "dump", *args]).decode("utf-8", "replace")
+
+    resources = dump("--values", "resources", str(apk))
+    if "mipmap/ic_launcher_foreground:" in resources:
+        raise ValueError("Default launcher foreground still bundled")
+
+    def entries(name):
+        return re.findall(r"resource (0x[0-9a-f]+) [^:\s]+:" + re.escape(name) +
+                          r": t=.*\n\s*\(string(?:8|16)\) \"([^\"]+)\"", resources)
+
+    def vector(name):
+        parts = entries("drawable/" + name)
+        if len(parts) != 1:
+            raise ValueError("Expected one density-independent " + name)
+        ident, path = parts[0]
+        body = dump("xmltree", str(apk), path)
+        if "E: vector " not in body or "0x42d80000" not in body:
+            raise ValueError("Expected a 108 dp vector layer")
+        return ident, body
+
+    sails, foreground = vector("tide_sails")
+    sea, background = vector("tide_sea")
+    paths = re.findall(r'android:pathData\([^)]*\)="([^"]+)"', foreground)
+    if len(paths) != 4 or "0xffe1ff41" not in foreground or "0xff0d395a" not in background:
+        raise ValueError("Incorrect sail or sea artwork")
+    points = [(float(x), float(y)) for path in paths for x, y in re.findall(r"[ML]([\d.]+),([\d.]+)", path)]
+    if len(points) < 12 or any((x - 54)**2 + (y - 54)**2 > 33**2 for x, y in points):
+        raise ValueError("Sail tips outside the adaptive icon safe circle")
+
+    manifest = dump("xmltree", str(apk), "AndroidManifest.xml")
+    layers = set()
+    for ident, path in entries("mipmap/app_icon"):
+        if not re.search(r"android:icon\([^)]*\)=@" + ident, manifest):
+            raise ValueError("App does not use the checked icon")
+        body = dump("xmltree", str(apk), path)
+        if "E: vector " in body:  # Optional fallback below API 26.
+            continue
+        def ref(layer):
+            match = re.search(r"E: " + layer + r" .*\n\s*A: android:drawable\([^)]*\)=@(0x[0-9a-f]+)", body)
+            return match[1] if match else None
+        if ref("foreground") != sails or ref("background") != sea or ref("monochrome") not in (None, sails):
+            raise ValueError("Adaptive icon layers are incorrect")
+        layers.add(ref("monochrome") == sails)
+    if layers != {True, False}:
+        raise ValueError("Missing the standard or themed icon")
+    print("Launcher OK, standard and themed masks, 66 dp safe circle")
+
+
 def check(apk, version):
     """Check Player contents without extracting or executing any code from the package."""
     with ZipFile(apk) as package:
@@ -81,7 +132,7 @@ if __name__ == "__main__":
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--stage", type=Path, help="New Android project directory")
     action.add_argument("--check", type=Path, help="APK built by Pipeline.BuildAndroid")
-    parser.add_argument("--aapt", type=Path, help="SDK aapt executable to verify both landscape orientations")
+    parser.add_argument("--aapt", type=Path, help="SDK aapt executable to verify orientation and launcher icons")
     args = parser.parse_args()
     if args.aapt and not args.check:
         parser.error("--aapt requires --check")
@@ -92,3 +143,4 @@ if __name__ == "__main__":
         check(args.check, VERSION)
         if args.aapt:
             check_orientation(args.check, args.aapt)
+            check_icons(args.check, args.aapt)

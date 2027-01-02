@@ -10,7 +10,7 @@ namespace Tidebreak.Net
     {
         public int version=Wire.Version;
         public string release=Wire.Release;
-        public string code,peer;
+        public string code,peer,nickname;
         public bool probe;
         public int serial,heat,axis,buttons,jumps,courseCount;
         public bool join,leave;
@@ -26,6 +26,7 @@ namespace Tidebreak.Net
         public int version=Wire.Version;
         public string release=Wire.Release;
         public string error;
+        public string[] names;
         public bool ready;
         public int seat,course,skin,slots,heat,mode,links,tick;
         public int filled,bots,difficulty;
@@ -128,7 +129,7 @@ namespace Tidebreak.Net
         internal const double ResultGrace=1.5;
         sealed class Guest
         {
-            public string Key;
+            public string Key,Name;
             public double Seen;
             public Controls Input;
             public int LastJump,LastSerial;
@@ -138,7 +139,7 @@ namespace Tidebreak.Net
         readonly Guest[] guests=new Guest[SeatGrid.Capacity];
         readonly Controls[] current=new Controls[SeatGrid.Capacity];
         readonly Departures departures=new();
-        int bots;
+        int bots,standIns;
         int pendingResults;
         double resultDeadline,noticeUntil;
         public readonly string Code;
@@ -151,14 +152,25 @@ namespace Tidebreak.Net
         {
             get
             {
-                int filled=1|bots;
+                int filled=1|bots|standIns;
                 for(int slot=1;slot<guests.Length;slot++)
                     if(guests[slot]!=null) filled|=1<<slot;
-                return new SeatGrid(filled,bots);
+                return new SeatGrid(filled,bots|standIns);
             }
         }
+        readonly string hostName;
+        internal PilotNames Roster {get;private set;}
+
+        void UpdateNames()
+        {
+            var names=new string[SeatGrid.Capacity];
+            names[0]=hostName;
+            for(int slot=1;slot<guests.Length;slot++) names[slot]=guests[slot]?.Name;
+            Roster=new PilotNames(Grid,names);
+        }
+
         public int Seats=>Grid.Count;
-        internal bool HasGuests=>(Grid.Filled&~(bots|1))!=0;
+        internal bool HasGuests=>(Grid.Filled&~(bots|standIns|1))!=0;
         public int MaxSeats=>guests.Length;
         /// <summary>Keep a terminal snapshot available to each guest before changing heats.</summary>
         public bool CanReconfigure=>Run!=null && Run.Race.Finished && pendingResults==0;
@@ -169,11 +181,13 @@ namespace Tidebreak.Net
         public string Alert {get;private set;}="";
 
         /// <summary>Lock the host's optional challenge setting for the entire room, including rematches.</summary>
-        public Room(string code,Mode mode,Course course,int skin,bool challenges=true)
+        public Room(string code,Mode mode,Course course,int skin,bool challenges=true,string hostName=null)
         {
             if(!Wire.IsCode(code) || (mode!=Mode.Relay && mode!=Mode.Versus)) throw new ArgumentException("Invalid room.");
             Code=code;Course=course;Skin=skin;Event=mode;
             Challenges=challenges && course.Challenges.Length!=0;
+            this.hostName=PilotNames.Clean(hostName);
+            UpdateNames();
         }
 
         bool Editable(int slot)=>Run==null && slot>0 && slot<MaxSeats;
@@ -194,6 +208,7 @@ namespace Tidebreak.Net
             if(!different && guests[a]==null && guests[b]==null) return false;
             if(different) bots^=(1<<a)|(1<<b);
             (guests[a],guests[b])=(guests[b],guests[a]);
+            UpdateNames();
             return true;
         }
 
@@ -226,6 +241,7 @@ namespace Tidebreak.Net
             if(!CanStart) return false;
             var grid=Grid;
             Run=new RegattaRun(new Race(Course,Event,Skin,Difficulty,grid.Count,0,challenges:Challenges,grid:grid),false);
+            Run.Race.Roster=Roster;
             Heat++;Alert="";
             pendingResults=grid.Filled&~(grid.Bots|1);
             Array.Clear(current,0,current.Length);
@@ -237,6 +253,8 @@ namespace Tidebreak.Net
         public bool ReturnToLobby()
         {
             if(!CanReconfigure) return false;
+            // Direct rematches retain the substitutes. Editing the roster releases only their slots.
+            standIns=0;
             Run=null;Heat++;Alert="";
             return true;
         }
@@ -244,9 +262,23 @@ namespace Tidebreak.Net
         void Depart(int slot)
         {
             // A pilot who leaves the results screen must not erase the finish for a slower peer.
-            if(Run!=null && !Run.Race.Finished) { Run=null; Heat++; Alert="left"; }
+            if(Run!=null && !Run.Race.Finished)
+            {
+                if(Event==Mode.Relay)
+                {
+                    // Keep dense pilot ids, pair links, countdown and the original network grid unchanged.
+                    // Only unfinished boats need steering. A finisher retains their identity and time.
+                    int index=Run.Race.Grid.Index(slot);
+                    var pilot=Run.Race.Pilots[index];
+                    if(pilot.Finish<=0) pilot.StandIn=true;
+                    current[index]=default;
+                    standIns|=1<<slot;
+                }
+                else { Run=null; Heat++; Alert="left"; }
+            }
             pendingResults&=~(1<<slot);
             guests[slot]=null;
+            UpdateNames();
         }
 
         /// <summary>Only humans time out. The fixed-step host simulation generates all computer inputs.</summary>
@@ -285,7 +317,7 @@ namespace Tidebreak.Net
             if(packet.version!=Wire.Version || packet.release!=Wire.Release) return Wire.Fail("version");
             if(packet.code!=Code) return Wire.Fail("code");
             if(!Guid.TryParseExact(packet.peer,"N",out var token) || token==Guid.Empty) return Wire.Fail("malformed");
-            // Verify the game release and invite before reserving a seat.
+            // Confirm a matching room before the client sends its nickname. This reserves no seat.
             if(packet.probe) return JsonUtility.ToJson(new Snapshot { ready=true });
             int at=Array.FindIndex(guests,g=>g!=null && g.Key==packet.peer);
             if(packet.leave)
@@ -309,7 +341,8 @@ namespace Tidebreak.Net
                 if(available.Count>=MaxSeats) return Wire.Fail("full");
                 at=1;
                 while(available.Occupied(at)) at++;
-                guests[at]=new Guest {Key=packet.peer,LastJump=packet.jumps};
+                guests[at]=new Guest {Key=packet.peer,LastJump=packet.jumps,Name=PilotNames.Clean(packet.nickname)};
+                UpdateNames();
             }
             var guest=guests[at];
             guest.Seen=now;
@@ -324,7 +357,7 @@ namespace Tidebreak.Net
             var grid=match?.Grid??Grid;
             int seat=grid.Index(at);
             string reply=JsonUtility.ToJson(new Snapshot {
-                seat=seat,course=Course.Id,skin=Skin,slots=grid.Count,heat=Heat,mode=(int)Event,
+                names=(match?.Roster??Roster).Slots,seat=seat,course=Course.Id,skin=Skin,slots=grid.Count,heat=Heat,mode=(int)Event,
                 filled=grid.Filled,bots=grid.Bots,difficulty=Difficulty,aborted=Alert=="left",departed=Alert=="departed",
                 challenges=Challenges,started=Run!=null,finished=match?.Finished??false,countdown=Run?.Countdown??3,
                 boats=match?.Pilots,teamLinks=match?.TeamLinks,tick=match?.Ticks??0,

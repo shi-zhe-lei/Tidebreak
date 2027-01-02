@@ -9,7 +9,7 @@ namespace Tidebreak
     [Serializable]
     internal sealed partial class Preferences
     {
-        const string Key="tb.options.v1";
+        internal const string Key="tb.options.v1";
         public static readonly int[] Limits={30,60,90,120,144,165,240,360};
         public static int FollowScreen=>Limits.Length; // Replaces the previous uncapped index in saved games.
         [NonSerialized] public int Refresh;
@@ -30,9 +30,16 @@ namespace Tidebreak
         public bool VSync,HdrDisabled,Muted,LessMotion,Hint=true,StoryDone;
         public int Peak,White;
         public bool ChallengesOff;
-        public bool RaceGhost,TrialGhostOff;
+        // Old builds wrote RaceGhost=false even when the driver never visited Settings.
+        // Start that pool enabled once, then keep the opt-out across every launch.
+        public bool RaceGhostOff,TrialGhostOff;
+        // Zero is also the default for profiles that predate the touch layout selector.
+        public int DriveStyle;
+        internal bool AutoGas=>DriveStyle==0;
+        internal bool ClassicDrive=>DriveStyle==2;
+        internal bool RaceGhost { get=>!RaceGhostOff; set=>RaceGhostOff=!value; }
 
-        /// <summary>Keep trial ghosts enabled on old profiles. Cup and sprint share a separate switch.</summary>
+        /// <summary>Run a guide by default. Cup and sprint share one preference, independent of trials.</summary>
         internal bool ShowGhost(Mode mode)=>mode==Mode.TimeTrial?!TrialGhostOff:
             (mode==Mode.Sprint || mode==Mode.Cup) && RaceGhost;
 
@@ -48,6 +55,9 @@ namespace Tidebreak
         /// <summary>Recover each bounded setting without trusting a previous build's enum lengths.</summary>
         public static Preferences Load()
         {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            LegacyPrefs.Import();
+#endif
             var p=new Preferences();
             if(Android)
             {
@@ -68,6 +78,7 @@ namespace Tidebreak
             }
             if(p.BestStamps==null || p.BestStamps.Length!=CourseSpec.Count) Array.Resize(ref p.BestStamps,CourseSpec.Count);
             for(int i=0;i<p.BestStamps.Length;i++) p.BestStamps[i]=Clamp(p.BestStamps[i],0,CourseChallenge.Total);
+            if(p.DriveStyle<0 || p.DriveStyle>2) p.DriveStyle=0;
             p.Limit=Clamp(p.Limit,0,FollowScreen); p.Quality=Clamp(p.Quality,0,Presets-1);
             if(Android) p.VSync=false;
             p.ValidateGraphics();

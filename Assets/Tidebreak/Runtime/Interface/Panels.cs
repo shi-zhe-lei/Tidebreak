@@ -12,12 +12,12 @@ namespace Tidebreak
         {
             panelW=Min(W-Pad*1.48f,w);px=M-panelW/2;py=(H-h)*.5f;
             if(ui.TouchUI) { TouchDialog(h,tag,title,reserve);return; }
-            ui.Rect(0,0,W,H,C(0x010b1e,150));
+            ui.Backdrop(C(0x010b1e,150),C(0x010b1e,150));
             ui.Rect(px,py,panelW,h,C(0x07192f,242));
             ui.Rect(px,py,panelW,3,C(0x5debe5,97));
             ui.Rect(px,py,93,4,Lime);
-            ui.Text(tag,px+44,py+44,19,Lime,false,0,3);
-            ui.Text(title,px+41,py+101,En?58:44,Milk,En,0,1.5f,panelW-165,.09f);
+            ui.Text(tag,px+44,py+44,19,Lime,false,0,3,panelW-165-reserve);
+            ui.Text(title,px+41,py+101,En?58:44,Milk,En,0,1.5f,panelW-165-reserve,.09f);
             IconButton(px+panelW-53,py+57,Mark.Close,Op.Back,48);
             ui.Rect(px+44,py+150,panelW-88,1.42f,A(Soft,74));
         }
@@ -82,6 +82,33 @@ namespace Tidebreak
                 text[4]=T("穿过蓝门补能。","Cross a blue gate to recharge.");
                 text[^1]=T("单人暂停，联机比赛继续。","Solo pauses. LAN races stay live.");
             }
+            bool buttons=(touch || ui.TouchUI) && !options.ClassicDrive;
+            if(buttons && options.AutoGas)
+            {
+                keys[0]=T("横拖","DRAG");
+                keys[1]=T("自动给油","AUTO GAS");
+                keys[2]=T("刹车","BRAKE");
+                keys[3]=T("跳跃","JUMP");
+                keys[4]=T("冲刺","BOOST");
+                text[0]=T("按住左侧横拖转向，松手回正。","Drag on the left to steer. Lift to centre.");
+                text[1]=T("起步后自动加速，无需按住油门。","The boat accelerates on its own.");
+                text[2]=T("按住刹车减速，松开继续加速。","Hold to slow down. Release to accelerate.");
+                text[3]=T("点右侧上箭头，或从闪电滑上去。","Tap the up arrow or slide up from the bolt.");
+                text[4]=T("按住闪电冲刺，穿过蓝门补能。","Hold the bolt to boost. Blue gates recharge it.");
+            }
+            else if(buttons)
+            {
+                keys[0]=T("方向键","ARROWS");
+                keys[1]=T("油门","GAS");
+                keys[2]=T("制动","BRAKE");
+                keys[3]=T("跳跃","JUMP");
+                keys[4]=T("冲刺","BOOST");
+                text[0]=T("按住左下箭头转向，横滑换向。","Hold a left-side arrow. Slide across to change direction.");
+                text[1]=T("按住右下油门前进，松手巡航。","Hold gas to accelerate. Lift to cruise.");
+                text[2]=T("按住制动减速，也可从油门滑过去。","Press brake or slide onto it from gas.");
+                text[3]=T("点跳跃，或从方向键向上划。","Tap jump or swipe up from a steering arrow.");
+                text[4]=T("按住闪电冲刺，穿过蓝门补能。","Hold the bolt to boost. Blue gates recharge it.");
+            }
             for(int i=0;i<keys.Length;i++)
             {
                 float y=py+188+i*51;
@@ -91,7 +118,9 @@ namespace Tidebreak
                 ui.Text(keys[i],px+121,y,ui.TouchUI?24:20,ui.TouchUI?Sky:Milk,false,.5f,1,134);
                 ui.Text(text[i],px+224,y,ui.TouchUI?26:En?23:22,Ice,false,0,.4f,panelW-266);
             }
-            ui.Text(touch || ui.TouchUI?T("一指控制滑杆，另一指可以同时转向和跳跃。","Use one thumb for speed and the other to steer and jump."):
+            ui.Text(buttons && options.AutoGas?T("轻拖微调，拖远转急弯。满舵后往回拖就能回舵。","Drag a little to adjust or farther to turn. Drag back to unwind."):
+                buttons?T("按住油门滑到跳跃，腾空时仍能加速。","Slide from gas to jump to stay on the throttle in the air."):
+                touch || ui.TouchUI?T("一指控制滑杆，另一指可以同时转向和跳跃。","Use one thumb for speed and the other to steer and jump."):
                     T("入门技巧  ·  跟在前艇尾流里也能充能。","TIP   /   Slipstream behind another boat to recharge."),
                 px+47,py+(ui.TouchUI?648:611),ui.TouchUI?23:20,Lime,false,0,.5f,panelW-86);
             Button(px+44,py+(ui.TouchUI?685:650),panelW-99,ui.TouchUI?TouchRow:60,T("知道了","GOT IT"),Mark.Next,Op.Back,true);
@@ -147,7 +176,7 @@ namespace Tidebreak
             ui.Rect(x,py+249,4,143,Sky);
             marks.Flagship(x+23,py+288,57,Lime);
             ui.Text(T("破潮   /   TIDEBREAK","TIDEBREAK"),x+102,py+302,En?41:32,Milk,true,0,1.3f,w*.64f-105);
-            ui.Text("Tideline Team",x+102,py+347,19,Ice,false,0,1.1f,w*.64f-105);
+            ui.Text(T("Gary_6Stones   ·   个人开发者","Gary_6Stones   ·   Solo developer"),x+102,py+347,19,Ice,false,0,1.1f,w*.64f-105);
             ui.Text("v"+Net.Wire.Release,right-21,py+302,39,Lime,true,1,.7f,w*.32f);
             ui.Text(platform,right-21,py+347,20,Ice,false,1,.9f,w*.32f);
             ui.Text(T("联机版本核验","VERSION CHECK"),x,py+441,23,Milk,false,0,.55f,w*.6f);
@@ -275,7 +304,7 @@ namespace Tidebreak
             float height=Min(H-24,1_320);
             Modal("SYSTEM",T("设置","SETTINGS"),1_480,height);
             bool advanced=Tab==3,display=Tab==0 && android;
-            int count=Tab==0?(android?3:Horizon.HdrActive?8:6):Tab==1?3:Tab==2?8:advanced?Categories[Group].Length:0;
+            int count=Tab==0?(android?3:Horizon.HdrActive?8:6):Tab==1?3:Tab==2?9:advanced?Categories[Group].Length:0;
             int index=advanced?System.Array.IndexOf(Categories[Group],(Effect)Row):Row;
             touchOptions.Arrange(new Rect(px,py,panelW,height),ui.TapSize,ui.Tablet,count,index,advanced,display);
             if(touchOptions.SideTabs)
@@ -385,7 +414,7 @@ namespace Tidebreak
             ui.Rect(x,y+148,w,1,A(Ice,42));
             marks.Flagship(x+21,y+42,59,Lime);
             ui.Text(T("破潮   /   TIDEBREAK","TIDEBREAK"),x+104,y+52,En?46:35,Milk,true,0,1,w*.64f-111);
-            ui.Text("Tideline Team",x+104,y+103,24,Ice,false,0,.9f,w*.64f-111);
+            ui.Text(T("Gary_6Stones   ·   个人开发者","Gary_6Stones   ·   Solo developer"),x+104,y+103,24,Ice,false,0,.9f,w*.64f-111);
             ui.Text("v"+Net.Wire.Release,right-21,y+52,42,Lime,true,1,.7f,w*.32f);
             ui.Text(platform,right-21,y+103,24,Ice,false,1,.9f,w*.32f);
             ui.Text(T("联机版本核验","VERSION CHECK"),x,y+200,29,Milk,false,0,.55f,w*.6f);
@@ -503,7 +532,14 @@ namespace Tidebreak
                 ToggleRow(6,T("海域特色","COURSE EVENTS"),Toggle(!options.ChallengesOff));
                 bool canGhost=GhostRecords.Allowed(mode);
                 ToggleRow(7,android || ui.TouchUI?T("幽灵艇","GHOST"):T("幽灵艇  /  G","GHOST  /  G"),canGhost?Toggle(options.ShowGhost(mode)):T("仅单人","SOLO ONLY"),canGhost);
-                line=Row==7?(!canGhost?T("剧情与联机不显示幽灵艇。","Ghosts are unavailable in story and LAN races."):
+                if(ui.TouchUI) ToggleRow(8,T("触控布局","TOUCH LAYOUT"),options.AutoGas?T("自动给油","AUTO GAS"):
+                    options.ClassicDrive?T("经典滑杆","SLIDER"):T("手动按键","BUTTONS"));
+                line=Row==8 && ui.TouchUI?(options.AutoGas?
+                    T("左手横拖转向，右手刹车、冲刺或跳跃。松开刹车自动给油。","Drag left or right to steer. Release the brake for automatic throttle."):
+                    options.ClassicDrive?
+                    T("拖动画面转向，上划跳跃。右侧滑杆控制艇速。","Drag to steer and swipe up to jump. The slider controls speed."):
+                    T("左手按箭头，右手按油门，可滑向冲刺、跳跃或制动。","Steer on the left. Slide from gas to boost, jump or brake.")):
+                    Row==7?(!canGhost?T("剧情与联机不显示幽灵艇。","Ghosts are unavailable in story and LAN races."):
                     mode==Mode.TimeTrial?T("计时挑战单独保存影像。首次使用示范艇。","Time trials use separate ghosts. A demo leads the first run."):
                     T("单场与杯赛共用影像。没有个人影像时，跟随示范艇。","Quick races and cups share a ghost. A demo leads until you save a run.")):
                     Row==6?T("顺路收集海域印记，不影响成绩。联机由房主建房时决定。",
@@ -578,8 +614,8 @@ namespace Tidebreak
         public void Garage()
         {
             if(ui.TouchUI) { TouchGarage();return; }
-            ui.Fade(0,0,W*.61f,H,C(0x03182e,231),C(0x03182e,0));
-            ui.Fade(0,H*.67f,W,H*.33f,C(0x03182e,0),C(0x03182e,226),true);
+            ui.ScreenFade(0,0,W*.61f,H,C(0x03182e,231),C(0x03182e,0));
+            ui.ScreenFade(0,H*.67f,W,H*.33f,C(0x03182e,0),C(0x03182e,226),true);
             IconButton(W-Pad-25,63,Mark.Close,Op.Back);
             float x=Pad;
             var l=Livery.All[options.Skin];

@@ -8,12 +8,40 @@ namespace Tidebreak
         static int width,height,device;
 #if UNITY_STANDALONE && !UNITY_EDITOR
         // Assigned only by the desktop capture harness. Never changes the platform or rendering preset.
-        internal static int CaptureLayout;
+        internal static int CaptureLayout, CaptureInset;
 #endif
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")]
         static extern int TideTouchClass();
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        static extern void TideSafeInsets(out float left,out float bottom,out float right,out float top);
 #endif
+        /// <summary>Native pixels on Android, CSS fractions on the web. Never shrink the 3D camera.</summary>
+        internal static Rect SafeArea
+        {
+            get
+            {
+#if UNITY_ANDROID && !UNITY_EDITOR
+                return Screen.safeArea;
+#elif UNITY_WEBGL && !UNITY_EDITOR
+                TideSafeInsets(out float left,out float bottom,out float right,out float top);
+                return Surface(Screen.width,Screen.height,left,bottom,right,top);
+#elif UNITY_STANDALONE && !UNITY_EDITOR
+                if(CaptureLayout!=0 && CaptureInset!=0)
+                    return Surface(Screen.width,Screen.height,CaptureInset<0?.05f:0,.025f,CaptureInset>0?.05f:0,0);
+                return default;
+#else
+                return default;
+#endif
+            }
+        }
+
+        internal static Rect Surface(int w,int h,float left,float bottom,float right,float top)
+        {
+            if(!(left>=0 && right>=0 && top>=0 && bottom>=0 && left+right<1 && top+bottom<1)) return default;
+            return Rect.MinMaxRect(Mathf.Ceil(left*w),Mathf.Ceil(bottom*h),w-Mathf.Ceil(right*w),h-Mathf.Ceil(top*h));
+        }
+
         internal static bool Mobile=>Device!=0;
         internal static bool Tablet=>Device==2;
 

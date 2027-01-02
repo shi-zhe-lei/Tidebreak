@@ -82,6 +82,7 @@ namespace Tidebreak
             if(Application.isBatchMode && Option("-tidetouch") is "phone" or "tablet")
             {
                 TouchMetrics.CaptureLayout=Option("-tidetouch")=="tablet"?2:1;
+                TouchMetrics.CaptureInset=Option("-tideinset") switch { "left"=>-1,"right"=>1,_=>0 };
                 deck=new Deck(new Canvas2D(transform),prefs,android:true);
             }
             else
@@ -273,7 +274,7 @@ namespace Tidebreak
                 case Page.Hangar:
                     deck.Garage();
 #if UNITY_STANDALONE && !UNITY_EDITOR
-                    deck.PhotoStatus(photo);
+                    if(!helm.Touch) deck.PhotoStatus(photo);
 #endif
                     break;
                 case Page.Manual: deck.Manual(helm.Touch);break;
@@ -330,7 +331,7 @@ namespace Tidebreak
             var pointer=helm.Touch && !helm.Held && !helm.Click && !helm.PadCursor?new Vector2(-1,-1):helm.Point;
             deck.Begin(pointer,helm.Click && !editing,helm.Touch || TouchMetrics.Mobile);
             var input=helm.Control;
-            if(helm.Touch && page==Page.Race && !CanWatchCrew) deck.ReadTouch(ref input);
+            if(helm.Touch && (Application.isFocused || Application.isBatchMode) && page==Page.Race && !CanWatchCrew) deck.ReadTouch(ref input);
             else deck.Drive.Reset();
             if(diagnostic) TestInput(ref input,ref dt);
             if(phone?.Active==true)

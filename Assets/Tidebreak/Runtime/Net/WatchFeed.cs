@@ -89,8 +89,11 @@ namespace Tidebreak.Net
             else
             {
                 if(!same)
+                {
                     Race=new Race(track,(Mode)packet.mode,packet.boats[0].skin,packet.difficulty,
                         packet.boats.Length,packet.source,packet.challenges,new SeatGrid(packet.filled,packet.bots));
+                    if(Race.Network) Race.Roster=new PilotNames(Race.Grid,packet.names);
+                }
                 Race.ApplyWatch(packet);
             }
             int ms=RoundToInt((float)(now-sent)*1_000);

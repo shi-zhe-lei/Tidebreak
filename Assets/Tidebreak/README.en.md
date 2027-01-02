@@ -10,6 +10,10 @@ Open [Regatta.unity](Regatta.unity). The scene stores one `Regatta` root and a c
 
 [AndroidExport](Editor/AndroidExport.cs) builds an ARM64 IL2CPP Player with the mobile pipeline, landscape orientation, frame pacing and medium managed stripping. [Manifest processing](Editor/AndroidManifest.cs) adds LAN permissions. [Mobile defaults](Runtime/Art/AndroidGraphics.cs) leave the simulation clock unchanged. The two impact IDs remain reserved for old saves and are excluded from menu traversal and phone overrides.
 
+Android revision 4 of 1.13.0 (`versionCode 10130004`) renders scenery and backgrounds across the entire display, including the camera cutout area. [Canvas2D](Runtime/Interface/Canvas2D.cs) keeps buttons, instruments and touch targets in the same safe area as the phone rotates between landscape orientations.
+
+**Gary_6Stones** is the solo developer. At normal Windows startup, [LegacyPrefs](Runtime/Interface/LegacyPrefs.cs) imports missing settings, phone backups, personal records and ghost runs from the previous publisher's local profile. It leaves the source and existing new values intact. Editor and batch sessions skip migration.
+
 [Room](Runtime/Net/Room.cs) defines `Wire.Release` for the build and LAN. Discovery, joining, spectating and phone pairing check the full release. Spectator snapshot v2 and race state carry impact direction and timing so smoke can be reconstructed at the right age.
 
 ## From input to the finish line
@@ -20,7 +24,9 @@ Open [Regatta.unity](Regatta.unity). The scene stores one `Regatta` root and a c
 4. [Art](Runtime/Art) maps course positions into the 3D world. Reflections, spray, boats and coastlines manage their own rendering resources. [Resources](Resources) contains shaders, a bilingual glyph atlas and audio clips.
 5. [Interface](Runtime/Interface) draws the menus and instruments and handles hit testing. Settings persist locally. F3 measures rendered frames independently of the simulation clock. Opening a menu pauses solo races. Online heats keep running.
 
-In 1.6.5, [touch controls](Runtime/Interface/TouchDrive.cs) map boost, normal throttle and braking to the top, middle and bottom of a single slider on the right. Outside the slider, horizontal drag distance controls steering and each upward swipe requests one jump. Both thumbs can work together. These gestures replace the separate steering, jump and brake buttons. Keyboard, mouse and gamepad bindings are unchanged.
+Touch defaults to **AUTO GAS**. Drag horizontally on the left half to steer and use the right thumb for brake, boost and jump. Release the brake to accelerate again. Under **Settings → Pilot → Touch Layout**, **BUTTONS** gives you steering arrows on the left and a throttle you can slide to other actions on the right.
+
+**SLIDER** keeps the [gestures introduced in 1.6.5](Runtime/Interface/TouchDrive.cs). The top, middle and bottom of the right slider select boost, normal throttle and braking. Drag outside it to steer and swipe up to jump. Both thumbs can work together.
 
 ## Window and rendering
 
@@ -63,6 +69,8 @@ The [sea shader](Resources/Sea.shader) controls ripples and caustics, water clar
 [Hangar stills](Runtime/Art/HangarPhoto.cs) freeze the current lens and visible `Lacquer` and `Glaze` meshes on the main thread. Workers build a bounding volume hierarchy, trace up to four CPU bounces and write an RGB8 PNG. The hull uses vertex colours and material IDs. Water and sky are analytic. Workers check for F9 cancellation within each sample pass.
 
 ## Solo ghosts
+
+On every platform, new and upgraded profiles show ghosts by default in Quick Race and Tour Cup. Both share a [preference](Runtime/Interface/Preferences.cs) that remembers a later opt-out. Time Trial retains its existing independent setting.
 
 [GhostRecords](Runtime/Core/GhostRecords.cs) tracks the best time and fastest usable recording separately for each course. Time Trial keeps the existing `tb.ghost.v1.` keys. Quick Race and Tour Cup share `tb.ghost.race.v1.`. Time and recording keys include the course ID. In 1.9.0, zero-based IDs 1 and 2 append `.r2` to isolate both records from the previous layouts. An additional `.time` suffix stores the exact finish. When reading legacy data, the loader tries the existing personal best if the time fits the recording. An older profile with a time but no usable recording can save a new line on the next unassisted finish while keeping a faster historical time. Hiding the ghost leaves recording enabled.
 
@@ -135,11 +143,13 @@ The [spectator lifecycle](Runtime/Spectating.cs) handles desktop broadcasts, ind
 
 ## Local multiplayer
 
-- [Connection](Runtime/Connection.cs) manages discovery, hosting, joining and rematches. Opening the desktop LAN menu first shows a role choice. Only **JOIN A ROOM** listens on UDP port 37690 for listings from the selected IPv4 subnet and accepts pasted URLs. Changing adapters restarts the listener. Leaving the page closes it. **HOST A ROOM** configures the room. Broadcasts begin only after creating a visible room. Both pages lead back to the role choice. Browsers support joining only and connect automatically from a full invitation URL.
+- [Connection](Runtime/Connection.cs) manages discovery, hosting, joining and rematches. Opening the desktop LAN menu first shows a role choice. Only **JOIN A ROOM** listens on UDP port 37690 for listings from the selected IPv4 subnet and accepts pasted URLs. Changing adapters restarts the listener. Leaving the page closes it. **HOST A ROOM** configures the room. Broadcasts begin only after creating a visible room. Both pages lead back to the role choice. The first browser visit to a racing invitation offers a name choice. A valid saved choice enables automatic joining.
 - [Discovery](Runtime/Net/Discovery.cs) broadcasts the room code, port, course, mode, occupied slots and bot count on the selected subnet about every 0.8 seconds. Hosts withdraw listings when a room fills, starts a race or closes. Invite-only rooms stay silent. Guests listen passively, validate the protocol and fields, and build the join URL from the packet's source address. The list groups entries by address and port, holds up to 48 rooms and drops entries after 3.2 seconds without an update.
 - [Harbour](Runtime/Net/Harbour.cs) serves an allowlist of Web files and `/sync` on the selected host address using the first free TCP port from 37691 through 37700. HTTP works independently of discovery, so guests can try an invitation URL if the network blocks broadcasts.
 - LAN protocol v6 checks the release and course count before granting a seat. The host computes bot inputs, race timing and crew links.
-- [Follower](Runtime/Net/Follower.cs) validates the grid, team counts and course bounds in each snapshot and rejects changes to seats or rules within a heat. A sustained disconnection ends the heat and returns the other pilots to the lobby. Rematches keep the grid and course event setting and reset progress. Guests receive stamps even with local markers hidden. LAN events never overwrite solo records.
+- Select **LAN NAME** or press **F2** on the LAN, host or join screen before connecting. [LanNickname](Runtime/Core/LanNickname.cs) stores the choice on this device or browser origin. Save a blank name to use the seat number. The host binds [display names](Runtime/Core/PilotNames.cs) after the release check. Names follow pilots during swaps. The heat keeps its original roster. Discovery, invitations, phone backups and leave messages omit names.
+- [Follower](Runtime/Net/Follower.cs) validates the grid, team counts and course bounds in each snapshot and rejects changes to seats or rules within a heat. A guest departure or timeout returns Versus players to the lobby. Rematches keep the grid and course event setting and reset progress. Guests receive stamps even with local markers hidden. LAN events never overwrite solo records.
+- From the Relay countdown onward, if a guest leaves or stops responding for over 16 seconds, the host preserves the boat, crew and links. [AI](Runtime/Core/TeamRace.cs) takes over an unfinished boat in place. Race and spectator snapshots use `StandIn` and `standIn` respectively while keeping the original seat masks. Finished boats keep their times. A direct rematch retains substitutes. **EDIT CREWS** frees temporary slots and requires complete pairs before starting again. Closing the host room ends the session.
 - After the finish, the host waits up to 1.5 seconds to generate a final response for each human guest before unlocking rematches and crew edits. The protocol has no separate acknowledgement of receipt.
 - When changing the wire format, update the host and client tests. Increment `Wire.Version` for incompatible changes, then rebuild desktop and Web players. Use a trusted shared IPv4 subnet.
 

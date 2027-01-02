@@ -1,0 +1,122 @@
+using NUnit.Framework;
+using UnityEngine;
+using static Tidebreak.Canvas2D;
+
+namespace Tidebreak.Tests
+{
+    public class DriveScreenChecks
+    {
+        [TestCase(2_670,1_200,132,0,0,0)]
+        [TestCase(2_670,1_200,0,132,0,0)]
+        [TestCase(2_048,1_536,28,24,20,56)]
+        [TestCase(844,390,47,47,0,21)]
+        [TestCase(390,844,0,0,47,34)]
+        public void CameraWashReachesEveryEdgeButKeysUseSafePixels(int w,int h,int left,int right,int top,int bottom)
+        {
+            var root=new GameObject("Insets");
+            var ui=new Canvas2D(root.transform);
+            var prefs=new Preferences();
+            var deck=new Deck(ui,prefs,true);
+            try
+            {
+                var safe=new Rect(left,bottom,w-left-right,h-bottom-top);
+                ui.SetTouchLayout(true,h>=1_500);
+                void Begin()=>ui.Begin(w,h,Vector2.zero,false,safe);
+                void Edge(int start,float x0,float y0,float x1,float y1)
+                {
+                    var v=ui.Batch.vertices;
+                    Assert.That(v[start].x,Is.EqualTo(x0).Within(.00001f));
+                    Assert.That(v[start].y,Is.EqualTo(y0).Within(.00001f));
+                    Assert.That(v[start+2].x,Is.EqualTo(x1).Within(.00001f));
+                    Assert.That(v[start+2].y,Is.EqualTo(y1).Within(.00001f));
+                }
+                Begin();deck.Home(new Course(0),0,"");ui.End();
+                Edge(0,0,0,ui.Tall?1:.57f,1);
+                Edge(4,0,0,1,168/ui.H);
+                Edge(8,0,.54f,1,1);
+                Begin();deck.Paused(false);ui.End();
+                Edge(0,0,0,1,1);
+                Begin();
+                var entry=ui.ScreenRegion(0,0,ui.W,ui.H);
+                Assert.That(entry.x*w,Is.EqualTo(left).Within(.01f));
+                Assert.That(entry.y*h,Is.EqualTo(top).Within(.01f));
+                Assert.That(entry.width*w,Is.EqualTo(safe.width).Within(.01f));
+                Assert.That(entry.height*h,Is.EqualTo(safe.height).Within(.01f));
+                void CheckKeys()
+                {
+                    deck.TouchPad(65,false);ui.End();
+                    foreach(var vertex in ui.Batch.vertices)
+                    {
+                        float x=vertex.x*w,y=(1-vertex.y)*h;
+                        if(!safe.Contains(new Vector2(x,y))) Assert.Fail($"Key at {x}, {y} outside {safe}");
+                    }
+                }
+                CheckKeys();
+                var pad=new TouchLayout(ui.W,ui.H,ui.TapSize,autoGas:true);
+                // A thumb may begin next to the cutout and then travel over the physical rim.
+                Begin();
+                var input=default(Controls);
+                deck.Drive.Begin(ui.W,ui.H,ui.Scale,ui.Origin,ui.TapSize,autoGas:true);
+                deck.Drive.Finger(3,P(3,ui.H-4),true);
+                deck.Drive.Finger(3,P(-pad.SteerRange,ui.H-4),false);
+                deck.Drive.Finger(5,pad.Boost,true);
+                deck.Drive.Apply(ref input);
+                Assert.Less(input.Steer,-.95f);
+                Assert.IsTrue(input.Throttle && input.Boost && !input.Jump);
+                CheckKeys();
+                deck.Drive.Reset();
+                for(int style=1;style<=2;style++) { prefs.DriveStyle=style;Begin();CheckKeys(); }
+                foreach(var centre in new[]{pad.Wheel,pad.Boost,pad.Brake,pad.Jump,pad.Pause,pad.Camera})
+                {
+                    var pixel=safe.min+P(centre.x,ui.H-centre.y)*ui.Scale;
+                    Assert.Less(Vector2.Distance(centre,Logical(pixel,ui.Origin,ui.H,ui.Scale)),.002f);
+                }
+                Assert.IsTrue(ui.CanDisplay("航海风帆_09"));
+                Assert.IsFalse(ui.CanDisplay("\uFFFF"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(ui.InkMaterial);
+                Object.DestroyImmediate(ui.Batch);
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void WebInsetsFollowActualRenderSizeAndRejectStaleValues()
+        {
+            var r=TouchMetrics.Surface(1_600,800,.0625f,.05f,.125f,.025f);
+            Assert.AreEqual(new Rect(100,40,1_300,740),r);
+            Assert.AreEqual(default(Rect),TouchMetrics.Surface(1_600,800,1,0,1,0));
+            Assert.AreEqual(default(Rect),TouchMetrics.Surface(1_600,800,float.NaN,0,0,0));
+        }
+
+        [TestCase(0)] [TestCase(1)] [TestCase(2)]
+        public void TouchChoiceIsIndependentFromGhostVisibility(int style)
+        {
+            var prefs=new Preferences{DriveStyle=style};
+            prefs.ToggleGhost(Mode.Cup);
+            var copy=JsonUtility.FromJson<Preferences>(JsonUtility.ToJson(prefs));
+            Assert.AreEqual(style,copy.DriveStyle);
+            Assert.AreEqual(style==2,copy.ClassicDrive);
+            Assert.AreEqual(style==0,copy.AutoGas);
+            Assert.IsTrue(JsonUtility.FromJson<Preferences>("{}").AutoGas);
+            Assert.IsFalse(copy.ShowGhost(Mode.Sprint));
+            Assert.IsTrue(copy.ShowGhost(Mode.TimeTrial));
+        }
+
+#if UNITY_EDITOR_WIN
+        [Test]
+        public void PreviousPublisherPreferencesKeepTheirWindowsKeyAndClockFormat()
+        {
+            Assert.AreEqual("tb.options.v1_h3275888612",LegacyPrefs.WindowsKey(Preferences.Key));
+            Assert.IsTrue(LegacyPrefs.Time(System.BitConverter.GetBytes(95.125),out float seconds));
+            Assert.AreEqual(95.125f,seconds);
+            Assert.IsTrue(LegacyPrefs.Time(System.BitConverter.GetBytes(82.25f),out seconds));
+            Assert.AreEqual(82.25f,seconds);
+            Assert.IsFalse(LegacyPrefs.Time(System.BitConverter.GetBytes(double.NaN),out _));
+            Assert.IsFalse(LegacyPrefs.Time(new byte[17],out _));
+        }
+#endif
+    }
+}

@@ -44,7 +44,7 @@ Shader "Tidebreak/Overlay"
                 {
                     // Each atlas page occupies its own channel. Keep a single texture lookup.
                     float4 glyph=tex2D(_MainTex,abs(v.uv));
-                    pixel.a*=v.uv.x<0 ? glyph.r : v.uv.y<0 ? glyph.g : glyph.a;
+                    pixel.a*=v.uv.x<0 ? (v.uv.y<0 ? glyph.b : glyph.r) : (v.uv.y<0 ? glyph.g : glyph.a);
                 }
                 #if defined(HDR_COLORSPACE_CONVERSION_AND_ENCODING)
                     pixel.rgb=OETF(ProcessUIForHDR(pixel.rgb,_DisplayCurve.y,_DisplayCurve.x),_DisplayCurve.x);

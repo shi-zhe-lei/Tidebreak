@@ -48,11 +48,11 @@ namespace Tidebreak
             bool touch=ui.TouchUI;
             int total=race.Pilots.Length;
             float edge=Min(Pad,72),right=W-edge,span=right-edge;
-            ui.Fade(0,0,W,225,C(0x011127,251),A(Ink,0),true);
-            ui.Fade(0,0,W,173,C(0x03122c,160),A(Ink,0),true);
+            ui.ScreenFade(0,0,W,225,C(0x011127,251),A(Ink,0),true);
+            ui.ScreenFade(0,0,W,173,C(0x03122c,160),A(Ink,0),true);
             float shade=touch && stack?460:323;
-            ui.Fade(0,H-shade,W,shade,A(Ink,0),C(0x02142a,245),true);
-            ui.Fade(0,H-233,W,233,A(Ink,0),C(0x02142a,181),true);
+            ui.ScreenFade(0,H-shade,W,shade,A(Ink,0),C(0x02142a,245),true);
+            ui.ScreenFade(0,H-233,W,233,A(Ink,0),C(0x02142a,181),true);
 
             string state=stalled?T("重连中","RETRY"):finished?T("已结束","FINAL"):
                 paused?T("已暂停","PAUSE"):T("观战","LIVE");
@@ -104,7 +104,7 @@ namespace Tidebreak
             ui.Text(detail,stack?x+191:x+w,speedY,25,pair?CrewInk(race.Grid.Team(boat.Id)):Milk,
                 En,stack?0:1,.6f,stack?w-411:340);
             string paint=T(livery.Chinese,livery.English);
-            WatchPicker(x,pilotY,cell,paint,WatchName(race,boat)+"    #"+Index(livery.Number),
+            WatchPicker(x,pilotY,cell,paint+"    #"+Index(livery.Number),WatchName(race,boat),
                 Color32.Lerp(C(livery.Body),Milk,.36f),Op.WatchPilot,total>1);
             WatchPicker(x+w-cell,y,cell,T("机位  ","CAM  ")+Index(view+1)+" / 06",WatchLens(view),Sky,Op.WatchView,true);
             if(total>1)
@@ -140,7 +140,7 @@ namespace Tidebreak
                 int place=teams?race.TeamPlace(i):i+1;
                 float finish=teams?race.TeamTime(i):pilot.Finish;
                 string name=teams?PairLabel(race,pilot.Id)+"   "+race.TeamLinks[i]+"/"+race.LinkTarget:
-                    WatchName(race,pilot)+"   #"+Index(Livery.All[pilot.Skin].Number);
+                    race.Network?SeatLabel(race,pilot.Id,true):WatchName(race,pilot)+"   #"+Index(Livery.All[pilot.Skin].Number);
                 float ry=y+place*43;
                 bool selected=teams?i==race.TeamOf(target.Id):target.Id==pilot.Id;
                 if(selected) ui.Fade(x,ry-20,width,40,A(Lime,62),A(Lime,0));

@@ -36,7 +36,8 @@ namespace Tidebreak
             {
                 if(ui.TouchUI) ui.Fade(px+46,py+442,panelW-92,60,C(0x157591,92),C(0x157591,0));
                 else ui.Rect(px+46,py+442,panelW-92,60,C(0x15344b));
-                ui.Text(T("见到黄帆，松开油门听一听。","When you see yellow sails, release the throttle."),
+                ui.Text(ui.TouchUI && options.AutoGas?T("见到黄帆，按住刹车听一听。","Hold the brake at the yellow sails to listen."):
+                    T("见到黄帆，松开油门听一听。","When you see yellow sails, release the throttle."),
                     px+67,py+472,22,Ice,false,0,.37f,panelW-140);
                 Button(px+43,py+544,panelW-101,ui.TouchUI?TouchRow:65,T("出发","SET OUT"),Mark.Wing,Op.PlayStory,true);
                 if(restart && ui.TouchUI) StoryRestart();
@@ -113,8 +114,8 @@ namespace Tidebreak
         {
             float margin=Min(Pad,61),bottom=H-(ui.TouchUI?82:64);
             float tap=ui.TapSize;
-            ui.Fade(0,0,W,185,C(0x02162d,222),C(0x02162d,0),true);
-            ui.Fade(0,H-204,W,204,C(0x02152a,0),C(0x02152a,231),true);
+            ui.ScreenFade(0,0,W,185,C(0x02162d,222),C(0x02162d,0),true);
+            ui.ScreenFade(0,H-204,W,204,C(0x02152a,0),C(0x02152a,231),true);
             ui.Rect(margin,41,92,33,Lime,7);
             ui.Text("REPLAY",margin+49,57,18,Ink,false,.5f,1.1f);
             ui.Text(T("最后六秒","FINAL SIX"),margin+117,57,22,Milk,false,0,2);
@@ -168,8 +169,14 @@ namespace Tidebreak
                 ui.Text("#"+place,x+13,y,26,ink,true);
                 ui.Rect(x+53,y-16,33,32,accent,5);
                 ui.Text(CrewLetter(letter),x+72,y,24,Ink,true,.5f);
-                string crew=Member(race,race.Pilots[team*2])+" + "+Member(race,race.Pilots[team*2+1]);
-                ui.Text(crew,members,y,21,ink,false,0,.37f,links-members-64);
+                string a=Member(race,race.Pilots[team*2]),b=Member(race,race.Pilots[team*2+1]);
+                float fit=links-members-64;
+                if(ui.Measure(a+" + "+b,17)>fit)
+                {
+                    ui.Text(a,members,y-11,18,ink,false,0,.2f,fit);
+                    ui.Text(b,members,y+11,18,ink,false,0,.2f,fit);
+                }
+                else ui.Text(a+" + "+b,members,y,21,ink,false,0,.37f,fit);
                 int total=race.TeamLinks[team];
                 ui.Text(total+" / "+race.LinkTarget,links,y,24,total>=race.LinkTarget?Sky:Soft,true,.5f,.38f,94);
                 ui.Text(Timecode(race.TeamTime(team)),right,y,27,ink,true,1,.45f,right-links-60);
@@ -254,7 +261,7 @@ namespace Tidebreak
                     var ink=boat==p?Lime:Ice;
                     if(boat==p) ui.Rect(x,sy-18,w,36,A(Lime,22));
                     ui.Text("#"+(i+1),x+16,sy,22,ink,true);
-                    ui.Text(Member(race,boat),x+78,sy,21,ink);
+                    ui.Text(Member(race,boat),x+78,sy,21,ink,false,0,.2f,w*.55f-92);
                     ui.Text(tour?"P"+boat.Place:boat.Gates+" "+T("门","GATES"),x+w*.55f,sy,20,ink);
                     ui.Text(tour?cup.Scores[boat.Id]+" PTS":Timecode(boat.Finish),x+w-15,sy,22,ink,false,1);
                 }

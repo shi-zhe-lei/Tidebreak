@@ -68,23 +68,23 @@ namespace Tidebreak.Tests
         }
 
         [Test]
-        public void TrialAndRaceVisibilityHaveIndependentDefaultsAndSurviveReload()
+        public void SoloGhostsStartEnabledAndRememberIndependentOptOuts()
         {
             var options=new Preferences();
-            JsonUtility.FromJsonOverwrite("{\"Quality\":1}",options);
+            JsonUtility.FromJsonOverwrite("{\"Quality\":1,\"RaceGhost\":false}",options);
             Assert.IsTrue(options.ShowGhost(Mode.TimeTrial));
-            Assert.IsFalse(options.ShowGhost(Mode.Sprint));
-            Assert.IsFalse(options.ShowGhost(Mode.Cup));
-            options.ToggleGhost(Mode.Sprint);
+            Assert.IsTrue(options.ShowGhost(Mode.Sprint));
             Assert.IsTrue(options.ShowGhost(Mode.Cup));
+            options.ToggleGhost(Mode.Sprint);
+            Assert.IsFalse(options.ShowGhost(Mode.Cup));
             Assert.IsTrue(options.ShowGhost(Mode.TimeTrial));
             options.ToggleGhost(Mode.TimeTrial);
             var restored=JsonUtility.FromJson<Preferences>(JsonUtility.ToJson(options));
             Assert.IsFalse(restored.ShowGhost(Mode.TimeTrial));
-            Assert.IsTrue(restored.ShowGhost(Mode.Sprint));
-            Assert.IsTrue(restored.ShowGhost(Mode.Cup));
-            restored.ToggleGhost(Mode.Cup);
             Assert.IsFalse(restored.ShowGhost(Mode.Sprint));
+            Assert.IsFalse(restored.ShowGhost(Mode.Cup));
+            restored.ToggleGhost(Mode.Cup);
+            Assert.IsTrue(restored.ShowGhost(Mode.Sprint));
             Assert.IsFalse(restored.ShowGhost(Mode.TimeTrial));
         }
 

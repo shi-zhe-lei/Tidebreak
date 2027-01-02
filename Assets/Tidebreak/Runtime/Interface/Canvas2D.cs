@@ -20,7 +20,7 @@ namespace Tidebreak
                 Left=b.ReadInt16(); Top=b.ReadInt16(); Advance=b.ReadSingle(); Em=b.ReadSingle();
             }
         }
-        readonly Dictionary<int,Glyph> glyphs=new(1_000);
+        readonly Dictionary<int,Glyph> glyphs=new(8_192);
         readonly Geo brush=new();
         readonly Mesh mesh;
         readonly Material paint;
@@ -103,6 +103,10 @@ namespace Tidebreak
         /// <summary>Pointer and multi-touch positions both start at the bottom left of the screen.</summary>
         internal static Vector2 Logical(Vector2 point,Vector2 origin,float height,float scale)=>
             P((point.x-origin.x)/scale,height-(point.y-origin.y)/scale);
+
+        /// <summary>Native text entry is positioned in full viewport fractions with a top-left origin.</summary>
+        internal UnityEngine.Rect ScreenRegion(float x,float y,float w,float h)=>
+            new UnityEngine.Rect(offset.x+x/W*span.x,offset.y+y/H*span.y,w/W*span.x,h/H*span.y);
 
         internal Vector3 SafeViewport(Vector3 point)=>new Vector3((point.x-offset.x)/span.x,
             1-(1-point.y-offset.y)/span.y,point.z);
@@ -204,6 +208,15 @@ namespace Tidebreak
             brush.QuadIndex(i);
         }
 
+        /// <summary>Background gradients use the camera surface. Labels, controls and hits use the safe rectangle.</summary>
+        internal void ScreenFade(float x,float y,float w,float h,Color32 a,Color32 b,bool vertical=false)
+        {
+            // Undo only the safe-area inset, keeping the artwork's fraction of the screen in both axes.
+            Fade((x-offset.x*W)/span.x,(y-offset.y*H)/span.y,w/span.x,h/span.y,a,b,vertical);
+        }
+
+        internal void Backdrop(Color32 a,Color32 b)=>ScreenFade(0,0,W,H,a,b);
+
         public void Fade(float x,float y,float w,float h,Color32 a,Color32 b,bool vertical=false)
         {
             int i=brush.Points.Count;
@@ -254,9 +267,18 @@ namespace Tidebreak
             Line(apex,P(x-dir*size*.26f,y+size*.5f),width,color);
         }
 
+        /// <summary>Reject missing glyphs before a nickname is confirmed or sent to other pilots.</summary>
+        internal bool CanDisplay(string value)
+        {
+            foreach(char c in value)
+                if(!glyphs.ContainsKey(c+(c>127?2:0)*65_536) && !glyphs.ContainsKey(4*65_536+c)) return false;
+            return true;
+        }
+
         Glyph Get(char c,bool title)
         {
             if(glyphs.TryGetValue(c+(c>127?2:title?1:0)*65_536,out var item)) return item;
+            if(c>127 && glyphs.TryGetValue(4*65_536+c,out item)) return item;
             return glyphs['?'];
         }
 
@@ -293,10 +315,11 @@ namespace Tidebreak
                     float pad=large?16:1;
                     float left=x+(f.Left-pad)*scale, right=left+(f.Width+2*pad)*scale;
                     float top=y+size*(letter>127?.38f:.35f)+(f.Top-pad)*scale, bottom=top+(f.Height+2*pad)*scale;
-                    // Negative U selects the red channel of the same atlas in Overlay.
+                    // U selects digits, V selects UI ideographs and both signs select the nickname mask.
                     float du=large?-texel:texel;
                     float u=(f.U-pad)*du, v=1-(f.V-pad)*texel, u1=(f.U+f.Width+pad)*du, v1=1-(f.V+f.Height+pad)*texel;
                     if(letter>127 && glyphs.ContainsKey(2*65_536+letter)) { v=-v;v1=-v1; }
+                    else if(letter>127 && glyphs.ContainsKey(4*65_536+letter)) { u=-u;u1=-u1;v=-v;v1=-v1; }
                     float a=(y-top)*slant,b=(y-bottom)*slant;
                     int idx=brush.Points.Count;
                     Pt(left+a,top,c,u,v);Pt(right+a,top,c,u1,v);

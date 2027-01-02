@@ -17,7 +17,7 @@ namespace Tidebreak
         internal static Color32 CrewInk(int team)=>team switch {0=>Sky,1=>C(0xffbd61),_=>C(0xe5a1ff)};
 
         // A click on a human never kicks anyone. Pick a destination or click the same seat to cancel.
-        void SlotCard(SeatGrid grid,int slot,int local,bool host,bool interactive,float x,float y,float w,Color32 color)
+        void SlotCard(SeatGrid grid,int slot,int local,bool host,bool interactive,float x,float y,float w,Color32 color,PilotNames roster)
         {
             bool mine=slot==local,bot=grid.Cpu(slot),occupied=grid.Occupied(slot);
             bool edit=host && slot!=0, active=moving==slot;
@@ -50,8 +50,20 @@ namespace Tidebreak
                     mine?slot==0?T("房主 · 你","YOU · HOST"):T("你","YOU"):
                     slot==0?T("房主","HOST"):host?bot?T("移除","REMOVE"):T("换位","MOVE"):
                     bot?T("电脑","BOT"):T("玩家","PILOT");
-                ui.Text(id,x+15,mid,touch?35:29,ink,true,0,.6f,w*.34f);
-                ui.Text(role,x+w-13,mid,touch?25:18,mine||active?ink:swap||hot?Lime:bot?color:Ice,touch && En,1,.45f,w*.54f);
+                var shade=mine||active?ink:swap||hot?Lime:bot?color:Ice;
+                string name=occupied && !bot?roster?.Label(slot):null;
+                if(name!=null)
+                {
+                    if(ui.Measure(name,16)>w-25) name=roster.Label(slot,true);
+                    ui.Text(name,x+14,y+h*.31f,touch?26:21,ink,false,0,.25f,w-25);
+                    ui.Text(id,x+14,y+h*.73f,touch?20:17,shade,true,0,.8f);
+                    ui.Text(role,x+w-12,y+h*.73f,touch?21:15,shade,touch && En,1,.47f,w-67);
+                }
+                else
+                {
+                    ui.Text(id,x+15,mid,touch?35:29,ink,true,0,.6f,w*.34f);
+                    ui.Text(role,x+w-13,mid,touch?25:18,shade,touch && En,1,.45f,w*.54f);
+                }
             }
             if(!edit || !interactive || !ui.ExactClick(x,y,w,h)) return;
             if(swap)
@@ -63,7 +75,7 @@ namespace Tidebreak
             else Choose(Op.ToggleBot,slot);
         }
 
-        void CrewColumn(SeatGrid grid,int column,int local,bool pair,bool host,bool interactive,float x,float y,float w)
+        void CrewColumn(SeatGrid grid,int column,int local,bool pair,bool host,bool interactive,float x,float y,float w,PilotNames roster)
         {
             int first=column*2;
             int entries=(grid.Filled>>first)&3;
@@ -82,8 +94,8 @@ namespace Tidebreak
                 ui.Text("0"+(first+1)+"    /    0"+(first+2),x+10,y+25,ui.TouchUI?19:14,Soft,true,0,1.8f);
                 ui.Fade(x+113,y+24,w-124,2,A(Ice,77),A(Ice,0));
             }
-            SlotCard(grid,first,local,host,interactive,x,y+47,w,color);
-            SlotCard(grid,first+1,local,host,interactive,x,y+(ui.TouchUI?57+ui.TapSize:110),w,color);
+            SlotCard(grid,first,local,host,interactive,x,y+47,w,color,roster);
+            SlotCard(grid,first+1,local,host,interactive,x,y+(ui.TouchUI?57+ui.TapSize:110),w,color,roster);
         }
 
         void CrewAction(string label,float x,float y,float w,bool active,Op action)
@@ -153,7 +165,7 @@ namespace Tidebreak
         /// <summary>Keep the physical seat grid, its AI controls and the start action in separate touch rows.</summary>
         void TouchLobby(Course track,bool host,bool pair,SeatGrid grid,bool stable,int local,int skill,
             string url,string problem,bool hasWeb,int ping,bool privateRoom,bool failed,bool challenges,
-            bool share,bool streaming)
+            bool share,bool streaming,PilotNames roster)
         {
             float b=ui.TapSize,pad=W<840?26:42;
             Modal("LAN    /    "+T(track.Spec.Chinese,track.Spec.English.ToUpperInvariant()),
@@ -175,7 +187,7 @@ namespace Tidebreak
             if(badge>0) ui.Text(venue,right,py+210,20,challenges?VenueInk(track.Id):Soft,En,1,.42f,badge);
 
             float cell=(w-30)/3;
-            for(int i=0;i<3;i++) CrewColumn(grid,i,local,pair,host,stable,x+i*(cell+15),py+230,cell);
+            for(int i=0;i<3;i++) CrewColumn(grid,i,local,pair,host,stable,x+i*(cell+15),py+230,cell,roster);
             float controls=py+300+2*b,invite=py+349+3*b,buttons=py+363+4*b;
             ui.Fade(x,controls-6,w,2,A(Ice,79),A(Ice,20));
             BotControls(grid,host,pair,stable,skill,x,controls,w);
@@ -204,6 +216,7 @@ namespace Tidebreak
             else
             {
                 string id="P"+(local+1);
+                if(roster?.Label(local)!=null) id+="   /   "+roster.Label(local);
                 ui.Fade(x,invite-2,w,2,A(Ice,75),A(Ice,18));
                 string who=pair?T("你的队伍   /   ","YOUR CREW   /   ")+CrewLetter(local/2)+"     "+id:
                     T("你的席位   /   ","YOUR SLOT   /   ")+id;
@@ -231,7 +244,7 @@ namespace Tidebreak
 
         /// <summary>Stable three-column grid. Avoid a stale action if a guest joins or leaves under the cursor.</summary>
         public void Lobby(Course track,bool host,bool pair,SeatGrid grid,int seat,int skill,string url,string problem,
-            bool hasWeb,int ping,bool privateRoom=false,bool failed=false,bool challenges=false,bool share=false,bool streaming=false)
+            bool hasWeb,int ping,bool privateRoom=false,bool failed=false,bool challenges=false,bool share=false,bool streaming=false,PilotNames roster=null)
         {
             bool stable=CurrentGrid(grid);
             if(!stable || !host) CancelMove();
@@ -240,7 +253,7 @@ namespace Tidebreak
             if(ui.TouchUI)
             {
                 TouchLobby(track,host,pair,grid,stable,local,skill,url,problem,hasWeb,ping,privateRoom,failed,
-                    challenges,share,streaming);
+                    challenges,share,streaming,roster);
                 return;
             }
             bool ready=grid.Ready(pair);
@@ -259,7 +272,7 @@ namespace Tidebreak
                 ui.Text(T("真人与电脑同场，最多六艘。开赛后锁定阵容。",
                     "Up to six pilots and bots. The grid locks at the start."),x,py+215,18,Ice,false,0,.38f,w);
             float cell=(w-30)/3;
-            for(int i=0;i<3;i++) CrewColumn(grid,i,local,pair,host,stable,x+i*(cell+15),py+242,cell);
+            for(int i=0;i<3;i++) CrewColumn(grid,i,local,pair,host,stable,x+i*(cell+15),py+242,cell,roster);
             BotControls(grid,host,pair,stable,skill,x,py+428,w);
             ui.Text(Help(grid,host,pair),x,py+510,19,MovingSeat||!ready?Lime:Ice,false,0,.27f,w);
             ui.Rect(x,py+538,w,1,A(Ice,73));
@@ -277,6 +290,7 @@ namespace Tidebreak
             else
             {
                 string id="P"+(local+1);
+                if(roster?.Label(local)!=null) id+="   /   "+roster.Label(local);
                 string who=pair?T("你的队伍   /   ","YOUR CREW   /   ")+CrewLetter(local/2)+"     "+id:
                     T("你的席位   /   ","YOUR SLOT   /   ")+id;
                 ui.Text(who,x,py+592,25,Milk,false,0,.7f,w-176);

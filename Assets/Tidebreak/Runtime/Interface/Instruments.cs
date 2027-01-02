@@ -17,13 +17,13 @@ namespace Tidebreak
         static readonly string[] BotLabels={"AI1","AI2","AI3","AI4","AI5","AI6"};
 
         /// <summary>Preserve the lobby's physical seat number, even across vacant pairs.</summary>
-        internal static string SeatLabel(Race race,int index)
+        internal static string SeatLabel(Race race,int index,bool brief=false)
         {
             int seat=race.Grid.Slot(index);
-            return race.Grid.IsBot(index)?BotLabels[seat]:HumanLabels[seat];
+            return race.ComputerControlled(index)?BotLabels[seat]:race.Roster?.Label(seat,brief)??HumanLabels[seat];
         }
 
-        string PilotLabel(Race race,Pilot p)=>race.Network?SeatLabel(race,p.Id):p==race.Me?T("你","YOU"):Race.Names[p.Id];
+        string PilotLabel(Race race,Pilot p,bool brief=false)=>race.Network?SeatLabel(race,p.Id,brief):p==race.Me?T("你","YOU"):Race.Names[p.Id];
 
         string PairLabel(Race race,int pilot)
         {
@@ -111,7 +111,9 @@ namespace Tidebreak
                 }
                 if(!story.Heard && p.S<story.End)
                 {
-                    string how=p.S<story.Start?T("前方黄帆  ·  松开油门听一听","YELLOW SAILS   /   RELEASE THROTTLE"):
+                    string how=touch && options.AutoGas?
+                        (p.S<story.Start?T("前方黄帆  ·  按住刹车","YELLOW SAILS   /   HOLD BRAKE"):T("按住刹车  ·  听海","HOLD BRAKE AND LISTEN")):
+                        p.S<story.Start?T("前方黄帆  ·  松开油门听一听","YELLOW SAILS   /   RELEASE THROTTLE"):
                         T("松开油门  ·  听海","COAST AND LISTEN");
                     Banner(how,y,Lime);
                     float lineWidth=CueSpace(y,272),left=M-lineWidth*.5f;
@@ -161,21 +163,21 @@ namespace Tidebreak
         public void RaceHud(RegattaRun game,Flotilla world,Tour cup,bool touch,bool passive)
         {
             var race=game.Race;var p=race.Me;
-            var layout=new TouchLayout(W,H,touch && !passive?ui.TapSize:0);
+            var layout=new TouchLayout(W,H,touch && !passive?ui.TapSize:0,options.ClassicDrive,options.AutoGas);
             float edge=layout.Edge;
-            ui.Fade(0,0,W,211,C(0x03132c,216),A(Ink,0),true);
-            ui.Fade(0,0,W,115,C(0x03132c,92),A(Ink,0),true);
-            ui.Fade(0,H-266,W,266,A(Ink,0),C(0x021429,157),true);
+            ui.ScreenFade(0,0,W,211,C(0x03132c,216),A(Ink,0),true);
+            ui.ScreenFade(0,0,W,115,C(0x03132c,92),A(Ink,0),true);
+            ui.ScreenFade(0,H-266,W,266,A(Ink,0),C(0x021429,157),true);
             if(game.Impact>0)
             {
-                ui.Fade(0,0,W*.22f,H,A(Ember,(int)((p.Strike<0?171:47)*game.Impact)),A(Ember,0));
-                ui.Fade(W*.78f,0,W*.22f,H,A(Ember,0),A(Ember,(int)((p.Strike>0?171:47)*game.Impact)));
+                ui.ScreenFade(0,0,W*.22f,H,A(Ember,(int)((p.Strike<0?171:47)*game.Impact)),A(Ember,0));
+                ui.ScreenFade(W*.78f,0,W*.22f,H,A(Ember,0),A(Ember,(int)((p.Strike>0?171:47)*game.Impact)));
             }
             if(game.Flash>0 || world.Power>.2f)
             {
                 float level=Max(game.Flash*.9f,world.Power);
-                ui.Fade(0,0,W*.12f,H,A(Sky,(int)(75*level)),A(Sky,0));
-                ui.Fade(W*.88f,0,W*.12f,H,A(Sky,0),A(Sky,(int)(75*level)));
+                ui.ScreenFade(0,0,W*.12f,H,A(Sky,(int)(75*level)),A(Sky,0));
+                ui.ScreenFade(W*.88f,0,W*.12f,H,A(Sky,0),A(Sky,(int)(75*level)));
                 if(!options.LessMotion)
                     for(int i=0;i<26;i++)
                     {
@@ -208,8 +210,8 @@ namespace Tidebreak
             float limit=layout.Mobile?Min(222,clock-(Tall?320:M+Min(191,W*.1315f)+13)):222;
             ui.Text(Timecode(p.Finish>0?p.Finish:race.Time),clock,top-11,46,Milk,true,1,.62f,limit);
             string sub=game.Auto?T("自动领航","AUTOPILOT"):pair?
-                PilotLabel(race,p)+T("  /  队友 ","  /  ALLY ")+PilotLabel(race,race.Pilots[race.MateOf(p.Id)]):
-                race.Network?PilotLabel(race,p)+"   /   LAN":
+                PilotLabel(race,p,true)+T("  /  队友 ","  /  ALLY ")+PilotLabel(race,race.Pilots[race.MateOf(p.Id)],true):
+                race.Network?PilotLabel(race,p,true)+"   /   LAN":
                 p.FirstLap>0?"L1   "+Timecode(p.FirstLap):T("得分  ","SCORE  ")+p.Score.ToString("00000");
             ui.Text(sub,clock-2,top+(layout.Mobile && !Tall?21:31),layout.Mobile?20:18,
                 game.Auto?Lime:pair?Sky:Ice,false,1,1.1f,Min(204,limit));
@@ -229,7 +231,7 @@ namespace Tidebreak
 
             if(!passive) GhostHud(game);
             Traffic(game,world,touch);
-            float by=H-(touch?(Tall?388:265):106), ex=end-10;
+            float by=H-(touch?(Tall?388:layout.Classic?265:layout.Tap>80?321:288):106), ex=end-10;
             if(!Tall)
             {
                 ui.Shade(edge+92,by-19,149,145,A(Ink,161));

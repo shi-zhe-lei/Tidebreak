@@ -35,7 +35,7 @@ namespace Tidebreak
                 Held=mouse.leftButton.isPressed;
                 if(Held && !Click) Drag=delta.x*.32f;
             }
-            if(pad==null && TouchMetrics.Mobile) Touch=true;
+            if(!racing && pad==null && TouchMetrics.Mobile) Touch=true;
             var screen=Touchscreen.current;
             if(racing && screen!=null && screen.wasUpdatedThisFrame &&
                 screen.primaryTouch.phase.ReadValue()==UnityEngine.InputSystem.TouchPhase.Ended) Touch=true;
@@ -77,6 +77,10 @@ namespace Tidebreak
                 Boost=k!=null && k.shiftKey.isPressed || pad!=null && (pad.buttonWest.isPressed || pad.rightShoulder.isPressed),
                 Jump=Jump
             };
+            // Preserve deliberate coasting when a physical controller takes over from touch.
+            if(racing && Touch && !Held && !Click &&
+                (Abs(Control.Steer)>.14f || Control.Throttle || Control.Brake || Control.Boost || Control.Jump))
+                Touch=false;
             Back=k!=null && k.escapeKey.wasPressedThisFrame || pad!=null && pad.buttonEast.wasPressedThisFrame;
             Accept=k!=null && ConfirmKey(k.enterKey.wasPressedThisFrame,k.numpadEnterKey.wasPressedThisFrame,k.altKey.isPressed) ||
                    pad!=null && !PadCursor && pad.buttonSouth.wasPressedThisFrame;
@@ -109,7 +113,7 @@ namespace Tidebreak
         internal readonly TouchDrive Drive=new();
 
         /// <summary>Read once before simulation. Drawing later uses the same snapshot and the pilot's actual boost.</summary>
-        public void ReadTouch(ref Controls input)=>Drive.Read(Touchscreen.current,W,H,ui.Scale,ref input,origin:ui.Origin,tap:ui.TapSize);
+        public void ReadTouch(ref Controls input)=>Drive.Read(Touchscreen.current,W,H,ui.Scale,ref input,origin:ui.Origin,tap:ui.TapSize,classic:options.ClassicDrive,autoGas:options.AutoGas);
 
         void LeverLabel(float x,float y,int gear,float size,Color32 ink,bool empty)
         {
@@ -259,9 +263,10 @@ namespace Tidebreak
 
         public void TouchPad(float energy,bool boosting)
         {
-            var layout=new TouchLayout(W,H,ui.TapSize);
+            var layout=new TouchLayout(W,H,ui.TapSize,options.ClassicDrive,options.AutoGas);
             if(Drive.Pause) Choose(Op.Pause);
             if(layout.Mobile) RaceShortcuts(layout);
+            if(!layout.Classic) { RaceKeys(layout,energy,boosting);return; }
             SteeringGuide();
             Pedal(layout.Pedal,layout.PedalRadius,layout.Travel,energy,boosting);
         }

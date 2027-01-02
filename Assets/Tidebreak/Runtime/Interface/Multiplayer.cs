@@ -40,36 +40,14 @@ namespace Tidebreak
 
         /// <summary>Choosing a role is local. Adapters, discovery and network input live in the selected branch.</summary>
         public void Local(Course track,string adapter,bool canCycle,string typed,string problem,bool pending,string invite,
-                          IReadOnlyList<Listing> rooms,bool privateRoom,bool failed,bool searching,LanRole role)
+                          IReadOnlyList<Listing> rooms,bool privateRoom,bool failed,bool searching,LanRole role,
+                          string nickname="")
         {
+            lanNickname=nickname;
             bool browser=Application.platform==RuntimePlatform.WebGLPlayer;
             if(role==LanRole.Choose) { RoleMenu(browser);return; }
             if(role==LanRole.Watch) { WatchEntry(typed,problem,pending,browser);return; }
-            if(browser)
-            {
-                if(ui.TouchUI)
-                {
-                    Modal("LAN    /    WEB",T("加入房间","JOIN A ROOM"),1_036,572);
-                    float start=px+43,span=panelW-86;
-                    ui.Text(T("请在同一网络下打开房主分享的完整网址。","Open the host's invite link on the same network."),
-                        start,py+211,29,Milk,false,0,.32f,span);
-                    ui.Text(T("浏览器只能通过邀请网址加入。","Use the invitation link in the browser."),
-                        start,py+267,24,Ice,false,0,.32f,span);
-                    ui.Text(pending?T("正在连接……","CONNECTING..."):Explain(problem),start,py+351,25,Lime,false,0,.3f,span);
-                    bool retry=!pending && !string.IsNullOrEmpty(invite);
-                    Button(start,py+419,span-16,ui.TapSize,pending?T("取消","CANCEL"):
-                        retry?T("重新加入","REJOIN"):T("返回","BACK"),retry?Mark.Next:Mark.Back,retry?Op.Join:Op.Back,retry);
-                    return;
-                }
-                Modal("LAN    /    WEB",T("加入房间","JOIN A ROOM"),904,537);
-                float x=px+45,w=panelW-90;
-                ui.Text(T("在同一网络下，打开房主发来的完整网址。","On the same LAN, open the host's invite URL."),x,py+213,25,Milk,false,0,.32f,w);
-                ui.Text(T("桌面版可以创建房间，浏览器可以加入。","Host from the desktop edition. Join from a browser."),x,py+270,21,Ice,false,0,.32f,w);
-                ui.Text(pending?T("正在连接……","CONNECTING..."):Explain(problem),x,py+359,21,Lime,false,0,.3f,w);
-                if(!pending)
-                    Button(x,py+430,w-11,64,invite==""?T("返回","BACK"):T("重新加入","REJOIN"),Mark.Next,invite==""?Op.Back:Op.Join,true);
-                return;
-            }
+            if(browser) { WebInvitation(invite,problem,pending);return; }
             if(ui.TouchUI)
             {
                 if(role==LanRole.Host) TouchHost(track,adapter,canCycle,privateRoom,problem);
@@ -78,6 +56,26 @@ namespace Tidebreak
             }
             if(role==LanRole.Host) HostMenu(track,adapter,canCycle,privateRoom,problem);
             else JoinMenu(adapter,canCycle,typed,problem,pending,rooms,failed,searching);
+        }
+
+        /// <summary>A new browser pilot can review their name before the first join. Never accept a pasted address.</summary>
+        internal void WebInvitation(string invite,string problem,bool pending)
+        {
+            bool touch=ui.TouchUI;
+            LanSheet("LAN    /    WEB",T("加入房间","JOIN A ROOM"),touch?1_036:904,touch?572:537,!pending);
+            bool ready=!string.IsNullOrEmpty(invite);
+            float x=px+43,w=panelW-86;
+            string info=ready?T("已收到房间邀请，可先修改右上角的昵称。","Invite received. Edit your name at the top right."):
+                T("请在同一网络下打开房主分享的完整网址。","Open the host's invite link on the same network.");
+            string hint=ready?T("玩家和观众可见，留空使用席位号。","Players and viewers see it. Leave blank to use your seat number."):
+                T("浏览器只能通过邀请网址加入。","Use the invitation link in the browser.");
+            if(!pending) ui.Text(info,x,py+211,touch?29:25,Milk,false,0,.32f,w);
+            ui.Text(pending?T("正在连接……","CONNECTING..."):hint,x,py+267,touch?24:21,Ice,false,0,.32f,w);
+            ui.Text(Explain(problem),x,py+351,touch?25:21,Lime,false,0,.3f,w);
+            bool join=ready && !pending;
+            string label=pending?T("取消","CANCEL"):!join?T("返回","BACK"):
+                string.IsNullOrEmpty(problem)?T("加入房间","JOIN A ROOM"):T("重新加入","REJOIN");
+            Button(x,py+419,w-16,touch?ui.TapSize:64,label,join?Mark.Next:Mark.Back,join?Op.Join:Op.Back,join);
         }
 
         // A radio beacon and a receiver distinguish the two paths without using real room data.
@@ -116,7 +114,7 @@ namespace Tidebreak
             bool stack=W<840;
             bool touch=ui.TouchUI;
             float extra=touch?52:0;
-            Modal("TIDEBREAK   /   LAN",T("局域网","LAN PLAY"),touch?1_201:1_020,(stack?684:592)+(browser?0:118)+extra);
+            LanSheet("TIDEBREAK   /   LAN",T("局域网","LAN PLAY"),touch?1_201:1_020,(stack?684:592)+(browser?0:118)+extra);
             float x=px+45,w=panelW-90,cell=stack?w:(w-24)/2,h=stack?183:297;
             for(int i=0;i<2;i++)
             {
@@ -247,7 +245,7 @@ namespace Tidebreak
         void TouchHost(Course track,string adapter,bool canCycle,bool privateRoom,string problem)
         {
             float b=ui.TapSize,h=ui.Tablet?790:878;
-            Modal("LAN    /    HOST",T("创建房间","HOST A ROOM"),1_206,h);
+            LanSheet("LAN    /    HOST",T("创建房间","HOST A ROOM"),1_206,h);
             float pad=W<840?26:42,x=px+pad,w=panelW-2*pad;
             float art=Min(263,w*.34f),imageH=ui.Tablet?106:121;
             ui.Postcard(track.Id,x,py+167,art,imageH);
@@ -306,7 +304,7 @@ namespace Tidebreak
         {
             float b=ui.TapSize,row=ui.Tablet?86:100,firstY=174+b;
             float nav=firstY+3*(row+11),entry=nav+b+13,h=entry+b+56;
-            Modal("LAN    /    JOIN",T("加入房间","JOIN A ROOM"),1_222,h);
+            LanSheet("LAN    /    JOIN",T("加入房间","JOIN A ROOM"),1_222,h,!pending);
             float pad=W<840?26:42,x=px+pad,w=panelW-2*pad;
             int pages=Max(1,(rooms.Count+2)/3);
             RoomPage=Clamp(RoomPage,0,pages-1);
@@ -402,7 +400,7 @@ namespace Tidebreak
 
         void HostMenu(Course track,string adapter,bool canCycle,bool privateRoom,string problem)
         {
-            Modal("LAN    /    HOST",T("创建房间","HOST A ROOM"),1_020,759);
+            LanSheet("LAN    /    HOST",T("创建房间","HOST A ROOM"),1_020,759);
             float x=px+45,w=panelW-90;
             float art=Min(w*.39f,232);
             ui.Postcard(track.Id,x,py+176,art,116);
@@ -447,7 +445,7 @@ namespace Tidebreak
         void JoinMenu(string adapter,bool canCycle,string typed,string problem,bool pending,
             IReadOnlyList<Listing> rooms,bool failed,bool searching)
         {
-            Modal("LAN    /    JOIN",T("加入房间","JOIN A ROOM"),1_020,849);
+            LanSheet("LAN    /    JOIN",T("加入房间","JOIN A ROOM"),1_020,849,!pending);
             float x=px+45,w=panelW-90;
             float header=py+189;
             ui.Text(T("附近房间","NEARBY ROOMS"),x,header,23,Lime,false,0,.75f,w-326);

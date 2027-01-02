@@ -224,6 +224,21 @@ namespace Tidebreak.Tests
             command.leave=true;
             room.Dispatch(JsonUtility.ToJson(command),0);
             host.Announce(room,harbour.Port,0);
+            if(mode==Mode.Relay)
+            {
+                WaitFor(0);
+                Assert.IsTrue(room.Run.Race.ComputerControlled(1));
+                room.Run.Countdown=0;
+                var race=room.Run.Race;
+                foreach(var boat in race.Pilots)
+                {
+                    boat.Lap=Race.Laps;boat.Next=room.Course.Lines.Length*Race.Laps;
+                    boat.S=race.Total-.1f;boat.V=54;
+                }
+                room.Update(1,Race.Step,default);
+                Assert.IsTrue(room.ReturnToLobby());
+                host.Announce(room,harbour.Port,0);
+            }
             WaitFor(1);
             host.Dispose();
             WaitFor(0);

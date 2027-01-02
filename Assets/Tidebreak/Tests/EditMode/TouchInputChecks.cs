@@ -110,6 +110,139 @@ namespace Tidebreak.Tests
             Assert.IsTrue(drive.Pause);
         }
 
+        [TestCase(98)]
+        [TestCase(70)]
+        public void AutomaticControlsSeparateLeftSwipesFromRightJumpReleases(float tap)
+        {
+            var layout=new TouchLayout(1_600,900,tap,false,true);
+            var origin=new Vector2(115,46);
+            void Set(int id,Phase phase,Vector2 p)=>Contact(id,phase,origin.x+p.x,origin.y+900-p.y);
+            Controls Read()
+            {
+                InputSystem.Update();
+                var input=default(Controls);
+                drive.Read(screen,1_600,900,1,ref input,origin:origin,tap:tap,classic:false,autoGas:true);
+                return input;
+            }
+            var gas=new Controls{Throttle=true};
+            var leap=new Controls{Throttle=true,Jump=true};
+            var left=new Vector2(620,504);
+            var up=left-Vector2.up*220;
+            Assert.AreEqual(gas,Read());
+            Set(1,Phase.Began,left);
+            Set(1,Phase.Ended,up);
+            Assert.AreEqual(gas,Read(),"A quick upward flick on the wheel cannot jump.");
+            Set(2,Phase.Began,left);
+            Assert.AreEqual(gas,Read());
+            Assert.AreEqual(left,drive.SteeringOrigin);
+            Set(2,Phase.Moved,left-Vector2.right*layout.SteerRange);
+            Set(3,Phase.Began,layout.Boost);
+            Assert.AreEqual(new Controls{Steer=-1,Boost=true,Throttle=true},Read());
+            Set(2,Phase.Ended,up);
+            Assert.AreEqual(new Controls{Boost=true,Throttle=true},Read());
+            Set(3,Phase.Ended,layout.Boost-Vector2.up*(layout.JumpTravel+7));
+            Assert.AreEqual(leap,Read());
+            Assert.AreEqual(gas,Read());
+            Set(4,Phase.Began,layout.Jump);
+            Set(4,Phase.Ended,layout.Jump);
+            Assert.AreEqual(leap,Read());
+            Assert.AreEqual(gas,Read());
+            Set(5,Phase.Began,layout.Brake);
+            Assert.AreEqual(new Controls{Brake=true},Read());
+            Set(5,Phase.Canceled,layout.Jump);
+            Assert.AreEqual(gas,Read());
+            Set(6,Phase.Began,layout.Pause);
+            Assert.AreEqual(default(Controls),Read());
+            Assert.IsTrue(drive.Pause);
+        }
+
+        [Test]
+        public void MissingTouchscreenCannotLeaveAnAutomaticThrottleRunning()
+        {
+            var input=default(Controls);
+            drive.Read(screen,1_600,900,1,ref input,tap:98,autoGas:true);
+            Assert.IsTrue(input.Throttle);
+            InputSystem.RemoveDevice(screen);
+            screen=null;
+            input=default;
+            drive.Read(screen,1_600,900,1,ref input,tap:98,autoGas:true);
+            Assert.AreEqual(default(Controls),input);
+            Assert.IsFalse(drive.Gas);
+        }
+
+        [TestCase(98)]
+        [TestCase(70)]
+        public void AReleasedThumbCanFinishTheJumpMotionButNeverKeepThePedalOrSteering(float tap)
+        {
+            var layout=new TouchLayout(1_600,900,tap,false);
+            var origin=new Vector2(123,48);
+            const float scale=1.35f;
+            void Set(int id,Phase phase,Vector2 p)=>
+                Contact(id,phase,origin.x+p.x*scale,origin.y+(900-p.y)*scale);
+            Controls Read()
+            {
+                InputSystem.Update();
+                var input=default(Controls);
+                drive.Read(screen,1_600,900,scale,ref input,origin:origin,tap:tap,classic:false);
+                return input;
+            }
+
+            Set(1,Phase.Began,layout.Left);
+            Set(2,Phase.Began,layout.Gas);
+            Assert.AreEqual(new Controls{Steer=-1,Throttle=true},Read());
+            Set(1,Phase.Moved,layout.Right);
+            Set(2,Phase.Ended,layout.Jump);
+            Assert.AreEqual(new Controls{Steer=1,Jump=true},Read());
+            Assert.AreEqual(new Controls{Steer=1},Read());
+            Set(3,Phase.Began,layout.Gas);
+            Set(3,Phase.Ended,layout.Boost);
+            Assert.AreEqual(new Controls{Steer=1},Read(),"A short gas-to-boost slide is not an upward jump.");
+            Set(4,Phase.Began,layout.Gas);
+            Assert.IsTrue(Read().Throttle);
+            Set(4,Phase.Canceled,layout.Jump);
+            Set(1,Phase.Ended,layout.Right);
+            Assert.AreEqual(default(Controls),Read());
+
+            Set(5,Phase.Began,layout.Boost);
+            Set(6,Phase.Began,layout.Right);
+            Assert.AreEqual(new Controls{Throttle=true,Boost=true,Steer=1},Read());
+            origin=new Vector2(0,48);
+            Assert.AreEqual(default(Controls),Read(),"A new safe area cannot move existing fingers onto new controls.");
+        }
+
+        [Test]
+        public void ShortJumpTapAndCameraUseSeparateEdgesWhileBoosting()
+        {
+            var layout=new TouchLayout(1_600,900,98,false);
+            void Set(int id,Phase phase,Vector2 p)=>Contact(id,phase,p.x,900-p.y);
+            Controls Read()
+            {
+                InputSystem.Update();
+                var input=default(Controls);
+                drive.Read(screen,1_600,900,1,ref input,tap:98,classic:false);
+                return input;
+            }
+            Set(1,Phase.Began,layout.Boost);
+            Set(2,Phase.Began,layout.Left);
+            var held=new Controls{Throttle=true,Boost=true,Steer=-1};
+            Assert.AreEqual(held,Read());
+            Set(3,Phase.Began,layout.Jump);
+            Set(3,Phase.Ended,layout.Jump);
+            var jump=held;
+            jump.Jump=true;
+            Assert.AreEqual(jump,Read());
+            Assert.IsTrue(drive.Jumping);
+            Assert.AreEqual(held,Read());
+            Assert.IsFalse(drive.Jumping);
+            Set(4,Phase.Began,layout.Camera);
+            Set(4,Phase.Ended,layout.Camera-Vector2.up*115);
+            Assert.AreEqual(held,Read());
+            Assert.IsTrue(drive.Camera);
+            Set(5,Phase.Began,layout.Pause);
+            Assert.AreEqual(held,Read());
+            Assert.IsTrue(drive.Pause && !drive.Camera);
+        }
+
         void Contact(int id,Phase phase,float x,float y,float scale=1)
         {
             InputSystem.QueueStateEvent(screen,new TouchState {

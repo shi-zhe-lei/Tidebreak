@@ -25,13 +25,15 @@ async function launch({ua='iPhone AppleWebKit',platform='iPhone',touches=5,query
   const canvas=get('game');
   const insets={horizontal:0,vertical:56};
   Object.defineProperties(canvas,{
-    clientWidth:{get:()=>parseInt(get('stage').style.width)-insets.horizontal},
-    clientHeight:{get:()=>parseInt(get('stage').style.height)-insets.vertical}
+    clientWidth:{get:()=>parseInt(get('stage').style.width)},
+    clientHeight:{get:()=>parseInt(get('stage').style.height)}
   });
   const window=target({
     devicePixelRatio:ratio,innerWidth:375,innerHeight:600,visualViewport:viewport?view:null,
     requestAnimationFrame:cb=>frames.push(cb),location:{search:query,reload(){reloads++}},
-    ResizeObserver:class{constructor(cb){resize=cb}observe(element){assert.equal(element,canvas)}}
+    getComputedStyle:()=>({paddingLeft:insets.horizontal/2+'px',paddingRight:insets.horizontal/2+'px',
+      paddingTop:'0px',paddingBottom:insets.vertical+'px'}),
+    ResizeObserver:class{constructor(cb){resize=cb}observe(element){assert.ok(element===canvas||element===get('insets'))}}
   });
   const document=target({
     hidden:false,createElement:()=>({}),getElementById:get,
@@ -81,14 +83,15 @@ async function launch({ua='iPhone AppleWebKit',platform='iPhone',touches=5,query
   assert.equal(frames.length,1);
   flush();
   assert.equal(nodes.stage.style.top,'2px');assert.equal(nodes.stage.style.left,'2px');
-  assert.equal(canvas.clientWidth,750);assert.equal(canvas.clientHeight,353);
-  view.height=390;timers.get(350)();flush();assert.equal(canvas.clientHeight,369);
-  view.height=0;view.fire('resize');flush();assert.equal(canvas.clientHeight,369);
+  assert.equal(canvas.clientWidth,844);assert.equal(canvas.clientHeight,374);
+  assert.deepEqual(Array.from(canvas.tideInsets),[47/844,21/374,47/844,0]);
+  view.height=390;timers.get(350)();flush();assert.equal(canvas.clientHeight,390);
+  view.height=0;view.fire('resize');flush();assert.equal(canvas.clientHeight,390);
   Object.assign(view,{width:1024,height:1366});
   document.fire('webkitfullscreenchange');flush();
   const pixels=()=>module.devicePixelRatio**2*canvas.clientWidth*canvas.clientHeight;
   assert.ok(Math.abs(pixels()-1350000)<1);
-  insets.horizontal=0;phone.resize();flush();assert.ok(Math.abs(pixels()-1350000)<1);
+  insets.horizontal=0;phone.resize();flush();assert.equal(canvas.tideInsets[0],0);assert.ok(Math.abs(pixels()-1350000)<1);
   for(const name of ['gesturestart','gesturechange','touchmove']){
     assert.equal(canvas.handlers[name].opts.passive,false);
     let count=0;

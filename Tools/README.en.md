@@ -4,11 +4,18 @@
 
 ## Build Android ARM64
 
-A desktop Player accepts `-batchmode -screen-fullscreen 0 -screen-width 1600 -screen-height 720 -tidecapture captures/phone -tidetouch phone` for live scene captures with the touch menus. For a tablet substitute `-screen-width 1280 -screen-height 960 -tidecapture captures/tablet -tidetouch tablet`. These captures use the desktop renderer. Check physical rotation, cutouts and touch comfort on the target device.
+Use a desktop Player with graphics enabled to simulate a camera cutout on either side of a landscape phone. Capture both at the same resolution in separate directories.
 
-Android version codes multiply the game release code by ten and append one APK revision digit. Release 1.13.0 revision 3 uses `10130003`. The activity requests `sensorLandscape`. Vulkan pre-rotation is disabled so the compositor handles rotation. The HUD emits clip space directly and honors pre-rotated targets when Unity requests them. Touch and safe areas stay in screen coordinates.
+```powershell
+& .\Builds\Windows\Tidebreak.exe -batchmode -screen-fullscreen 0 -screen-width 2670 -screen-height 1200 -tidetouch phone -tideinset left -tidecapture captures/phone-left -logFile Builds/PhoneLeft.log | Out-Host
+& .\Builds\Windows\Tidebreak.exe -batchmode -screen-fullscreen 0 -screen-width 2670 -screen-height 1200 -tidetouch phone -tideinset right -tidecapture captures/phone-right -logFile Builds/PhoneRight.log | Out-Host
+```
 
-Run `python Tools/android.py --check <apk> --aapt <path-to-aapt>` with the Android SDK build tools to inspect the final activity orientation.
+When the log shows `TIDEBREAK_TOUCH Complete`, compare menus, name entry and the `race` (Auto Gas), `buttons` (Buttons) and `classic` (Slider) views. Backgrounds should extend edge to edge while controls and tap targets stay clear of the cutout. For a tablet, omit `-tideinset` and its value and use `-screen-width 1280 -screen-height 960 -tidecapture captures/tablet -tidetouch tablet`. Verify rotation, cutout clearance and multitouch on the target device.
+
+Android version codes multiply the game release code by ten and append one APK revision digit. Release 1.13.0 revision 4 uses `10130004`. The activity requests `sensorLandscape`. The `renderOutsideSafeArea` option allows backgrounds to extend beyond the safe area. Vulkan pre-rotation is disabled so the compositor handles rotation. The HUD emits clip space directly and honors pre-rotated targets when Unity requests them. Touch and safe areas stay in screen coordinates.
+
+Set `AAPT` to the full path of `aapt` in the Android SDK build tools. Run `python Tools/android.py --check <apk> --aapt <path-to-aapt>` to also verify orientation and launcher icons. The icon check covers the sailboat foreground, sea background, monochrome sails for themed icons and the 66 dp safe circle. Look for `Launcher OK`.
 
 Install the editor's Android Build Support, SDK 36, NDK and JDK. Set `UNITY` to the editor executable. Run from the repository root with a new sibling directory. Only the copy switches platforms. Staging excludes desktop GPU packages, the Mac plug-in and the MetalFX input shader.
 
@@ -17,13 +24,13 @@ python Tools/android.py --stage ../TidebreakAndroid
 $env:TIDEBREAK_OUTPUT = (Join-Path (Resolve-Path ..) 'Tidebreak-Android-arm64.apk')
 & $env:UNITY -batchmode -nographics -quit -buildTarget Android -projectPath (Resolve-Path ../TidebreakAndroid) -executeMethod Tidebreak.Tools.Pipeline.BuildAndroid -logFile android-build.log | Out-Host
 if ($LASTEXITCODE) { throw 'Android build failed' }
-python Tools/android.py --check $env:TIDEBREAK_OUTPUT
+python Tools/android.py --check $env:TIDEBREAK_OUTPUT --aapt $env:AAPT
 Remove-Item Env:TIDEBREAK_OUTPUT
 ```
 
-[android.py](android.py) checks APK CRCs, ABI, managed metadata and LAN release. Use the SDK tools `apksigner verify --verbose`, `zipalign -c -P 16 4` and `aapt dump badging` for signature, alignment and device requirements. The default signing key is for local installation. Configure a release key before distribution. Pass `--android <apk>` to [package.py](package.py) to include the APK in the output and checksum list.
+[android.py](android.py) checks APK CRCs, ABI, managed metadata and LAN release. Use the SDK tools `apksigner verify --verbose`, `zipalign -c -P 16 4` and `aapt dump badging` for signature, alignment and device requirements. Confirm `versionCode='10130004'` in the `badging` output. The default signing key is for local installation. Configure a release key before distribution. Pass `--android <apk>` to [package.py](package.py) to include the APK in the output and checksum list.
 
-Append `-tideimpact 1` to the Windows capture command to inspect approach, contact, reduced motion and smoke clearance. Use `-tideabout 1` for the version shortcut, both About languages and mismatch screen.
+Append `-tideimpact 1` to the Windows capture command to inspect approach, contact, reduced motion and smoke clearance. Use `-tideabout 1` for the version shortcut, both About languages and mismatch screen. Check the individual developer credit **Gary_6Stones**. For the [upgrade check](../Assets/Tidebreak/Tests/README.en.md#revision-4-checklist), launch normally on a Windows test account with existing saves. Batch mode skips migration.
 
 ## Environment
 
@@ -78,6 +85,13 @@ python Tools/room_test.py Builds/Windows/Tidebreak.exe --seats 6 --bots 4 --rela
 
 `--seats` counts all 2–6 boats. `--bots` defaults to zero and fills slots after the human pilots. Keep at least one human host. `--relay` requires 2, 4 or 6 boats. The default uses a direct invitation. Add `--discover` to join by UDP announcement, which requires exactly two human slots.
 
+The [relay departure test](relay_drop_test.py) launches a host and a guest who stays in a six-boat relay. Check that AI takes over a departing player's seat after a deliberate exit and again after a silent timeout. Use a new log directory for each run.
+
+```powershell
+python Tools/relay_drop_test.py Builds/Windows/Tidebreak.exe --logs Builds/RelayLeave
+python Tools/relay_drop_test.py Builds/Windows/Tidebreak.exe --logs Builds/RelayTimeout --timeout
+```
+
 To wrap only the Web export, run the following command.
 
 ```sh
@@ -101,7 +115,7 @@ Use `Builds/Windows/Tidebreak.exe -batchmode -tidephoto 1 -logFile Builds/Photo.
 
 You can [render offscreen previews of several courses and advanced settings](../Assets/Tidebreak/Tests/README.en.md). Set `TIDEBREAK_SAMPLE_GRAPHICS` to a full PNG output path, run EditMode with graphics enabled and unset it afterwards. To compare fixed scales, select **RESET ALL**, turn off dynamic resolution and record `SCREEN` and `RENDER` in the detailed F3 overlay.
 
-Starting with 1.6.5, you can [export a touch control preview](../Assets/Tidebreak/Tests/README.en.md) in the editor. On a multitouch device, check how the vertical slider responds while steering and jumping.
+Starting with 1.6.5, you can [export a touch control preview](../Assets/Tidebreak/Tests/README.en.md) in the editor. Auto Gas is now the default. Drag horizontally on the left and use brake, boost and jump on the right. To check the original 1.6.5 vertical control, choose **Settings → Pilot → Touch Layout → Slider**. Check steering and jumping together on a multitouch device in all three layouts.
 
 In 1.6.4, [export wake samples](../Assets/Tidebreak/Tests/README.en.md) in the editor to compare spray in consecutive frames and inspect a turn and two boats at night.
 

@@ -11,7 +11,8 @@ namespace Tidebreak.Net
     internal sealed class Follower : IDisposable
     {
         readonly Request command;
-        readonly string endpoint;
+        readonly string endpoint,nickname;
+        internal PilotNames Roster {get;private set;}
         internal string RemoteRelease {get;private set;}="";
         UnityWebRequest pending;
         Departure departure;
@@ -27,11 +28,12 @@ namespace Tidebreak.Net
         public bool Stalled(double now)=>now-received>.84;
         public float Lead(double now)=>Clamp((float)(now-received)+Max(Ping,0)*.0005f,.014f,.12f);
 
-        public Follower(string url,double now)
+        public Follower(string url,double now,string nickname=null)
         {
             Url=url;
             joined=received=now;
             if(!Wire.Address(url,out endpoint,out string code)) { Error="address";return; }
+            this.nickname=PilotNames.Clean(nickname);
             command=new Request {peer=Guid.NewGuid().ToString("N"),code=code,probe=true,courseCount=CourseSpec.Count};
         }
 
@@ -75,6 +77,7 @@ namespace Tidebreak.Net
             {
                 var p=snap.boats[i];
                 if(p==null || p.Id!=i || p.Skin<0 || p.Skin>5 || !(p.S>=0 && p.S<=26_000) ||
+                    p.StandIn && (!relay || i==0 || i==snap.seat || grid.IsBot(i)) ||
                     (uint)p.Stamps>=(1u<<CourseChallenge.Total) || !(p.ChallengeFill>=0 && p.ChallengeFill<=1) ||
                     (!snap.challenges && (p.Stamps!=0 || p.ChallengeFill!=0)) ||
                     !(p.V>=0 && p.V<120) || !(Abs(p.X)<36) || !(Abs(p.Side)<256) ||
@@ -97,7 +100,7 @@ namespace Tidebreak.Net
             if(packet.ready)
             {
                 if(!command.probe) { Error="malformed";return; }
-                command.probe=false;command.join=true;
+                command.probe=false;command.join=true;command.nickname=nickname;
                 next=now;
                 return;
             }
@@ -126,15 +129,20 @@ namespace Tidebreak.Net
                     if(boat.S>track.Length*Race.Laps+.1f) { Error="malformed";return; }
             int ms=RoundToInt((float)(now-sent)*1_000);
             Ping=Ping<0 ? ms : RoundToInt(Lerp(Ping,ms,.23f));
-            received=now;command.probe=command.join=false;
+            received=now;command.probe=command.join=false;command.nickname=null;
+            if(!packet.started || heat!=packet.heat || Run==null)
+                Roster=new PilotNames(packet.Grid,packet.names);
             Last=packet; Track=track;
             command.heat=packet.heat;
             if(!packet.started) Run=null;
             else
             {
                 if(heat!=packet.heat || Run==null)
+                {
                     Run=new RegattaRun(new Race(Track,(Mode)packet.mode,packet.skin,packet.difficulty,packet.slots,packet.seat,
                         challenges:packet.challenges,grid:packet.Grid),false);
+                    Run.Race.Roster=Roster;
+                }
                 int before=CeilToInt(Run.Countdown);
                 Run.Countdown=packet.countdown;
                 if(before!=CeilToInt(Run.Countdown)) Run.Beep?.Invoke(CeilToInt(Run.Countdown));

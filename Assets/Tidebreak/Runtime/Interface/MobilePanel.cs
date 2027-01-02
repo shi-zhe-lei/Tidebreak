@@ -224,7 +224,7 @@ namespace Tidebreak
 
         void MobileBackdrop()
         {
-            ui.Fade(0,0,W,H,C(0x06233b),C(0x030e20),true);
+            ui.ScreenFade(0,0,W,H,C(0x06233b),C(0x030e20),true);
             for(int i=0;i<3;i++) ui.Rect(W*.62f+i*W*.15f,0,W*.137f,H,A(Sky,5-i),H*.29f);
         }
 

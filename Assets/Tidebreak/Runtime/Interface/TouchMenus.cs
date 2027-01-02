@@ -63,7 +63,7 @@ namespace Tidebreak
         void TouchDialog(float height,string tag,string title,float reserve)
         {
             // A soft wash over the scenery, a single dark reading surface and an open title band.
-            ui.Fade(0,0,W,H,C(0x001021,150),C(0x01172b,87));
+            ui.Backdrop(C(0x001021,150),C(0x01172b,87));
             ui.Fade(px,py,panelW,height,C(0x061a30,252),C(0x05182a,248));
             ui.Fade(px,py,panelW,height*.44f,C(0x0d7186,79),C(0x0d7186,0),true);
             ui.Fade(px,py,panelW,2,A(Sky,152),A(Sky,13));
@@ -78,10 +78,10 @@ namespace Tidebreak
         /// <summary>Keep the boat visible between two thumb zones, even on a 4:3 screen.</summary>
         void TouchHome(Course track,string best,PhonePeer phone)
         {
-            ui.Fade(0,0,W*(Tall?1:.57f),H,C(0x02162e,217),C(0x02162e,0));
-            ui.Fade(0,0,W,168,C(0x03152f,156),C(0x03152f,0),true);
-            ui.Fade(0,H*.54f,W,H*.46f,C(0x01172a,0),C(0x01172a,245),true);
-            ui.Fade(0,H-221,W,221,C(0x051b37,0),C(0x021429,123),true);
+            ui.ScreenFade(0,0,W*(Tall?1:.57f),H,C(0x02162e,217),C(0x02162e,0));
+            ui.ScreenFade(0,0,W,168,C(0x03152f,156),C(0x03152f,0),true);
+            ui.ScreenFade(0,H*.54f,W,H*.46f,C(0x01172a,0),C(0x01172a,245),true);
+            ui.ScreenFade(0,H-221,W,221,C(0x051b37,0),C(0x021429,123),true);
             float tap=ui.TapSize,step=tap+10,top=70;
             int count=android?3:Application.platform==RuntimePlatform.WebGLPlayer?4:5;
             float first=W-Pad-tap*.5f-step*(count-1);
@@ -183,8 +183,8 @@ namespace Tidebreak
         void TouchGarage()
         {
             var l=Livery.All[options.Skin];
-            ui.Fade(0,0,W*.58f,H,C(0x03182e,212),C(0x03182e,0));
-            ui.Fade(0,ColourLine-296,W,H-ColourLine+296,C(0x03182e,0),C(0x03182e,249),true);
+            ui.ScreenFade(0,0,W*.58f,H,C(0x03182e,212),C(0x03182e,0));
+            ui.ScreenFade(0,ColourLine-296,W,H-ColourLine+296,C(0x03182e,0),C(0x03182e,249),true);
             IconButton(W-Pad-ui.TapSize*.5f,70,Mark.Close,Op.Back,TouchIcon);
             ui.Text(T("机库    /    涂装","HANGAR    /    LIVERY"),Pad,70,26,Lime,false,0,2);
             ui.Text(Index(l.Number),Pad-6,215,222,Milk,true,0,-7,hullDigits:true);

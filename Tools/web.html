@@ -10,7 +10,8 @@
 *{box-sizing:border-box}
 html,body,canvas{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#07182f}
 body{font-family:system-ui,sans-serif;color:#f8fcff;-webkit-text-size-adjust:100%}
-#stage{position:absolute;left:0;top:0;width:100%;height:100%;height:100dvh;
+#stage{position:absolute;left:0;top:0;width:100%;height:100%;height:100dvh}
+#insets{position:absolute;inset:0;pointer-events:none;visibility:hidden;
  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 #screen{position:relative;width:100%;height:100%;overflow:hidden}
 canvas{display:block;outline:0;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -30,7 +31,7 @@ b,small{font-weight:700;font-size:13px;letter-spacing:.18em}b{display:block;colo
 </style>
 </head>
 <body>
-<main id="stage"><div id="screen">
+<main id="stage"><div id="insets" aria-hidden="true"></div><div id="screen">
 <canvas id="game" width="1280" height="720" tabindex="0" aria-label="破潮 · TIDEBREAK"></canvas>
 <div id="boot"><div id="panel">
 <b>破潮 &nbsp; / &nbsp; HYDRO RACING</b>
@@ -53,8 +54,7 @@ const touchApple=/AppleWebKit/.test(ua)&&(/iPhone|iPad|iPod/.test(ua)||
 const canvas=el('game');
 let unity,failed=false;
 
-// Unity reads the actual canvas bounds for drawing and input. Inset the container
-// so both share one origin even while the Safari toolbar changes height.
+// Fill the visible viewport and pass the usable area to the HUD independently of Retina scaling.
 function fitViewport(){
   if(touchApple){
     const v=window.visualViewport,style=el('stage').style;
@@ -66,6 +66,10 @@ function fitViewport(){
       style.height=Math.floor(height)+'px';
     }
   }
+  const inset=window.getComputedStyle(el('insets'));
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(w>0&&h>0)canvas.tideInsets=[parseFloat(inset.paddingLeft)/w||0,parseFloat(inset.paddingBottom)/h||0,
+    parseFloat(inset.paddingRight)/w||0,parseFloat(inset.paddingTop)/h||0];
   if(unity)unity.Module.devicePixelRatio=density();
 }
 function density(){
@@ -101,8 +105,8 @@ if(touchApple){
     window.visualViewport.addEventListener('resize',scheduleFit);
     window.visualViewport.addEventListener('scroll',scheduleFit);
   }
-  // A change in safe-area padding alone can resize the canvas without a window event.
-  if(window.ResizeObserver)new window.ResizeObserver(scheduleFit).observe(canvas);
+  // The usable viewport may change without a window resize, for example on a toolbar transition.
+  if(window.ResizeObserver){const watch=new window.ResizeObserver(scheduleFit);watch.observe(canvas);watch.observe(el('insets'))}
   window.addEventListener('orientationchange',()=>{
     scheduleFit();
     // Older Safari reports the previous orientation until the rotation animation ends.
@@ -155,7 +159,7 @@ loader.onload=async()=>{
   try {
     const config={
       arguments:[],dataUrl:urls[3],frameworkUrl:urls[1],codeUrl:urls[2],
-      streamingAssetsUrl:'StreamingAssets',companyName:'Tideline Team',
+      streamingAssetsUrl:'StreamingAssets',companyName:'Gary_6Stones',
       productName:'TIDEBREAK',productVersion:'1.13.0',
       matchWebGLToCanvasSize:true,devicePixelRatio:density(),
       showBanner:(message,kind)=>{if(kind==='error')fail(message);else console.warn(message)}

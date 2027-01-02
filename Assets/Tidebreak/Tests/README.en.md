@@ -15,6 +15,15 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 ## Verification for 1.13.0
 
+### Revision 4 checklist
+
+- **Camera cutouts and controls**　Repeat the [desktop capture](../../../Tools/README.en.md#build-android-arm64) at one resolution with `-tidetouch phone -tideinset left` and `-tidetouch phone -tideinset right`. Choose separate output folders. Compare with the [safe-area checks](EditMode/DriveScreenChecks.cs). Backgrounds should reach every edge while menu buttons, driving keys and touch targets move with the insets. On a phone, rotate between landscape orientations and tap near the cutout.
+- **Three layouts**　Start with a new profile and one without a saved layout. In Auto Gas, drag across the left half while using brake, boost and jump on the right. Releasing the brake should restore throttle. Switch to Buttons and Slider under **Settings → Pilot → Touch Layout**. Check that old touches release and the choice survives a restart.
+- **Ghosts and prior saves**　On each platform, check that new and upgraded profiles show Quick Race and Tour Cup ghosts by default. Turn them off and confirm the shared choice persists while Time Trial retains its previous preference. Launch normally on a Windows test account with prior saves. Verify that missing settings, phone backups, records and ghost runs appear under **Gary_6Stones** and existing values in both profiles stay intact. Editor and batch launches skip the import.
+- **Names and substitutes**　Press **F2** or tap the LAN name, save and reopen. Check local persistence and seat swaps for players with identical names. Use the [relay tests](EditMode/TeamRoomChecks.cs) for countdown timeouts, one of two guests leaving, departures after crossing, substitute finishes and replay. Also run the [multi-process checks](#multiple-native-players).
+
+### Earlier builds
+
 **Touch revision**　Unity 6000.6.3f1 on Windows passed 632 EditMode and 47 PlayMode tests. The [layout checks](EditMode/TouchMenuChecks.cs) draw 19 screens for each of seven phone, tablet and narrow-window sizes. They check mesh bounds, adjacent targets, hangar selection and replay seeking. The [scene test](PlayMode/FlowChecks.cs) injects touch events to open the hangar, select a colour, start a race, then change view and pause while holding the throttle. Separate tests cover settings, crews, pairing, spectators and short taps.
 
 Set `TIDEBREAK_TOUCH_SAMPLES` to an output directory and run EditMode with graphics enabled to save comparisons. Desktop captures and simulated touches cannot confirm physical rotation, thumb comfort or mobile browser compositing. Device checks remain for both Android landscape orientations, cutout insets, mobile browser taps and iPad split view.
@@ -168,6 +177,8 @@ Run EditMode with graphics enabled. Set `TIDEBREAK_SAMPLE_GRAPHICS` to a full PN
 
 ## Touch controls in 1.6.5
 
+These gestures are the original 1.6.5 controls. Select **Settings → Pilot → Touch Layout → Slider** before running the following checks.
+
 [Gesture and layout checks](EditMode/TouchDriveChecks.cs) cover finger ownership, slider zones, steering and jump gestures. [Simulated touchscreen checks](EditMode/TouchInputChecks.cs) use an isolated input device to test simultaneous contacts, quick swipes and cancellation.
 
 To export landscape and portrait previews in both languages, set `TIDEBREAK_SAMPLE_TOUCH` to a full PNG output path and run the [touch HUD checks](EditMode/TouchDeckChecks.cs) in EditMode with graphics enabled. Unset it afterwards.
@@ -186,7 +197,7 @@ On a multitouch device, press the top, middle and bottom of the right slider dir
 
 [Menu checks](EditMode/LanMenuChecks.cs) cover the host and join choices. [Flow checks](PlayMode/FlowChecks.cs) verify back navigation and the role choice on re-entry. To export the [role selection preview](../../../Media/Lan.png), set `TIDEBREAK_SAMPLE_LAN` to the target PNG path before running the EditMode check with graphics enabled. Clear the variable afterwards.
 
-For a manual check, select each role with the arrow keys, press Enter and go back from each page. Only the join page should list nearby rooms and accept pasted URLs. Opening a full invitation URL in a browser should connect automatically.
+For a manual check, select each role with the arrow keys, press Enter and go back from each page. Only the join page should list nearby rooms and accept pasted URLs. Open a full invitation URL in a browser. The first visit should prompt for a nickname. Reopen the invitation after saving a valid choice and check that it connects automatically.
 
 ## Fullscreen in 1.6.1
 
@@ -240,13 +251,20 @@ python Tools/room_test.py Builds/Windows/Tidebreak.exe --seats 6 --bots 4 --rela
 
 `--seats` counts all 2–6 boats. `--bots` defaults to zero and fills slots after the human pilots, leaving at least one human host. `--relay` requires 2, 4 or 6 boats. `--discover` uses UDP announcements and requires exactly two human slots. Omit it to use an invitation URL. The last command runs just two processes for two heats with one human pair and two AI pairs. Courses are numbered 0 through 5 for `--course`. For macOS, substitute `Builds/macOS/Tidebreak.app` as the first argument.
 
+The [relay departure check](../../../Tools/relay_drop_test.py) uses two native processes, two simulated network entrants and two initial AI boats. Test a deliberate exit first and a silent connection loss with `--timeout`. Check rejection of stale commands, AI takeover in place, all six finish times and order, team links and the final tick.
+
+```sh
+python Tools/relay_drop_test.py Builds/Windows/Tidebreak.exe --logs Builds/RelayLeave
+python Tools/relay_drop_test.py Builds/Windows/Tidebreak.exe --logs Builds/RelayTimeout --timeout
+```
+
 Loopback uses unicast. Check subnet broadcasts, client isolation and operating system permissions on separate devices.
 
 ## Hardware checks before distribution
 
-Cycle through all four cameras on wide and narrow screens. Check left and right for boats approaching from behind. Enable full F3 stats and touch controls to check for overlap. Switch between SMART, ALL and OFF with several boats on one side and check the count and visible boat labels. In co-op, compare the straight-line range to a teammate across a bend with the gap along the course.
+Cycle through all four cameras on wide and narrow screens. Check left and right for boats approaching from behind. Enable full F3 stats and cycle through all three touch layouts to check for overlap. Switch between SMART, ALL and OFF with several boats on one side and check the count and visible boat labels. In co-op, compare the straight-line range to a teammate across a bend with the gap along the course.
 
 1. On two desktops, choose **HOST A ROOM** and **JOIN A ROOM** respectively and select adapters on the same subnet. Check that no new listing appears during host setup. Create a visible room and check that it appears automatically, stays unique after a refresh and opens when clicked. Verify that it disappears when full, racing or closed. After an unexpected host exit, the entry should expire in about 3.2 seconds.
-2. Check that an invite-only room stays off the list. Test a matching desktop build and the host's web page separately, with one guest at a time. Move the guest to C and pair up, leaving B open. Check slot labels on instruments, results and replays, plus the cyan partner marker on both maps. Rematch with the same grid, then edit crews and fill B with bots. Check standings for three crews and return to the lobby after a disconnection.
+2. Check that an invite-only room stays off the list. Test a matching desktop build and the host's web page separately, with one guest at a time. Move the guest to C and pair up, leaving B open. Check slot labels on instruments, results and replays, plus the cyan partner marker on both maps. Rematch with the same grid, then edit crews and fill B with bots. Check standings for three crews. Disconnect a guest and verify AI control and uninterrupted crew links. Rematch with the substitute, then edit crews to free that slot. Check the host closure notice separately.
 3. On HDR-capable Windows and Mac devices, toggle game HDR. Check status, white text, glints on the water and fallback to SDR. Use F3 to monitor performance.
 4. On Intel and Apple silicon Macs, extract the full package and test first launch, audio, Metal rendering, local-network permission and browser joining. Cross-building and inspecting the bundle do not verify launch.

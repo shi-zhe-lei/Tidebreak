@@ -109,7 +109,7 @@ def main():
                    "-c:v","libx264","-preset","fast","-threads","4","-crf","16",
                    "-color_primaries","bt709","-color_trc","bt709","-colorspace","bt709",
                    "-c:a","aac","-b:a","192k","-movflags","+faststart","-shortest",
-                   "-metadata","title=TIDEBREAK | 破潮","-metadata","artist=Tideline Team",str(args.out)]
+                   "-metadata","title=TIDEBREAK | 破潮","-metadata","artist=Gary_6Stones",str(args.out)]
         subprocess.run(command, check=True, creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
 
 

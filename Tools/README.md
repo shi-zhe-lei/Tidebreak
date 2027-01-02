@@ -4,11 +4,18 @@
 
 ## 构建 Android ARM64
 
-桌面构建可用 `-batchmode -screen-fullscreen 0 -screen-width 1600 -screen-height 720 -tidecapture captures/phone -tidetouch phone` 在实际场景上检查触屏菜单。平板改用 `-screen-width 1280 -screen-height 960 -tidecapture captures/tablet -tidetouch tablet`。这只选择触控布局，仍用桌面图形接口。安卓横屏翻转、挖孔遮挡和手感需要在设备上复核。
+用桌面构建模拟横屏左右两侧的打孔区域。保持分辨率相同，分别保存两套截图。录屏和截图需要图形设备。
 
-Android 构建编号以游戏版本编号乘 10 再加一位 APK 修订号，1.13.0 第 3 版为 `10130003`。横屏采用 `sensorLandscape`。关闭 Vulkan 预旋转，让系统合成器统一处理方向。自绘界面直接输出裁剪空间坐标，保留对 Unity 预旋转目标的条件处理。触点和安全区都使用屏幕原始坐标。
+```powershell
+& .\Builds\Windows\Tidebreak.exe -batchmode -screen-fullscreen 0 -screen-width 2670 -screen-height 1200 -tidetouch phone -tideinset left -tidecapture captures/phone-left -logFile Builds/PhoneLeft.log | Out-Host
+& .\Builds\Windows\Tidebreak.exe -batchmode -screen-fullscreen 0 -screen-width 2670 -screen-height 1200 -tidetouch phone -tideinset right -tidecapture captures/phone-right -logFile Builds/PhoneRight.log | Out-Host
+```
 
-可运行 `python Tools/android.py --check <apk> --aapt <aapt路径>` 检查最终安装包的活动方向。使用 Android SDK 构建工具中的 `aapt`。
+日志出现 `TIDEBREAK_TOUCH Complete` 后，对照菜单、昵称输入以及 `race`（自动给油）、`buttons`（手动按键）、`classic`（经典滑杆）。背景应铺满屏幕，按键与可点击范围应一起避开打孔。平板可去掉 `-tideinset` 及其参数，改用 `-screen-width 1280 -screen-height 960 -tidecapture captures/tablet -tidetouch tablet`。还需在真机复核横屏翻转、打孔遮挡和多点触控。
+
+Android 构建编号以游戏版本编号乘 10 再加一位 APK 修订号，1.13.0 修订 4 为 `10130004`。横屏采用 `sensorLandscape`，开启 `renderOutsideSafeArea` 让背景延伸到安全区以外。关闭 Vulkan 预旋转，让系统合成器统一处理方向。自绘界面直接输出裁剪空间坐标，保留对 Unity 预旋转目标的条件处理。触点和安全区都使用屏幕原始坐标。
+
+把环境变量 `AAPT` 设为 Android SDK 构建工具中 `aapt` 的完整路径。运行 `python Tools/android.py --check <apk> --aapt <aapt路径>` 可额外核对横屏方向和桌面图标。检查覆盖帆船前景、海面背景、主题图标的单色帆船和 66 dp 安全圆。图标通过时输出 `Launcher OK`。
 
 安装与项目编辑器配套的 Android Build Support、SDK 36、NDK 和 JDK。将 `UNITY` 设为编辑器可执行文件路径。在仓库根目录运行下面的命令。副本目录必须是工程外的新目录。编辑器只在副本内切换构建目标，副本不含桌面显卡扩展包、Mac 插件和 MetalFX 输入着色器。
 
@@ -17,13 +24,13 @@ python Tools/android.py --stage ../TidebreakAndroid
 $env:TIDEBREAK_OUTPUT = (Join-Path (Resolve-Path ..) 'Tidebreak-Android-arm64.apk')
 & $env:UNITY -batchmode -nographics -quit -buildTarget Android -projectPath (Resolve-Path ../TidebreakAndroid) -executeMethod Tidebreak.Tools.Pipeline.BuildAndroid -logFile android-build.log | Out-Host
 if ($LASTEXITCODE) { throw 'Android build failed' }
-python Tools/android.py --check $env:TIDEBREAK_OUTPUT
+python Tools/android.py --check $env:TIDEBREAK_OUTPUT --aapt $env:AAPT
 Remove-Item Env:TIDEBREAK_OUTPUT
 ```
 
-[android.py](android.py) 检查 APK 的 CRC、架构、程序集元数据和联机版本。再用 SDK 的 `apksigner verify --verbose`、`zipalign -c -P 16 4` 和 `aapt dump badging` 分别检查签名、对齐及系统要求。默认签名仅供本地安装，分发前请配置自己的发布签名。打包时给 [package.py](package.py) 增加 `--android <apk>`，它会复制 APK 并将其加入校验清单。
+[android.py](android.py) 检查 APK 的 CRC、架构、程序集元数据和联机版本。再用 SDK 的 `apksigner verify --verbose`、`zipalign -c -P 16 4` 和 `aapt dump badging` 分别检查签名、对齐及系统要求，并在 `badging` 输出中核对 `versionCode='10130004'`。默认签名仅供本地安装，分发前请配置自己的发布签名。打包时给 [package.py](package.py) 增加 `--android <apk>`，它会复制 APK 并将其加入校验清单。
 
-Windows 截图命令加 `-tideimpact 1` 可检查碰撞前、相碰、减弱动态与烟雾消散。加 `-tideabout 1` 可核对版本入口、双语关于页与版本不同提示。
+Windows 截图命令加 `-tideimpact 1` 可检查碰撞前、相碰、减弱动态与烟雾消散。加 `-tideabout 1` 可核对版本入口、双语关于页与版本不同提示。 核对个人开发者署名 **Gary_6Stones**。在保留旧档的 Windows 测试账户上正常启动，按[升级检查](../Assets/Tidebreak/Tests/README.md#修订-4-复核步骤)核对迁移。批处理模式跳过迁移。
 
 ## 环境
 
@@ -76,6 +83,13 @@ python Tools/room_test.py Builds/Windows/Tidebreak.exe --seats 6 --bots 4 --rela
 
 `--seats` 是包含电脑的总艇数，范围为 2–6。`--bots` 默认 0，电脑填在真人之后，至少保留一名真人房主。`--relay` 仅接受 2、4、6 艘艇。默认通过邀请地址直连。附加 `--discover` 后会通过 UDP 公告找房，要求恰好两个真人席位。
 
+[组队离场测试](relay_drop_test.py)会启动房主和一名留在比赛的客机，在六艇组队赛中检查电脑能否原位接管另一名离场玩家。第一轮主动离开，第二轮停止通信等待超时。每次指定尚不存在的日志目录。
+
+```powershell
+python Tools/relay_drop_test.py Builds/Windows/Tidebreak.exe --logs Builds/RelayLeave
+python Tools/relay_drop_test.py Builds/Windows/Tidebreak.exe --logs Builds/RelayTimeout --timeout
+```
+
 只需导出网页时运行以下命令。
 
 ```sh
@@ -101,7 +115,7 @@ Builds/Windows/Tidebreak.exe -batchmode -tidebench 4 -tidefx "Wet=3,Heat=1" -scr
 
 可[离屏导出多条赛道与高级设置样张](../Assets/Tidebreak/Tests/README.md)。将 `TIDEBREAK_SAMPLE_GRAPHICS` 设为完整的 PNG 输出路径，启用图形设备运行 EditMode，完成后清除变量。对比固定比例时请先选择 **恢复全部预设**，再关闭动态分辨率，并记录 F3 中的 `SCREEN` 和 `RENDER`。
 
-从 1.6.5 起，可在编辑器中[导出触屏驾驶样张](../Assets/Tidebreak/Tests/README.md)。请在多点触控设备上另行检查竖向滑杆的手感，以及同时转向、跳跃时的响应。
+从 1.6.5 起，可在编辑器中[导出触屏驾驶样张](../Assets/Tidebreak/Tests/README.md)。当前默认自动给油，在左半屏横拖转向，右手操作刹车、冲刺和跳跃。要复核 1.6.5 的竖向滑杆，先在 **设置 → 驾驶 → 触控布局** 选择 **经典滑杆**。三种布局都要在多点触控设备上检查同时转向和跳跃。
 
 1.6.4 可在编辑器中[导出尾迹样张](../Assets/Tidebreak/Tests/README.md)，对比相邻两帧的浪花，检查转弯和夜间双艇的尾迹。
 

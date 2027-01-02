@@ -128,14 +128,18 @@ namespace Tidebreak
         /// <summary>Capture touch layouts over live scenery at the batch Player's requested dimensions.</summary>
         IEnumerator TouchPages()
         {
-            prefs.Language=0;prefs.Stats=0;
+            prefs.Language=0;prefs.Stats=0;prefs.DriveStyle=0;
             yield return Shot("home",8);
             Act(Op.Settings);Act(Op.Display,2);yield return Shot("settings");
             Act(Op.Display,4);yield return Shot("advanced");
+            Act(Op.About);yield return Shot("about");
             Act(Op.Back);Act(Op.Event);yield return Shot("events");
             Act(Op.Home);Act(Op.Local);yield return Shot("lan");
+            Act(Op.EditName);yield return Shot("nickname");Act(Op.Back);
             Act(Op.Home);Act(Op.Hangar);yield return Shot("hangar",12);
             Act(Op.Home);Act(Op.Start);Seek(6.2f);yield return Shot("race");
+            prefs.DriveStyle=1;yield return Shot("buttons");
+            prefs.DriveStyle=2;yield return Shot("classic");prefs.DriveStyle=0;
             Act(Op.Pause);yield return Shot("pause");
             Debug.Log("TIDEBREAK_TOUCH Complete");
         }

@@ -15,7 +15,7 @@ namespace Tidebreak.Tests
         {
             var owner=new GameObject("Mobile controls");
             var ui=new Canvas2D(owner.transform);
-            var deck=new Deck(ui,new Preferences{Language=language});
+            var deck=new Deck(ui,new Preferences{Language=language,DriveStyle=1});
             try
             {
                 void Draw(bool began)
@@ -23,12 +23,11 @@ namespace Tidebreak.Tests
                     deck.Begin(Vector2.zero,false);
                     ui.SetTouchLayout(true,tablet);
                     ui.Begin(w,h,Vector2.zero,false);
-                    var pad=new TouchLayout(ui.W,ui.H,ui.TapSize);
-                    deck.Drive.Begin(ui.W,ui.H,tap:ui.TapSize);
-                    deck.Drive.Finger(1,pad.Pedal-Vector2.up*pad.Travel,began);
+                    var pad=new TouchLayout(ui.W,ui.H,ui.TapSize,classic:false);
+                    deck.Drive.Begin(ui.W,ui.H,tap:ui.TapSize,classic:false);
+                    deck.Drive.Finger(1,pad.Boost,began);
                     deck.Drive.Finger(2,pad.Camera,began);
-                    deck.Drive.Finger(3,P(283,427),began);
-                    deck.Drive.Finger(3,P(130,310),false);
+                    deck.Drive.Finger(3,pad.Left,began);
                     var input=default(Controls);
                     deck.Drive.Apply(ref input);
                     Assert.IsTrue(input.Throttle && input.Boost && input.Steer<0);
@@ -94,7 +93,7 @@ namespace Tidebreak.Tests
         {
             var root=new GameObject("Touch preview");
             var ui=new Canvas2D(root.transform);
-            var deck=new Deck(ui,new Preferences { Language=language });
+            var deck=new Deck(ui,new Preferences { Language=language,DriveStyle=2 });
             var renderer=root.GetComponentInChildren<MeshRenderer>();
             var mesh=renderer.GetComponent<MeshFilter>().sharedMesh;
             var pad=new TouchLayout(w,h);

@@ -1,4 +1,12 @@
 mergeInto(LibraryManager.library, {
+    // Cached by the template when CSS insets or the visible viewport change.
+    TideSafeInsets: function (left, bottom, right, top) {
+        var canvas = Module['canvas'], area = canvas && canvas['tideInsets'];
+        HEAPF32[left >> 2] = area ? area[0] : 0;
+        HEAPF32[bottom >> 2] = area ? area[1] : 0;
+        HEAPF32[right >> 2] = area ? area[2] : 0;
+        HEAPF32[top >> 2] = area ? area[3] : 0;
+    },
     // Use CSS pixels, independent of Unity's Retina render scale. iPadOS may use a Mac user agent.
     TideTouchClass: function () {
         var agent = navigator.userAgent || '';

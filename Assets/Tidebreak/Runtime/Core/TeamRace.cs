@@ -15,6 +15,9 @@ namespace Tidebreak
         public int TeamOf(int id)=>Mode==Mode.Relay?id/2:-1;
         public int MateOf(int id)=>Mode==Mode.Relay?id^1:-1;
         public bool IsAlly(int id)=>Mode==Mode.Relay && id==MateOf(LocalId);
+        /// <summary>The heat grid stays frozen. A relay pilot can hand the same boat to the host's AI.</summary>
+        internal bool ComputerControlled(int index)=>Grid.IsBot(index) ||
+            Mode==Mode.Relay && (uint)index<Pilots.Length && Pilots[index].StandIn;
 
         /// <summary>The team clock stops with the second finisher. Zero denotes an incomplete pair.</summary>
         public float TeamTime(int team)
@@ -81,7 +84,7 @@ namespace Tidebreak
             if(Mode!=Mode.Relay) return Guide(p,false);
             var mate=Pilots[MateOf(p.Id)];
             // In a bot pair one pilot chooses a racing line and the other concentrates on matching gates.
-            bool lead=Grid.IsBot(mate.Id) && p.Id<mate.Id;
+            bool lead=ComputerControlled(mate.Id) && p.Id<mate.Id;
             var input=Guide(p,!lead);
             if(mate.Finish>0 || p.Finish>0) return input;
             float ahead=p.S-mate.S;

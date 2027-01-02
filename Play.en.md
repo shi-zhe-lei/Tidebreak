@@ -4,7 +4,9 @@
 
 ## Android app
 
-Install `Tidebreak-Android-arm64.apk` and play in landscape. Use the long bar on the right for throttle, boost and braking. Drag sideways to steer and swipe up to jump. **Settings → Display** shows the graphics API, resolution, refresh rate, frame limit and telemetry controls. Backgrounding pauses solo play. In a LAN session, leave the room before switching apps.
+**Android revision 4 (r4)** by solo developer **Gary_6Stones** uses game version **1.13.0** and APK version code `10130004`. Install `Tidebreak-Android-arm64.apk` and turn the device to landscape. The launcher icon has room for different masks. The game starts without a Unity splash logo. Scenery fills the display around camera cutouts while text, gauges, buttons and touch targets stay inside the safe area.
+
+Start with [Touch controls](#touch-controls). **Settings → Display** shows the graphics API, resolution, refresh rate, frame limit and telemetry controls. Backgrounding pauses solo play. In a LAN session, leave the room before switching apps.
 
 On the same LAN, scan for rooms or tap the field to paste an invitation. Android hosts share a short `host:port/code` address with native players. For browser play or desktop phone preview, use a web invitation from a desktop. Use a trusted LAN because room traffic is plain HTTP.
 
@@ -33,21 +35,29 @@ Use the mouse for menus, or move a gamepad pointer with the left stick and selec
 
 ## Touch controls
 
+Phones and tablets start in **AUTO GAS**. Your boat accelerates after the countdown and you control the steering.
+
+1. Hold your left thumb below the instruments on the left half of the screen. Drag sideways a little to correct your line or farther to turn sharply. Lift to centre the steering. Swiping up with that thumb will not trigger a jump.
+2. Hold the large **BOOST** button at the lower right. To slow down, hold **BRAKE** just inside it. Braking takes priority over boost. Release to accelerate again.
+3. Tap **JUMP** above the boost button to clear a barrier. To keep boosting as you jump, hold boost, slide up to jump without lifting, then slide back to boost.
+
+Choose another layout under **Settings → Pilot → Touch layout**.
+
+- **BUTTONS** gives you two steering arrows on the left and four buttons on the right for gas, brake, boost and jump. Hold an arrow to steer, slide across to change direction or swipe up to jump. Hold gas to accelerate and release to cruise.
+- **SLIDER** puts speed on a single control on the right. Hold the middle for gas, push up to boost, pull down to brake and release to cruise. Drag outside the slider to steer and swipe up to jump.
+
+### Menu and race shortcuts
+
 - **Select a course** by tapping the route map. Use its arrows to cycle through courses. In the hangar, drag the boat to rotate it, tap a part for a closer look and tap a colour to preview a livery.
 - **Change settings** using the side menu. It moves to the top in narrow windows. Extra options have page arrows. In Advanced, tap a name for an explanation, the left or right half of a value to step through levels, or a switch to toggle it.
-- **Change view or pause** with the camera and pause icons at the top right. You can keep your thumb on the throttle. Pausing stops solo races. LAN races continue.
+- **Change view or pause** with the camera and pause icons at the top right. You can keep steering with your other hand. Pausing stops solo races. LAN races continue.
 - **Join or watch** by tapping a room row or choosing the spectator option. Select the boat and camera independently. In a paired phone browser, tap and release the close icon beside the connection status to disconnect during a race. Steering swipes do not disconnect.
-
-- **Control speed.** Hold the middle of the vertical slider on the right to accelerate. Push up to boost or pull down to brake. You can also press either end directly. Slide back to the middle for normal throttle or release to cruise.
-- **Steer.** Drag left or right outside the slider. The farther you drag, the harder you turn.
-- **Jump.** Swipe up outside the slider, even while turning. Each upward swipe triggers one jump. Move your finger back down before swiping up again, or lift it and start a fresh swipe.
-- **Use both thumbs.** Try controlling the slider with your right thumb while steering and jumping with your left.
 
 ## More ways to race
 
 - Select the event at the lower left to switch between a single race, a three-stop cup and a time trial. Use the arrows at the lower right to change course. Rival skill takes effect next race.
 - Jump for gold gates. Slipstream behind a rival to recharge. The new spray and wakes in 1.6.4 leave handling and slipstream charging unchanged. Assisted and LAN runs do not set personal records.
-- **Story** has three one-lap trips. Release the throttle and boost at the yellow sails. You can continue even if you miss the sound. In the ending, tap out six seconds of rhythm or leave the time quiet. Only tap timings are saved locally.
+- **Story** has three one-lap trips. At the yellow sails, release boost. In Auto Gas, hold **BRAKE** to ease off and listen, then release it. With manual controls, release the throttle. You can continue even if you miss the sound. In the ending, tap out six seconds of rhythm or leave the time quiet. Only tap timings are saved locally.
 - In **Hangar**, use Left / Right for the six equally matched liveries. In 1.6.3, the large boat number at the top left looks sharper with your existing graphics and HDR settings. Up / Down or Tab selects the hull, canopy, wings or jets. The near side follows your drag. Holding pauses automatic rotation. Close-ups stay in place when you let go.
 - Press **C** in a race for chase, bow, wide and cockpit views. The digital speedometer reads km/h. The yoke, arms and gauges respond to your inputs.
 
@@ -58,11 +68,13 @@ Select the event name at the lower left of the title screen, choose a race and t
 | Solo event | Default | Recording |
 | --- | --- | --- |
 | Time Trial | On | Fastest valid time trial on that course, including recordings from older versions |
-| Quick Race and Tour Cup | Off | Both events share one switch and the fastest valid race recording for each course |
+| Quick Race and Tour Cup | On | Both events share one switch and the fastest valid race recording for each course |
 
-The game remembers the two settings separately. If no personal recording is available, the cyan **DEMO** boat shows you how to take turns, clear gates and time jumps. It plays offline.
+On every platform, Quick Race and Tour Cup ghosts start on for new profiles and the first upgrade of an older profile. The game remembers later changes. Time Trial keeps its own setting, including an earlier choice to turn ghosts off.
 
-Finish a race without autopilot to record your own line, even if you take longer than the demo. Only a faster valid run replaces it. Recording continues with the ghost hidden, and any faster personal best from an older version stays intact.
+In all three solo events, a cyan **DEMO** boat shows turns, gates and jumps until you have a valid recording for that course and event. You can follow it offline.
+
+Finish a valid race steering the boat yourself to record your own line, even if you take longer than the demo. Auto Gas counts. Autopilot disqualifies the run. Only a faster valid run replaces it. Recording continues with the ghost hidden, and any faster personal best from an older version stays intact.
 
 The countdown shows **MY GHOST** or **DEMO** and the recorded finish time. Once the race begins, the display compares your time with the ghost's at **the same distance along the course**. For example, if you reach a bend on lap two in 90 seconds and the ghost took 91 seconds to get there, you are one second ahead. In landscape, a cyan triangle on the progress bar shows where the ghost is now. The results show your final gap. **GHOST SAVED** confirms a new recording.
 
@@ -70,7 +82,7 @@ The ghost fades when boats overlap. It cannot collide, provide a slipstream, tak
 
 ## Bearings
 
-In quick races, cups and LAN races, edge markers appear when another boat is off screen, too far away to see clearly or hidden behind shoreline structures or other boats. Each marker shows an arrow and distance. Rival markers turn from white to orange within 15 m. Solo rivals show a name. LAN labels match the lobby slots. P2 is the pilot in slot 2 and AI3 is a bot in slot 3. The cyan **ALLY** label identifies your partner.
+In quick races, cups and LAN races, edge markers appear when another boat is off screen, too far away to see clearly or hidden behind shoreline structures or other boats. Each marker shows an arrow and distance. Rival markers turn from white to orange within 15 m. Solo rivals show a name. LAN labels show pilot names, shortened when space is tight. With seat numbers, P2 is the pilot in slot 2 and AI3 is a bot in slot 3. The cyan **ALLY** label identifies your partner.
 
 Imagine your boat at the centre, with the camera facing up the screen. The arrow points towards the other boat across the water. The number shows the straight-line distance between the boats in metres or kilometres. Two boats across a bend can be close together yet far apart along the course. Follow the channel through turns. In co-op, **COURSE GAP** compares your progress along the course.
 
@@ -144,7 +156,7 @@ The viewing device draws the scene from race data. Each viewer controls their ow
 1. Connect the computer and phone to the same trusted LAN. On the computer, choose **LAN PLAY → MOBILE SOLO**, select the network adapter facing the phone and press **START SHARING**. Allow access on your trusted private network if prompted.
 2. Scan the code or type the full address in the phone browser, including the port and `/?m`. Once the main menu appears, play solo without pairing. You can stop sharing and keep playing in that tab. Restart sharing and check the address before reloading or reopening.
 3. Keep sharing to manage settings or preview gameplay. On the phone menu, select **CONNECT TO PC → AGREE & PAIR**. Check that the six digits match before selecting **PAIR** on the computer. Only one phone can pair at a time.
-4. After pairing, change quality, camera or mute on the computer, or choose **RESTORE** for a full settings backup. From 1.12.1, the phone applies and syncs these settings automatically without another prompt. To save current settings, choose one of three PC slots and press **SAVE**. Replacing a different backup still requires confirmation on the computer. Backups exclude results and ghosts.
+4. After pairing, change quality, camera or mute on the computer, or choose **RESTORE** for a full settings backup. From 1.12.1, the phone applies and syncs these settings automatically without another prompt. To save current settings, choose one of three PC slots and press **SAVE**. Replacing a different backup still requires confirmation on the computer. Backups exclude names, results and ghosts.
 5. Select **SHOW PREVIEW** to receive the game image at up to 4 frames per second with a 480-pixel maximum long edge. Other apps, the camera and audio are never captured. Sending pauses in the background. Disconnect from the phone at any time and keep playing.
 
 Unpaired play uses the fewest desktop resources. Pairing exchanges settings and live preview adds work on both devices. The service uses plain HTTP. Devices on the subnet can download the game. Keep it off the public internet.
@@ -160,14 +172,26 @@ Reopen the current sharing URL in Safari after updating the PC. Existing tabs ke
 
 ## Invite a friend
 
-Release 1.13.0 uses LAN protocol v6. Select the main menu version or open **Settings → About**. Racing, watching and pairing require the same full release number. If a room shows a version mismatch, update both devices. Reopen the invitation from the updated desktop host in a browser.
+Open **LAN PLAY** on Windows, Mac or Android. Connect to the same trusted network. Check the main menu version or **Settings → About**. Version 1.13.0 uses protocol v6. Racing, spectating and pairing require the same full game version on both devices. If a room shows **Mismatch**, update both devices. On a phone, close old browser tabs and scan again.
 
-On Windows or Mac (1.6.2 or later), open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back from either page to choose again.
+### Choose a LAN name
+
+Before you host or join, select **LAN NAME / EDIT** at the upper right of the LAN menu, host page or join page, or press **F2**. Enter your name, check the preview and select **SAVE**. Enter saves and Esc cancels. Use up to 16 characters including common Chinese characters, letters and digits. Spaces, underscores, hyphens, dots, apostrophes and middle dots are allowed. P1–P6 and AI1–AI6 are reserved. Replace any characters the game cannot display.
+
+Choose **CLEAR → SAVE** to return to a seat number next time you race. All platforms default to P1–P6.
+
+The game saves your name on this device. Browsers remember it per site. Other racers and invited viewers can see it. Names follow pilots when seats move. Duplicate names carry seat numbers. Room broadcasts, invitation links and phone settings backups omit names.
+
+### Host or join
+
+Choose **HOST A ROOM** or **JOIN A ROOM** by tapping a role or using the arrow keys and Enter. Go back to change your choice.
 
 - **HOST A ROOM** — First pick a course on the home screen. Use the arrows on the host page to select the right adapter. **THIS DEVICE** is for testing on one computer. The default **VISIBLE ON LAN** lets anyone on the same subnet find and join your room. Switch to **INVITE ONLY** to keep it off the list. Choose **VERSUS** or **TEAM PAIRS** to create the room. A visible room starts broadcasting only after creation.
 - **JOIN A ROOM** — Automatic discovery starts on this page. Use the arrows to switch adapters. Check the course, mode and slots under **NEARBY ROOMS** and click a row to join. Use the six-digit code to distinguish similar rooms and the page arrows for longer lists. Full rooms and races in progress disappear from the list.
 
-**Joining by invitation** starts with the host selecting **COPY** in the lobby and sharing the full URL. On desktop, open **LAN PLAY → JOIN A ROOM**, paste with Ctrl+V or ⌘V and select **JOIN**. Browser players can only join. If the lobby shows **Browser ready**, opening the full invitation URL in a browser connects automatically. Closing the room ends the invitation.
+**Joining by invitation** starts with the host selecting **COPY** in the lobby and sharing the full URL or short Android address. Open **LAN PLAY → JOIN A ROOM**. On desktop, paste with Ctrl+V or ⌘V. On Android, tap the input field to paste. Select **JOIN**.
+
+**In a browser**, open the full invitation URL from a desktop host whose lobby shows **Browser ready**. On the first visit, pick a name or keep the seat number, then choose **JOIN A ROOM**. Once the browser has saved your choice for that site, later invitations can connect directly. Closing the room ends the invitation.
 
 **If the list is empty**, check that both adapters are on the same subnet, the room is visible and a seat is open. Click the refresh icon next to the adapter address. If the network blocks broadcasts, try the invitation URL. If it blocks all traffic between devices, switch to a trusted network that allows peer connections. LAN races use plain HTTP. Do not forward ports.
 
@@ -186,7 +210,11 @@ The grid locks when the host selects **START**. The race continues while menus a
 
 With one crew, meet the target and finish both laps. With several crews, those that reach the target rank first, in order of their second boat's finish time. Other crews rank by links, then by the same team time. Exact ties go in A, B, C order.
 
-On the results screen, the host can select **REMATCH** to keep the grid or **EDIT CREWS** to return to the lobby.
+### If a teammate disconnects
+
+In **TEAM PAIRS**, the host's AI takes over an unfinished boat when its guest pilot leaves during a race or the host receives no messages from them for **16 seconds**. The boat continues from its current position with the same partner and link count. Boats that have already finished keep their names and times.
+
+The host can choose **REMATCH** to keep substitutes. To let a friend return, choose **EDIT CREWS** to free substitute slots in the lobby. Bots added by the host stay on the grid. In Versus, a guest leaving mid-race still sends the group back to the lobby. Closing the host room ends the connection.
 
 ## Your last six seconds
 

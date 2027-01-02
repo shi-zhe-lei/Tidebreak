@@ -41,6 +41,7 @@ namespace Tidebreak
         /// <summary>Browser clients may join only a URL served by the selected room itself.</summary>
         void InitializeNetwork()
         {
+            nickname=testing?new LanNickname(null):new LanNickname();
             if(!Browser) return;
             if(WatchFeed.Address(Application.absoluteURL,out _,out _))
             {
@@ -50,7 +51,8 @@ namespace Tidebreak
             }
             if(!Wire.Address(Application.absoluteURL,out _,out _)) return;
             invite=Application.absoluteURL;
-            OpenLan(LanRole.Join);Connect(invite);
+            OpenLan(LanRole.Join);
+            if(nickname.Chosen && deck.CheckNickname(nickname.Value,out _)==NameIssue.None) Connect(invite);
         }
 
         /// <summary>The chooser never enumerates adapters. Only the native join form opens a receiver.</summary>
@@ -158,6 +160,7 @@ namespace Tidebreak
 
         void UnbindKeyboard()
         {
+            EndName();
             if(inviteKeyboard!=null) {inviteKeyboard.active=false;inviteKeyboard=null;}
             if(bound!=null) bound.onTextInput-=AddressKey;
             bound=null;
@@ -176,6 +179,7 @@ namespace Tidebreak
 
         void HandleAddress()
         {
+            if(nickname.Editing) {ReadName();return;}
             if(!CanType) {if(bound!=null || inviteKeyboard!=null) UnbindKeyboard();return;}
             if(inviteKeyboard!=null)
             {
@@ -221,13 +225,15 @@ namespace Tidebreak
             }
         }
 
+        string OnlineName(bool host)=>nickname.Value;
+
         void Host(Mode mode)
         {
 #if !UNITY_WEBGL || UNITY_EDITOR
             if(!LanMenu(LanRole.Host) || adapters==null) return;
             problem="";
             int random=System.Security.Cryptography.RandomNumberGenerator.GetInt32(100_000,1_000_000);
-            var match=new Room(random.ToString(),mode,Track,prefs.Skin,challenges:!prefs.ChallengesOff);
+            var match=new Room(random.ToString(),mode,Track,prefs.Skin,challenges:!prefs.ChallengesOff,hostName:OnlineName(true));
             try
             {
                 server=new Harbour(match,adapters[device],WebFolder());
@@ -303,7 +309,8 @@ namespace Tidebreak
             if(!Wire.Address(link,out _,out _)) { problem="address";return; }
             UnbindKeyboard();
             StopDiscovery();
-            peer=new Follower(link,Now);
+            if(Browser && !nickname.Chosen) {nickname.Begin();nickname.Commit();}
+            peer=new Follower(link,Now,OnlineName(false));
             problem="";
         }
 
@@ -388,22 +395,23 @@ namespace Tidebreak
 #if !UNITY_WEBGL || UNITY_EDITOR
                 if(CanBrowse) UpdateDiscovery();
 #endif
+                if(nickname.Editing) {DrawName();return;}
                 deck.Local(Track,adapter,canCycle,NetworkRole==LanRole.Watch?watchAddress:address,problem,peer!=null || audience!=null,invite,
-                    nearby,inviteOnly,discoveryFailed,CanBrowse && Now-searchStart<1.8,NetworkRole);
+                    nearby,inviteOnly,discoveryFailed,CanBrowse && Now-searchStart<1.8,NetworkRole,nickname.Value);
                 return;
             }
             if(Hosting)
             {
 #if !UNITY_WEBGL || UNITY_EDITOR
                 deck.Lobby(Track,true,room.Event==Mode.Relay,room.Grid,0,room.Difficulty,RoomInvite,Now<copied?"copied":room.Alert,
-                    server.WebReady,0,inviteOnly,discoveryFailed,challenges:room.Challenges,share:Desktop,streaming:SharingRace);
+                    server.WebReady,0,inviteOnly,discoveryFailed,challenges:room.Challenges,share:Desktop,streaming:SharingRace,roster:room.Roster);
 #endif
             }
             else
             {
                 var msg=peer.Last;
                 deck.Lobby(Track,false,msg.mode==(int)Mode.Relay,msg.Grid,msg.seat,msg.difficulty,peer.Url,msg.departed?"departed":problem,true,peer.Ping,
-                    challenges:msg.challenges,share:Desktop,streaming:SharingRace);
+                    challenges:msg.challenges,share:Desktop,streaming:SharingRace,roster:peer.Roster);
             }
         }
     }

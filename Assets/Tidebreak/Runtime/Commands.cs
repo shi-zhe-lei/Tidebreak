@@ -33,6 +33,14 @@ namespace Tidebreak
         /// <summary>Translate keyboard and gamepad shortcuts through the same actions as pointer clicks.</summary>
         void Commands()
         {
+            if(nickname.Editing)
+            {
+                if(!Composing && helm.Back) deck.Choose(Op.Back);
+                else if(!Composing && helm.Accept) deck.Choose(Op.SaveName);
+                return;
+            }
+            if(CanEditName && UnityEngine.InputSystem.Keyboard.current?.f2Key.wasPressedThisFrame==true)
+            { deck.Choose(Op.EditName);return; }
             if(helm.Stats) { prefs.Stats=(prefs.Stats+1)%3; Save(); }
             if(watchOpen)
             {
@@ -95,7 +103,7 @@ namespace Tidebreak
                         else if(side!=0) deck.Choose(Op.Tune,side*(deck.Row+1));
                         break;
                     }
-                    int count=deck.Tab==0?(Android?3:Horizon.HdrActive?8:6):deck.Tab==1?3:8;
+                    int count=deck.Tab==0?(Android?3:Horizon.HdrActive?8:6):deck.Tab==1?3:deck.TouchSettings?9:8;
                     if(helm.Tab) { deck.Choose(deck.Tab==3?Op.About:Op.Display,(deck.Tab+1)%5);break; }
                     if(deck.Tab==4) { if(ok) deck.Choose(Op.Back);break; }
                     if(deck.Tab==3)
@@ -240,6 +248,7 @@ namespace Tidebreak
                             }
                             break;
                         case 7: SwitchGhost(); return;
+                        case 8: prefs.DriveStyle=Cycle(prefs.DriveStyle,step,3);deck.Drive.Reset();break;
                     }
                     break;
             }
@@ -267,6 +276,7 @@ namespace Tidebreak
         /// <summary>One owner for transitions. Single-player records never pass through the LAN state machine.</summary>
         internal void Act(Op action,int value=0)
         {
+            if(nickname?.Editing==true) {NameAction(action);return;}
 #if UNITY_STANDALONE || UNITY_EDITOR
             if(LanMenu(LanRole.Mobile) && MobileAction(action)) return;
             if(watchOpen) { ShareCommand(action);return; }
@@ -400,6 +410,7 @@ namespace Tidebreak
                     }
                     break;
                 case Op.EditInvite: EditInvite();break;
+                case Op.EditName: BeginName();break;
                 case Op.Join: Connect(Browser?invite:address);break;
                 case Op.ToggleBot: case Op.MoveSeat: case Op.FillBots: case Op.ClearBots: case Op.BotSkill:
                     ArrangeRoom(action,value);break;

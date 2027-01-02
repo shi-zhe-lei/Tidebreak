@@ -288,7 +288,7 @@ namespace Tidebreak.Tests
         }
 
         [Test]
-        public void TimeoutKeepsSurvivingPairInItsSlotsAndAllowsReplacementBeforeRestart()
+        public void TimeoutDuringCountdownPreservesTheHeatAndCanRematchOrReleaseTheSubstitute()
         {
             var room=Lobby();
             using var peer=Peer();
@@ -297,20 +297,165 @@ namespace Tidebreak.Tests
             room.FillBots();
             Assert.IsTrue(room.Start());
             Sync(room,b,peer,9);
+            var run=room.Run;
+            var remote=peer.Run;
+            int heat=room.Heat;
             room.Update(17,.01f,default);
             Sync(room,b,peer,17);
-            Assert.IsNull(peer.Run);
-            Assert.IsTrue(peer.Last.aborted);
-            Assert.AreEqual(1,peer.Last.seat);
+            Assert.AreSame(run,room.Run);
+            Assert.AreSame(remote,peer.Run);
+            Assert.AreEqual(heat,room.Heat);
+            Assert.Greater(run.Countdown,0);
+            Assert.IsFalse(peer.Last.aborted);
+            Assert.AreEqual(2,peer.Last.seat);
             Assert.AreEqual(2,peer.Last.Grid.Slot(peer.Last.seat));
             Assert.IsTrue(peer.Last.Grid.Cpu(3));
+            Assert.IsFalse(peer.Last.Grid.Cpu(1));
+            Assert.IsTrue(peer.Run.Race.ComputerControlled(1));
+            Assert.IsTrue(room.Grid.Cpu(1));
             Assert.IsFalse(room.CanStart);
             Assert.AreEqual(Wire.Fail("expired"),Send(room,a,17));
-            Assert.IsTrue(room.FillBots());
+            a.join=true;
+            Assert.AreEqual(Wire.Fail("started"),Send(room,a,17));
+            Finish(room);
+            Sync(room,b,peer,17.1);
+            Assert.IsTrue(room.CanReconfigure);
             Assert.IsTrue(room.Start());
             Sync(room,b,peer,18);
             Assert.IsFalse(peer.Last.aborted);
+            Assert.IsTrue(peer.Last.Grid.Cpu(1));
             Assert.AreEqual(2,peer.Run.Race.LocalId);
+            Finish(room);
+            Sync(room,b,peer,18.1);
+            Assert.IsTrue(room.ReturnToLobby());
+            Assert.IsFalse(room.Grid.Occupied(1));
+            Assert.IsTrue(room.Grid.Cpu(3));
+            Assert.IsFalse(room.CanStart);
+            Send(room,Guest(),19);
+            Assert.IsTrue(room.CanStart);
+        }
+
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator TwoLoopbackGuestsKeepSparseRelayRunningAfterOneLeaves()
+        {
+            var room=Lobby();
+            using var server=new Harbour(room,LanAdapter.Loopback,null);
+            using var leaving=new Follower(server.Url,0);
+            using var staying=new Follower(server.Url,0);
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            double now=0;
+            void Poll(bool first,bool second)
+            {
+                now=clock.Elapsed.TotalSeconds;
+                Assert.Less(now,10,"Waiting for the real loopback peers.");
+                server.Pump(now);
+                Assert.IsNull(server.Fault);
+                if(first) leaving.Poll(now,.01f,new Controls {Brake=true,Steer=1});
+                if(second) staying.Poll(now,.01f,new Controls {Throttle=true});
+                Assert.IsNull(leaving.Error);
+                Assert.IsNull(staying.Error);
+            }
+            while(!leaving.Connected) { Poll(true,false);yield return null; }
+            while(!staying.Connected) { Poll(true,true);yield return null; }
+            Assert.IsTrue(room.Swap(1,5));
+            Assert.IsTrue(room.Swap(2,4));
+            Assert.IsTrue(room.FillBots());
+            Assert.AreEqual(0b110011,room.Grid.Filled);
+            Assert.IsTrue(room.Start());
+            var run=room.Run;
+            run.Countdown=0;
+            room.Update(now,.25f,default);
+            while(leaving.Run==null || staying.Run==null) { Poll(true,true);yield return null; }
+            var original=staying.Run;
+            var boat=run.Race.Pilots[3];
+            var before=boat.S;
+            int heat=room.Heat;
+            run.Race.TeamLinks[1]=2;
+            var bye=leaving.Leave();
+            while(bye.MoveNext()) { Poll(false,true);yield return null; }
+            Assert.AreSame(run,room.Run);
+            Assert.AreSame(boat,run.Race.Pilots[3]);
+            Assert.AreEqual(before,boat.S);
+            Assert.IsTrue(boat.StandIn);
+            Assert.AreEqual(heat,room.Heat);
+            Assert.AreEqual(0b100010,room.Grid.Bots);
+            Assert.AreEqual(0b000010,run.Race.Grid.Bots);
+            room.Update(now,7,default);
+            while(staying.Last.tick<run.Race.Ticks) { Poll(false,true);yield return null; }
+            Assert.AreSame(original,staying.Run);
+            Assert.AreEqual(2,staying.Last.seat);
+            Assert.IsTrue(staying.Run.Race.IsAlly(3));
+            Assert.IsTrue(staying.Run.Race.ComputerControlled(3));
+            Assert.Greater(boat.S,before);
+            Assert.GreaterOrEqual(staying.Last.links,2);
+            Assert.AreEqual(run.Race.Links,staying.Last.teamLinks[0]);
+            var snapshot=WatchSnapshot.Capture(run,0,heat,false);
+            Assert.IsTrue(snapshot.Valid(room.Course));
+            Assert.IsTrue(snapshot.boats[3].standIn);
+            Finish(room);
+            while(!staying.Run.Race.Finished) { Poll(false,true);yield return null; }
+            Assert.IsTrue(staying.Run.Race.Recap.Ready);
+            Assert.IsTrue(room.CanReconfigure);
+            Assert.IsTrue(room.ReturnToLobby());
+            while(staying.Run!=null) { Poll(false,true);yield return null; }
+            Assert.IsFalse(staying.Last.aborted);
+            Assert.AreEqual(0b010011,staying.Last.filled);
+            Assert.AreEqual(2,staying.Last.bots);
+            Assert.IsFalse(room.CanStart);
+        }
+
+        [Test]
+        public void BothOpponentsCanLeaveWithoutBlockingTheHostOrReusingOldCommands()
+        {
+            var room=Lobby();
+            Assert.IsTrue(room.ToggleBot(1));
+            var a=Guest();var b=Guest();
+            Send(room,a);Send(room,b);
+            Assert.IsTrue(room.Start());
+            var run=room.Run;
+            run.Countdown=0;
+            a.buttons=b.buttons=2;
+            Send(room,a);Send(room,b);
+            a.leave=b.leave=true;
+            Send(room,a);Send(room,b);
+            a.leave=false;
+            Assert.AreEqual(Wire.Fail("left"),Send(room,a,.2));
+            Assert.IsFalse(room.HasGuests);
+            Assert.IsTrue(run.Race.ComputerControlled(2));
+            Assert.IsTrue(run.Race.ComputerControlled(3));
+            for(int i=0;i<240 && !run.Race.Finished;i++)
+                room.Update(i,1,run.Race.Guide(run.Race.Me,true));
+            Assert.IsTrue(run.Race.Finished);
+            foreach(var p in run.Race.Pilots) Assert.Greater(p.Finish,0);
+            Assert.IsTrue(run.Race.Recap.Ready);
+            Assert.IsTrue(room.CanReconfigure);
+            Assert.IsTrue(room.ReturnToLobby());
+            Assert.AreEqual(3,room.Grid.Filled);
+            Assert.AreEqual(2,room.Grid.Bots);
+        }
+
+        [Test]
+        public void FinishedBoatKeepsItsCrossingAndCreditAfterLeavingDuringTheHeat()
+        {
+            var room=Lobby();
+            var guest=Guest();
+            Send(room,guest);
+            Assert.IsTrue(room.Start());
+            room.Run.Countdown=0;
+            var race=room.Run.Race;
+            var first=race.Pilots[1];
+            first.Lap=Race.Laps;first.Next=room.Course.Lines.Length*Race.Laps;
+            first.S=race.Total-.1f;first.V=54;
+            room.Update(1,Race.Step,default);
+            float crossing=first.Finish;
+            Assert.Greater(crossing,0);
+            guest.leave=true;
+            Send(room,guest,1);
+            Assert.AreSame(race,room.Run.Race);
+            Assert.IsFalse(first.StandIn);
+            Finish(room);
+            Assert.AreEqual(crossing,first.Finish);
+            Assert.IsTrue(room.CanReconfigure);
         }
 
         [Test]
@@ -326,6 +471,7 @@ namespace Tidebreak.Tests
             Snapshot Packet()=>JsonUtility.FromJson<Snapshot>(Send(room,guest));
             foreach(var mutate in new Action<Snapshot>[] {
                 s=>s.filled=0b1111111,s=>s.bots=1,s=>s.bots=2,s=>s.slots=4,
+                s=>s.boats[0].StandIn=true,s=>s.boats[1].StandIn=true,s=>s.boats[2].StandIn=true,
                 s=>s.difficulty=3,s=>s.aborted=true,s=>s.teamLinks=null,
                 s=>s.teamLinks=new int[2],s=>s.links=2,s=>s.teamLinks[2]=-1,s=>s.teamLinks[1]=int.MaxValue
             })

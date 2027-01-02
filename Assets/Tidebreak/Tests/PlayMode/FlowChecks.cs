@@ -65,6 +65,42 @@ namespace Tidebreak.Tests
         }
 
         [UnityTest]
+        public IEnumerator EditingANameDoesNotConfirmAnInvitationOrTransmitCancelledChanges()
+        {
+            if(!Application.isBatchMode) Assert.Ignore("Uses the loopback-only test room and in-memory names.");
+            var keyboard=InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                app.Act(Op.Local);
+                app.Act(Op.EditName);
+                keyboard.OnTextInput('夜');keyboard.OnTextInput('航');
+                app.Act(Op.LanHost);
+                ExpectLan(LanRole.Choose);
+                app.Act(Op.SaveName);
+                app.Act(Op.LanJoin);
+                app.Act(Op.EditName);
+                keyboard.OnTextInput('X');
+                app.Act(Op.Back);
+                ExpectLan(LanRole.Join);
+                app.Act(Op.Back);
+                app.Act(Op.LanHost);
+                app.Act(Op.HostDuel);
+                yield return null;
+                Assert.AreEqual(Page.Lobby,app.ScreenPage);
+                app.Act(Op.FillBots);
+                yield return null;
+                app.Act(Op.BeginRoom);
+                Assert.AreEqual(Page.Race,app.ScreenPage);
+                Assert.AreEqual("夜航",Deck.SeatLabel(app.Current.Race,0));
+            }
+            finally
+            {
+                app.Act(Op.Home);
+                InputSystem.RemoveDevice(keyboard);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MobileSetupIsLocalAndRestoresDesktopPacing()
         {
             if(!Application.isBatchMode) Assert.Ignore("Needs the loopback-only fixture.");
@@ -532,15 +568,15 @@ namespace Tidebreak.Tests
                 Assert.AreEqual(Page.Home,app.ScreenPage);
                 yield return Tap(5,new Vector2(pad+118,h-(tall?456:302)));
                 Assert.AreEqual(Page.Race,app.ScreenPage);
-                var layout=new TouchLayout(w,h,98);
+                var layout=new TouchLayout(w,h,98,autoGas:true);
                 int view=app.Options.View;
-                Finger(6,layout.Pedal,true);yield return null;
+                Finger(6,layout.Boost,true);yield return null;
                 yield return Tap(7,layout.Camera);
                 Assert.AreEqual((view+1)%4,app.Options.View);
                 Assert.AreEqual(Page.Race,app.ScreenPage);
                 yield return Tap(8,layout.Pause);
                 Assert.AreEqual(Page.Pause,app.ScreenPage);
-                Finger(6,layout.Pedal,false);yield return null;
+                Finger(6,layout.Boost,false);yield return null;
                 Assert.AreEqual(Page.Pause,app.ScreenPage);
             }
             finally

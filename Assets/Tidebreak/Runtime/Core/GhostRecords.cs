@@ -12,7 +12,7 @@ namespace Tidebreak
         internal static string LayoutKey(int id)=>id==1 || id==2?id+".r2":id.ToString();
 
         // Times and recordings share a layout revision. Cups use the sprint pool.
-        static string Key(Mode mode,int id)=>(mode==Mode.TimeTrial?"tb.ghost.v1.":"tb.ghost.race.v1.")+LayoutKey(id);
+        internal static string Key(Mode mode,int id)=>(mode==Mode.TimeTrial?"tb.ghost.v1.":"tb.ghost.race.v1.")+LayoutKey(id);
         protected virtual string ReadLine(string key)=>PlayerPrefs.GetString(key,"");
         protected virtual float ReadTime(string key)=>PlayerPrefs.GetFloat(key,0);
         protected virtual void WriteLine(string key,string line)=>PlayerPrefs.SetString(key,line);

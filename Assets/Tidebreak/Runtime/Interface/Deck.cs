@@ -18,7 +18,8 @@ namespace Tidebreak
         ToggleBot, MoveSeat, FillBots, ClearBots, BotSkill, EditCrews, Guide, Browse, CopyMetal, Mobile, ShareMobile,
         AllowMobile, DropMobile, PreviewMobile, MobileSlot, SaveMobile, LoadMobile,
         MobileQuality, MobileView, MobileMute, PhoneLink, PhonePair, PhoneEnd,
-        Spectate, WatchOpen, WatchStart, WatchStop, WatchConnect, WatchView, WatchPilot, WatchLead, WatchCrew, EditInvite
+        Spectate, WatchOpen, WatchStart, WatchStop, WatchConnect, WatchView, WatchPilot, WatchLead, WatchCrew, EditInvite,
+        EditName, TypeName, ClearName, SaveName
     }
 
     /// <summary>The deck draws from snapshots and posts one intent. Scene changes are owned by Regatta.</summary>
@@ -35,6 +36,7 @@ namespace Tidebreak
         public int Tab, Row, ChartFocus, Detail;
         internal int LanFocus;
         public float W=>ui.W;
+        internal bool TouchSettings=>ui.TouchUI;
         public bool IsCompact=>W<1_490 || Tall;
         public float H=>ui.H;
         float M=>ui.Mid;
@@ -53,7 +55,7 @@ namespace Tidebreak
         public void Begin(Vector2 pointer,bool primary,bool touch=false)
         {
             ui.SetTouchLayout(touch,touch && TouchMetrics.Tablet);
-            ui.Begin(Screen.width,Screen.height,pointer,primary,Regatta.Android?Screen.safeArea:default);
+            ui.Begin(Screen.width,Screen.height,pointer,primary,TouchMetrics.SafeArea);
             Command=Op.None; Value=0; panelW=0;
         }
         public void End()=>ui.End();
@@ -146,9 +148,9 @@ namespace Tidebreak
         public void Home(Course track,float time,string best,PhonePeer phone=null)
         {
             if(ui.TouchUI) { TouchHome(track,best,phone);return; }
-            ui.Fade(0,0,W*.65f,H,C(0x001733,209),C(0x001733,0));
-            ui.Fade(0,0,W,H*.24f,C(0x03152f,54),C(0x03152f,0),true);
-            ui.Fade(0,H*.63f,W,H*.37f,C(0x01172a,0),C(0x01172a,190),true);
+            ui.ScreenFade(0,0,W*.65f,H,C(0x001733,209),C(0x001733,0));
+            ui.ScreenFade(0,0,W,H*.24f,C(0x03152f,54),C(0x03152f,0),true);
+            ui.ScreenFade(0,H*.63f,W,H*.37f,C(0x01172a,0),C(0x01172a,190),true);
             if(!Tall) Emblem(Pad,62);
             else marks.Flagship(Pad,39,42,Lime);
             float topY=62;

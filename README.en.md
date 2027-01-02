@@ -8,15 +8,15 @@ Six seconds are missing from the first island race tape. The timekeeper sends a 
 
 > Don't fix it. Go listen at the cape.
 
-Tidebreak is an independent hydrofoil racer. Catch a gate just above the waves, charge your jets in a rival's wake, or ease off at the yellow sails to hear an island conversation.
+Tidebreak is a hydrofoil racer by solo developer **Gary_6Stones**. Catch a gate just above the waves, charge your jets in a rival's wake, or slow down at the yellow sails to hear an island conversation.
 
 ## Native Android in 1.13.0
 
-**Android revision 3** keeps both landscape orientations. Use the left side of the home screen to race and the route map on the right to select a course. Keep a thumb on the throttle while changing camera or pausing with another finger. Icons, labels and selection marks guide the menus, which reflow for tablets and narrow windows. See [Touch controls](Play.en.md#touch-controls).
+**Android revision 4 (r4)** keeps game version **1.13.0** and uses APK version code `10130004`. Install `Tidebreak-Android-arm64.apk` for offline play on an ARM64 device running Android 8.0 or later with Vulkan or OpenGL ES 3.1. It can update an older APK signed with the same key.
 
-Install over an earlier APK signed with the same key. LAN play remains on 1.13.0. Browser players can reopen the link shared by the updated desktop game to load the new interface.
+Extra padding protects the launcher icon on circular and rounded masks. The game starts without a Unity splash logo. In either landscape orientation, scenery extends around camera cutouts while menus, instruments and touch targets stay inside the safe area.
 
-Install `Tidebreak-Android-arm64.apk` for offline play. The ARM64 build targets Android 8.0 or later with compatible Vulkan or OpenGL ES 3.1 graphics. Landscape controls respect the screen safe area. Android hosts can share a short address. Desktop hosts provide browser invites and phone preview.
+Phones and tablets default to **AUTO GAS**. Drag on the left to steer and use your right thumb to boost, brake and jump. See [Touch controls](Play.en.md#touch-controls) for boost jumps and the two other layouts. In a browser, reopen the link from the updated desktop game.
 
 Boat contact leaves gate and final-lap messages visible. A graze throws up spray. After a hard strike, look toward the affected side of the stern in Chase view to see the smoke disperse. Contact feedback, hull damage and smoke are always active, even with old settings and phone backups. Reduced motion still softens smoke.
 
@@ -94,7 +94,9 @@ Dynamic resolution defaults to on for Mac and Web. Windows players can enable it
 
 ## Touch controls
 
-In 1.6.5, the vertical slider on the right controls your speed. **Hold the middle to accelerate, push up to boost or pull down to brake.** Release to cruise. Drag another finger left or right outside the slider to steer, then swipe up to jump mid-turn.
+With **AUTO GAS**, hold and drag below the instruments on the left to steer. Make short drags for small corrections and longer ones for tight turns. Hold the large boost button on the right and slide up to jump without interrupting boost. Hold the brake closer to the centre to slow down. Release to accelerate again.
+
+Under **Settings → Pilot → Touch layout**, choose **BUTTONS** for two steering arrows and four action buttons, or **SLIDER** to control speed on the right while dragging to steer and swiping up to jump on the left.
 
 ## Spray and wakes
 
@@ -102,9 +104,9 @@ Version 1.6.4 removes the bright straight streaks along the hull. As the boat ba
 
 ## Solo ghosts
 
-Since version 1.5.0, **G** toggles the [ghost](Play.en.md#ghosts) during event selection, in a solo race or while paused. Time Trial starts with ghosts on. Quick Race and Tour Cup share a separate switch that starts off.
+Quick Race and Tour Cup share a [ghost](Play.en.md#ghosts) switch on all platforms. It starts on for new profiles and the first upgrade of an older profile. The game remembers later changes. Time Trial has a separate setting and stays off if you previously disabled it. Press **G** in event selection, during a solo race or while paused.
 
-Follow a cyan demo boat to learn the line on a new course. Once you have a recording, race against yourself and see how much time you have gained or lost at the same point. The ghost fades when you get close. You can pass straight through it.
+Follow the cyan demo boat until you finish a valid run of your own. Auto Gas counts when you steer the boat yourself. Ghosts pass through other boats, take no place in the results and stay hidden in Story, LAN races and finish replays.
 
 [See the ghost switch in the race selector](Media/Ghost.png)
 
@@ -176,22 +178,25 @@ The detailed **F3** overlay shows output dimensions under `SCREEN` and the inter
 | --- | --- |
 | Windows x64 | Direct3D 12 with a Direct3D 11 fallback. Host and join LAN rooms |
 | macOS 12 or later | Metal. Universal Intel x64 and Apple silicon. Host and join LAN rooms. Public distribution still requires developer signing and notarization |
+| Android 8.0 or later | ARM64. Play offline, host, join or spectate. Android hosts share short addresses |
 | WebGL 2 | Offline play in a desktop browser. Join through the full invitation URL supplied by a desktop host. The browser controls refresh |
 
 ## Host or join a room
 
-Starting with 1.6.2, desktop players can open **LAN PLAY** and choose **HOST A ROOM** or **JOIN A ROOM**. Click a role or use the arrow keys and press Enter. Go back to change your choice.
+Open **LAN PLAY** on Windows, Mac or Android. Tap **HOST A ROOM** or **JOIN A ROOM**, or use the arrow keys and press Enter.
 
 ![LAN menu offering Host a Room and Join a Room](Media/Lan.png)
 
 - **HOST A ROOM** — Pick a course on the home screen first. Choose an adapter and visibility, then select **VERSUS** or **TEAM PAIRS** to create the room. A **VISIBLE ON LAN** room starts broadcasting only after creation. Choose **INVITE ONLY** to keep it off the list.
 - **JOIN A ROOM** — Automatic discovery starts on this page. Choose your adapter, then select a room under **NEARBY ROOMS** or paste the host's full invitation URL.
 
-Windows, Mac and native Android players can host, join and spectate. Browsers use race and spectator invitations from a desktop. Release 1.13.0 uses LAN protocol v6. Select the main menu version or open **Settings → About**. Racing, watching and pairing require the same full release number. If a room shows a version mismatch, update both devices. Reopen the invitation from the updated desktop host in a browser.
+Before hosting or joining, tap **LAN NAME / EDIT** at the upper right or press **F2**. Save up to 16 characters. Other players and spectators can see the name. Leave it blank to use a seat number on any platform. The first time you open a race invitation from a desktop in a browser, choose your name and select **JOIN A ROOM**.
 
 ![Team pairs lobby with a column for each of crews A, B and C](Media/Crews.png)
 
 The host can click an open slot to add a bot or click a bot to remove it. Each column in **TEAM PAIRS** holds two partners. Team up with a friend to reach the link target, or each take an AI partner and race a third pair of bots. Full rooms and races in progress disappear from the list. See the [multiplayer guide](Play.en.md#invite-a-friend).
+
+In **TEAM PAIRS**, the host's AI takes over an unfinished boat when a guest leaves or the host receives no messages from them for 16 seconds. The boat stays with its partner and keeps its links. **REMATCH** retains substitutes. **EDIT CREWS** frees their slots. Versus rules are unchanged.
 
 Use a trusted IPv4 subnet and do not forward ports. Room announcements use UDP broadcasts on port 37690. Races use plain HTTP. The host runs the simulation and clients submit controls. The host listens on the selected address using the first available TCP port from 37691 through 37700. Closing the room stops the listener.
 

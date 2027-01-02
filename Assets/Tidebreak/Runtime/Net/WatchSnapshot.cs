@@ -10,6 +10,7 @@ namespace Tidebreak.Net
     {
         internal const int Version=2;
         public string release;
+        public string[] names;
         public int version,layout,course,heat,mode,source,tick,filled,bots,difficulty;
         public bool started,paused,finished,challenges,presence;
         public float countdown;
@@ -23,14 +24,14 @@ namespace Tidebreak.Net
         {
             public int id,skin,lap,next,stamps,score,gates,perfect,jumps,bumps;
             public float s,x,v,side,steer,h,vy,energy,burst,hit,draft,air,coast,finish,fill,strike,age;
-            public bool boost,rolling;
+            public bool boost,rolling,standIn;
 
             internal static Boat From(Pilot p)=>new Boat {
                 id=p.Id,skin=p.Skin,lap=p.Lap,next=p.Next,stamps=p.Stamps,score=p.Score,
                 gates=p.Gates,perfect=p.Perfect,jumps=p.Jumps,bumps=p.Bumps,s=p.S,x=p.X,v=p.V,
                 side=p.Side,steer=p.Steer,h=p.H,vy=p.Vy,energy=p.Energy,burst=p.Burst,hit=p.Hit,
                 draft=p.Draft,air=p.AirTime,coast=p.Coast,finish=p.Finish,fill=p.ChallengeFill,strike=p.Strike,age=p.StrikeAge,
-                boost=p.Boost,rolling=p.Rolling
+                boost=p.Boost,rolling=p.Rolling,standIn=p.StandIn
             };
 
             internal void Apply(Pilot p)
@@ -40,6 +41,7 @@ namespace Tidebreak.Net
                 p.S=s;p.X=x;p.V=v;p.Side=side;p.Steer=steer;p.H=h;p.Vy=vy;p.Energy=energy;
                 p.Burst=burst;p.Hit=hit;p.Draft=draft;p.AirTime=air;p.Coast=coast;
                 p.Finish=finish;p.ChallengeFill=fill;p.Strike=strike;p.StrikeAge=age;p.Boost=boost;p.Rolling=rolling;
+                p.StandIn=standIn;
             }
 
             internal bool Valid(int index,Course track,int laps,int ticks)
@@ -63,6 +65,7 @@ namespace Tidebreak.Net
             var packet=new WatchSnapshot {presence=true,version=Version,release=Wire.Release,layout=Wire.Version,course=course,heat=heat};
             if(run==null) return packet;
             var race=run.Race;
+            packet.names=race.Network?race.Roster?.Slots:null;
             packet.started=true;packet.paused=pause;packet.finished=race.Finished;
             packet.mode=(int)race.Mode;packet.source=race.LocalId;packet.tick=race.Ticks;
             packet.filled=race.Grid.Filled;packet.bots=race.Grid.Bots;
@@ -86,9 +89,9 @@ namespace Tidebreak.Net
             bool relay=kind==Mode.Relay,lan=relay || kind==Mode.Versus;
             if((uint)source>=count || count>SeatGrid.Capacity ||
                challenges && (track.Challenges.Length==0 || kind==Mode.Story)) return false;
+            var grid=new SeatGrid(filled,bots);
             if(lan)
             {
-                var grid=new SeatGrid(filled,bots);
                 if(!grid.Ready(relay) || grid.Count!=count || grid.IsBot(source)) return false;
             }
             else if(source!=0 || filled!=0 || bots!=0 ||
@@ -99,6 +102,7 @@ namespace Tidebreak.Net
             for(int i=0;i<count;i++)
             {
                 if(!boats[i].Valid(i,track,kind==Mode.Story?1:Race.Laps,tick)) return false;
+                if(boats[i].standIn && (!relay || i==0 || i==source || grid.IsBot(i))) return false;
                 all&=boats[i].finish>0;
             }
             return finished==(lan?all:boats[source].finish>0);

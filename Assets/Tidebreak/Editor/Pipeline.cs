@@ -20,7 +20,7 @@ namespace Tidebreak.Tools
         [MenuItem("Tidebreak/Prepare scene and profiles")]
         public static void Prepare()
         {
-            PlayerSettings.companyName = "Tideline Team";
+            PlayerSettings.companyName = "Gary_6Stones";
             PlayerSettings.productName = "TIDEBREAK";
             PlayerSettings.bundleVersion = Net.Wire.Release;
             PlayerSettings.defaultScreenWidth = 1_440;
