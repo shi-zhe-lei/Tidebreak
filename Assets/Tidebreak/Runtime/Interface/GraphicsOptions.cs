@@ -12,7 +12,8 @@ namespace Tidebreak
         Refraction,ShoreFoam,OceanFFT,WaterInteraction,Wake,Mist,Droplets,SprayCurtain,GpuSpray,
         LensDrops,GlassDrops,Wet,Wear,Smoke,Heat,Motion,Depth,Flare,
         Clouds,CloudShadow,Scattering,Beams,Fog,Rain,Lightning,Exposure,Grade,
-        Tone,Fringe,Grain,Vignette,Distort,Sharpen,FrameGeneration,Count
+        Tone,Fringe,Grain,Vignette,Distort,Sharpen,FrameGeneration,
+        FarShadows,ShadowCache,MirrorShadows,ShadowBlend,Count
     }
 
     internal sealed partial class Preferences
@@ -23,22 +24,29 @@ namespace Tidebreak
         internal static bool Web=>Application.platform==RuntimePlatform.WebGLPlayer;
         internal static bool Mac=>Application.platform==RuntimePlatform.OSXPlayer;
         internal const int Presets=5;
-        static readonly int[] limits={1,3,3,7,3,1,3,3,3,3,1,9,1,7,5,1,6,3,3,3,2,3,3,3,3,3,3,3,1,3,3,3,3,3,3,1,3,1,3,1,1,1,3,3,3,3,3,3,3,3,3,1,3,3,2,3,3,3,3,3,1};
+        static readonly int[] limits={1,3,3,7,3,1,3,3,3,3,1,9,1,7,5,1,6,3,3,10,2,3,3,3,3,3,3,3,1,3,3,3,3,3,3,1,3,1,3,1,1,1,3,3,3,3,3,3,3,3,3,1,3,3,2,3,3,3,3,3,1,1,1,1,1};
+        // IDs 0–3 are saved by older games. Use a separate order for stepping through metres.
+        static readonly int[] distances={30,50,95,145,80,160,200,280,300,400,600};
+        static readonly int[] distanceOrder={0,1,4,2,3,5,6,7,8,9,10};
+        internal static int ShadowMetres(int value)=>distances[Clamp(value,0,distances.Length-1)];
         internal static int MaxLevel(Effect e)=>(uint)e<(uint)Effect.Count?limits[(int)e]:0;
 
         internal static bool DefaultEffect(Effect effect,int quality,bool web,bool mac)=>
             Baseline(effect,quality,web,mac)>0;
 
-        static int Baseline(Effect e,int q,bool web,bool mac)
+        internal static int Baseline(Effect e,int q,bool web,bool mac)
         {
             bool portable=web || mac;
             int tier=Clamp(q-(portable && q==2?1:0),1,3);
+            int shadowTier=Max(0,q-(web?2:mac?1:0));
             int value=e switch
             {
                 Effect.Antialias=>q==0?0:q==1 || portable && q==2?1:2,
                 Effect.Adaptive=>portable?1:0,
-                Effect.Shadows=>q>=(portable?3:2)?(q==4?3:2):0,
-                Effect.Range or Effect.Cascades=>q>=3?2:1,
+                Effect.Shadows or Effect.Cascades=>Min(shadowTier,3),
+                Effect.Range=>web?shadowTier:shadowTier switch {1=>4,2=>5,3=>7,4=>9,_=>0},
+                Effect.FarShadows or Effect.MirrorShadows=>!web && shadowTier>=2?1:0,
+                Effect.ShadowCache or Effect.ShadowBlend=>1,
                 Effect.Soft=>q>=3?1:0,
                 Effect.Reflection=>q>=(portable?2:1)?tier:0,
                 Effect.Cadence=>portable && q<=2?1:0,
@@ -103,6 +111,8 @@ namespace Tidebreak
             var e=(Effect)row;
             int n=MaxLevel(e)+1,old=Level(e);
             int value=step==0?(old>0?0:1):(old+n+step)%n;
+            if(e==Effect.Range && step!=0)
+                value=distanceOrder[(System.Array.IndexOf(distanceOrder,old)+n+step)%n];
             GraphicsLevels[row]=value+1;
             if(row>=13) return;
             int bit=1<<row;

@@ -223,9 +223,10 @@ Shader "Tidebreak/Channel"
                 float2 local=float2(dot(relative,float2(_Hull.w,-_Hull.z)),dot(relative,_Hull.zw));
                 float2 hull=local*float2(.45,.31);
                 float shade=exp(-dot(hull,hull)-max(_Stern.x,0)*.67);
-                float shadow=tideShadow(i.ws);
+                float shadow=tideShadow(i.ws,float3(0,1,0));
                 col*=1-.78*shade;
-                col*=1-.42*shadow;
+                // Preserve diffuse foam light beneath the same filtered shadow that masks direct glints.
+                col*=1-lerp(.42,.31,saturate(foam))*shadow;
                 col=lerp(col,_Horizon.rgb*.88,1-exp(-dist*.0024));
                 float glint=saturate(dot(ray,_SunVector.xyz));
                 float shimmer=pow(glint,112)*.61+pow(glint,1160)*2.85*detail;

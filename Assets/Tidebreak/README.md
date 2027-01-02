@@ -24,7 +24,11 @@
 
 ### 1.8.3 高级画质
 
-[第四页](Runtime/Interface/AdvancedPanel.cs)按显示、光影、海面、尾流、艇身、大气和镜头组织 61 项选择。上下选项目，左右改值，`[` 和 `]` 换组。[GraphicsOptions](Runtime/Interface/GraphicsOptions.cs) 保留 1.7.0 前 13 项的掩码，优先读取 `GraphicsLevels`。数组项 0 表示跟随平台与预设，1 表示显式选择第零档，其余值为档位加一。新增编号只能追加到 `Effect.Count` 前，并同步维护上限、默认值、分组和双语标签。恢复全部预设会清空整张覆盖表及旧位掩码。
+[第四页](Runtime/Interface/AdvancedPanel.cs)按显示、光影、海面、尾流、艇身、大气、镜头和环境组织 65 项选择。上下选项目，左右改值，`[` 和 `]` 换组。[GraphicsOptions](Runtime/Interface/GraphicsOptions.cs) 保留 1.7.0 前 13 项的掩码，优先读取 `GraphicsLevels`。数组项 0 表示跟随平台与预设，1 表示显式选择第零档，其余值为档位加一。新增编号只能追加到 `Effect.Count` 前，并同步维护上限、默认值、分组和双语标签。恢复全部预设会清空整张覆盖表及旧位掩码。
+
+[岸景阴影](Runtime/Art/CoastalShadows.cs)收集添加赛道设施之前已合并的固定网格，通过光照方向上的包围盒保留画外投影物。光照空间的 4 × 4 分区只更新移动后新进入的行列，换场、光向或尺寸变化时失效。[投影材质](Resources/ShoreShadow.shader)保存最靠近太阳的表面。[接收端](Shaders/CoastalShadows.hlsl)按接收面斜率校正采样，限制实时采样在本级图块内，再对近远阴影做一次混合。
+
+编号 61 至 64 依次为远景、缓存、倒影阴影和平滑过渡。距离编号 0 至 3 保持原意。[手机配置](Runtime/Interface/MobileProfile.cs)继续读取 M1，只有选用扩展距离或手动指定新增开关时才写入 M2。旧客户端无法导入 M2。
 
 1.8.0 的 60 项编号保持不变。`Sky` 和 `Weather` 仅在菜单中移至大气组。`Effect.FrameGeneration` 追加在编号 60，默认关闭，显式开启对应 `GraphicsLevels[60] = 2`。`Effect.Upscale` 档位 6 和 7 分别选择 MetalFX 空间和时域超分，在 `GraphicsLevels[13]` 中分别保存为 7 和 8。
 

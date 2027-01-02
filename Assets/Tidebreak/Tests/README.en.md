@@ -13,6 +13,20 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 [Airframe checks](EditMode/AirframeChecks.cs) inspect both levels of detail, all six liveries, the canopy, movable parts and digit meshes. They cover normals, triangle area, hull bounds, intake symmetry and vertex budgets. Play Mode also scans static scenery vertices inside the racing channel on all six courses. Review the `COAST` entries in the log and check visibility at racing speed.
 
+## Shadow checks
+
+Windows, Unity 6000.6.3f1, GeForce RTX 3070 Laptop, Direct3D 12. All 545 EditMode and 46 PlayMode tests passed. The standalone player saved 72 views at 1280 × 720, including the 608 m approach to the Harbour Works bridge and the exit. Enabling distant shadows changed 136,880 pixels in the elevated view. Enabling shading in reflections changed 28,879 pixels at the east pier. Repeating a stationary frame changed zero pixels beyond the tolerance. The graphics check visited 65 controls in eight groups, cycled all five presets and confirmed reset.
+
+[Tile and preset checks](EditMode/CoastShadowChecks.cs) cover negative addresses, offscreen stacks, near splits, hardware fallback and the two independent consumers of coast depth. [Graphics settings](EditMode/GraphicsOptionsChecks.cs) and [mobile backups](EditMode/MobileProfileChecks.cs) check saved IDs and the new overrides.
+
+Run this on a Windows player with a graphics device. Use the same resolution, course time and camera poses for `basin`, `wide`, `loading`, `yard`, `bridge`, `tanks` and `stacks`. Compare `far-wide` with `near-only-wide` for distant receivers and `mirror-east` with `no-mirror-east` for reflections.
+
+```powershell
+.\Tidebreak.exe -batchmode -screen-fullscreen 0 -screen-width 1280 -screen-height 720 -tidecapture "$env:TEMP\TideShadows" -tideshadows 1 -logFile "$env:TEMP\TideShadows.log"
+```
+
+[The player check](../Runtime/ShadowViews.cs) captures all six courses at fixed times, cycles the presets, requests 600 m, disables caching, isolates the mirror and checks texture release. Another 240 moving views include the bridge, bends and camera cuts. The log counts pixels with a change of more than two levels in any RGB channel for a repeated view and the two switch pairs. Look for `TIDEBREAK_SHADOW Complete`. Mac and Web visuals still need device testing.
+
 ## 1.12.1 verification results
 
 All 529 EditMode and 46 PlayMode tests passed with Unity 6000.6.3f1 on Windows. Coverage includes orderly departures, stale joins, viewer counts, connection expiry, paired settings sync and rejecting malformed settings.

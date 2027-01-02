@@ -12,8 +12,8 @@ namespace Tidebreak.Tests
         public void PlatformDefaultsCoverAllPresets(bool web,bool mac)
         {
             bool portable=web || mac;
-            int[] firstTier={1,portable?3:2,2,1,1,2,1,portable?2:1,2,2,1,1,portable?0:Preferences.Presets};
-            Assert.AreEqual(61,(int)Effect.Count);
+            int[] firstTier={1,web?3:mac?2:1,2,1,1,2,1,portable?2:1,2,2,1,1,portable?0:Preferences.Presets};
+            Assert.AreEqual(65,(int)Effect.Count);
             for(int tier=0;tier<Preferences.Presets;tier++)
                 Assert.IsFalse(Preferences.DefaultEffect(Effect.FrameGeneration,tier,web,mac));
             Assert.AreEqual(5,Preferences.Presets);
@@ -22,6 +22,53 @@ namespace Tidebreak.Tests
                 for(int i=0;i<firstTier.Length;i++)
                     Assert.AreEqual(quality>=firstTier[i],Preferences.DefaultEffect((Effect)i,quality,web,mac),
                         $"Tier {quality} / {(Effect)i}");
+        }
+
+        [TestCase(false,false,1,1_024,2,80,false)]
+        [TestCase(false,false,2,2_048,3,160,true)]
+        [TestCase(false,false,3,4_096,4,280,true)]
+        [TestCase(false,false,4,4_096,4,400,true)]
+        [TestCase(false,true,2,1_024,2,80,false)]
+        [TestCase(false,true,3,2_048,3,160,true)]
+        [TestCase(false,true,4,4_096,4,280,true)]
+        [TestCase(true,false,3,1_024,2,50,false)]
+        [TestCase(true,false,4,2_048,3,95,false)]
+        public void ShadowPresetsGiveEachPlatformItsOwnBudget(bool web,bool mac,int quality,int map,int cascades,int metres,bool far)
+        {
+            int Level(Effect e)=>Preferences.Baseline(e,quality,web,mac);
+            Assert.AreEqual(map,512<<Level(Effect.Shadows));
+            Assert.AreEqual(cascades,1+Level(Effect.Cascades));
+            Assert.AreEqual(metres,Preferences.ShadowMetres(Level(Effect.Range)));
+            Assert.AreEqual(far,Level(Effect.FarShadows)>0);
+            Assert.AreEqual(far,Level(Effect.MirrorShadows)>0);
+            Assert.AreEqual(1,Level(Effect.ShadowCache));
+            Assert.AreEqual(1,Level(Effect.ShadowBlend));
+        }
+
+        [Test]
+        public void LegacyShadowDistancesKeepTheirIdsAndStepInMetres()
+        {
+            Assert.AreEqual(19,(int)Effect.Range);
+            Assert.AreEqual(61,(int)Effect.FarShadows);
+            int[] metres={30,50,95,145,80,160,200,280,300,400,600};
+            for(int i=0;i<metres.Length;i++)
+                Assert.AreEqual(metres[i],Preferences.ShadowMetres(i));
+            var old=new Preferences {Quality=4,GraphicsLevels=new int[61]};
+            old.GraphicsLevels[19]=2;
+            old.GraphicsLevels[60]=2;
+            old.ValidateGraphics();
+            Assert.AreEqual(50,Preferences.ShadowMetres(old.Level(Effect.Range)));
+            Assert.IsTrue(old.Enabled(Effect.FrameGeneration));
+            for(int i=61;i<(int)Effect.Count;i++)
+            {
+                Assert.IsFalse(old.Pinned((Effect)i));
+                Assert.AreEqual(1,Preferences.MaxLevel((Effect)i));
+            }
+            foreach(int m in new[]{80,95,145,160,200,280,300,400,600,30,50})
+            {
+                old.ChangeEffect(19,1);
+                Assert.AreEqual(m,Preferences.ShadowMetres(old.Level(Effect.Range)));
+            }
         }
 
         [Test]
@@ -91,7 +138,7 @@ namespace Tidebreak.Tests
             old.GraphicsLevels[59]=4; // Sharpen
             var p=JsonUtility.FromJson<Preferences>(JsonUtility.ToJson(old));
             p.ValidateGraphics();
-            Assert.AreEqual(61,p.GraphicsLevels.Length);
+            Assert.AreEqual((int)Effect.Count,p.GraphicsLevels.Length);
             Assert.IsFalse(p.Enabled(Effect.Sky));
             Assert.AreEqual(7,p.Level(Effect.Weather));
             Assert.AreEqual(5,p.Level(Effect.Upscale));
@@ -194,14 +241,17 @@ namespace Tidebreak.Tests
                 int top=Preferences.MaxLevel(e);
                 Assert.That(top,Is.InRange(1,16),e.ToString());
                 int start=p.Level(e);
+                int[] order=e==Effect.Range?new[]{0,1,4,2,3,5,6,7,8,9,10}:null;
+                int At(int offset)=>order==null?(start+offset)%(top+1):
+                    order[(System.Array.IndexOf(order,start)+offset)%order.Length];
                 for(int step=1;step<=top+1;step++)
                 {
                     p.ChangeEffect(i,1);
                     Assert.IsTrue(p.Pinned(e));
-                    Assert.AreEqual((start+step)%(top+1),p.Level(e),e.ToString());
+                    Assert.AreEqual(At(step),p.Level(e),e.ToString());
                 }
                 p.ChangeEffect(i,-1);
-                Assert.AreEqual((start+top)%(top+1),p.Level(e));
+                Assert.AreEqual(At(top),p.Level(e));
                 p.ChangeEffect(i,1);
                 Assert.AreEqual(start,p.Level(e));
             }
@@ -239,10 +289,13 @@ namespace Tidebreak.Tests
         {
             var deck=new Deck((Canvas2D)null,new Preferences());
             var seen=new bool[(int)Effect.Count];
-            Assert.AreEqual(7,Deck.Categories.Length);
+            Assert.AreEqual(8,Deck.Categories.Length);
             var display=Deck.Categories[0];
             Assert.AreEqual(9,display.Length);
             Assert.AreEqual(Effect.FrameGeneration,display[display.Length-1]);
+            foreach(var effect in new[]{Effect.Shadows,Effect.Cascades,Effect.Range,Effect.Soft,Effect.Contact,
+                Effect.FarShadows,Effect.ShadowCache,Effect.MirrorShadows,Effect.ShadowBlend})
+                CollectionAssert.Contains(Deck.Categories[1],effect);
             CollectionAssert.Contains(Deck.Categories[5],Effect.Sky);
             CollectionAssert.Contains(Deck.Categories[5],Effect.Weather);
             for(int group=0;group<Deck.Categories.Length;group++)
@@ -269,8 +322,8 @@ namespace Tidebreak.Tests
             }
             CollectionAssert.DoesNotContain(seen,false);
             deck.SelectGroup(-1);
-            Assert.AreEqual(6,deck.Group);
-            deck.SelectGroup(7);
+            Assert.AreEqual(Deck.Categories.Length-1,deck.Group);
+            deck.SelectGroup(Deck.Categories.Length);
             Assert.AreEqual(0,deck.Group);
         }
 

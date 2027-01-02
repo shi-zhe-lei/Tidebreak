@@ -44,6 +44,12 @@ namespace Tidebreak
         }
         int aa,up,mirrorFrame;
         readonly int oldCascade,oldMap;
+        readonly float oldSplit,oldBorder,oldDepthBias,oldNormalBias;
+        readonly Vector2 oldThirds;
+        readonly Vector3 oldQuarters;
+        readonly CoastalShadows coastShadows=new();
+        internal CoastalShadows StaticShadows=>coastShadows;
+        ShadowPlan shadows;
         readonly float oldRange;
 #if ENABLE_UPSCALER_FRAMEWORK
         readonly string originalUpscale;
@@ -109,6 +115,8 @@ namespace Tidebreak
             originalMsaa=pipeline.msaaSampleCount;
             oldMap=pipeline.mainLightShadowmapResolution;oldRange=pipeline.shadowDistance;
             oldCascade=pipeline.shadowCascadeCount;
+            oldSplit=pipeline.cascade2Split;oldThirds=pipeline.cascade3Split;oldQuarters=pipeline.cascade4Split;
+            oldBorder=pipeline.cascadeBorder;oldDepthBias=pipeline.shadowDepthBias;oldNormalBias=pipeline.shadowNormalBias;
 #if ENABLE_UPSCALER_FRAMEWORK
             originalUpscale=pipeline.upscalerName;
 #endif
@@ -184,6 +192,7 @@ namespace Tidebreak
         {
             if(banks!=bank)
             {
+                coastShadows.Invalidate();
                 ReleaseBanks();
                 banks=bank;
                 UpdateBanks();
@@ -268,11 +277,19 @@ namespace Tidebreak
                 5=>AntialiasingMode.SubpixelMorphologicalAntiAliasing,
                 6=>AntialiasingMode.TemporalAntiAliasing,_=>AntialiasingMode.None};
             adaptive=options.Enabled(Effect.Adaptive) && up<3 && aa!=7 && !generate;
-            if(options.Enabled(Effect.Shadows))
+            shadows=ShadowPlan.Resolve(options);
+            if(shadows.Size==0) coastShadows.Release();
+            if(shadows.Map>0)
             {
-                pipeline.mainLightShadowmapResolution=512<<options.Level(Effect.Shadows);
-                pipeline.shadowCascadeCount=1+options.Level(Effect.Cascades);
-                pipeline.shadowDistance=options.Level(Effect.Range) switch {0=>30,1=>50,2=>95,_=>145};
+                pipeline.mainLightShadowmapResolution=shadows.Map;
+                pipeline.shadowCascadeCount=shadows.Cascades;
+                pipeline.shadowDistance=shadows.Range;
+                pipeline.cascade2Split=Min(.30f,28f/shadows.Range);
+                pipeline.cascade3Split=new Vector2(Min(.16f,25f/shadows.Range),Min(.46f,86f/shadows.Range));
+                pipeline.cascade4Split=ShadowPlan.FourSplits(shadows.Range);
+                pipeline.cascadeBorder=shadows.Blend?.135f:.018f;
+                pipeline.shadowDepthBias=.16f;
+                pipeline.shadowNormalBias=.48f;
             }
             ApplyEffects();
             ResetBudget();
@@ -335,7 +352,7 @@ namespace Tidebreak
             Shader.SetGlobalVector(LightingId,new Vector4(Flag(Effect.Light),options.Level(Effect.Finish),
                 Flag(Effect.Shadows),Preferences.Web?Flag(Effect.Bloom):0));
             Shader.SetGlobalVector("_TideShadow",new Vector4(options.Level(Effect.Soft),
-                1f/Max(1,pipeline.mainLightShadowmapResolution),0,0));
+                1f/Max(1,pipeline.mainLightShadowmapResolution),shadows.Cascades,shadows.Blend?1:0));
             weather=new Vector4(Flag(Effect.Weather)*detail,1,Flag(Effect.Sky),0);
         }
 
@@ -361,6 +378,7 @@ namespace Tidebreak
             if(target) ReleaseMirror();
             ReleaseBanks();
             data.requiresColorTexture=data.requiresDepthTexture=false;
+            coastShadows.Release();
             data.renderPostProcessing=data.renderShadows=sun.enabled=false;
             data.antialiasing=AntialiasingMode.None;
             GraphicsSupport.Select(pipeline,0);
@@ -551,6 +569,8 @@ namespace Tidebreak
             Shader.SetGlobalVector(ReflectionId,target?Vector4.one:Vector4.zero);
             var lens=camera.transform;
             var eye=lens.position;
+            if(!preview && shadows.Size>0)
+                coastShadows.Draw(shadows,banks,Shader.GetGlobalVector("_SunVector"),eye,shadows.Mirror && target,drawMirror);
             surface.transform.position=V(Round(eye.x/4)*4,0,Round(eye.z/4)*4);
             if(drawMirror)
             {
@@ -585,6 +605,7 @@ namespace Tidebreak
         internal void ReleaseEffects()
         {
             StopPresentation();
+            coastShadows.Dispose();
             ReleaseBanks();banks=null;
             probe.Dispose();atmosphere.Dispose();seaEffects.Dispose();
             finish.Dispose();hud?.Dispose();optics.Dispose();
@@ -595,6 +616,8 @@ namespace Tidebreak
             ReleaseEffects();
             pipeline.mainLightShadowmapResolution=oldMap;pipeline.shadowDistance=oldRange;
             pipeline.shadowCascadeCount=oldCascade;
+            pipeline.cascade2Split=oldSplit;pipeline.cascade3Split=oldThirds;pipeline.cascade4Split=oldQuarters;
+            pipeline.cascadeBorder=oldBorder;pipeline.shadowDepthBias=oldDepthBias;pipeline.shadowNormalBias=oldNormalBias;
 #if ENABLE_UPSCALER_FRAMEWORK
             pipeline.upscalerName=originalUpscale;
 #endif

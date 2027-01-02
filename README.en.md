@@ -1,6 +1,6 @@
 # TIDEBREAK · 破潮
 
-[中文](README.md) · [Pilot guide](Play.en.md) · [Graphics guide](Graphics.en.md) · [Test results](Assets/Tidebreak/Tests/README.en.md#1121-verification-results) · [Unity project](Assets/Tidebreak/README.en.md) · [Build and package](Tools/README.en.md)
+[中文](README.md) · [Pilot guide](Play.en.md) · [Graphics guide](Graphics.en.md) · [Test results](Assets/Tidebreak/Tests/README.en.md#shadow-checks) · [Unity project](Assets/Tidebreak/README.en.md) · [Build and package](Tools/README.en.md)
 
 ![A hydrofoil on the Azure Keys title screen](Media/Dock.png)
 
@@ -9,6 +9,10 @@ Six seconds are missing from the first island race tape. The timekeeper sends a 
 > Don't fix it. Go listen at the cape.
 
 Tidebreak is an independent hydrofoil racer. Catch a gate just above the waves, charge your jets in a rival's wake, or ease off at the yellow sails to hear an island conversation.
+
+## Long shadows across six courses
+
+At Harbour Works the low sun stretches the crane shadows across the water. Cinema keeps live shadows out to 400 m on Windows. Fixed scenery can cast shadows up to 1,000 m away. In **Settings → Advanced → Light**, tune distant shadows, the cache, shading in reflections and transition smoothing independently. [Graphics guide](Graphics.en.md#shadow-coverage)
 
 ## Mobile connections and preview in 1.12.1
 
@@ -68,7 +72,7 @@ Both upscalers require macOS 13 or later. Frame generation requires macOS 26 or 
 
 If MetalFX fails, 1.8.3 displays a reason and an `M` code below the selected option. Switch away and back to retry. You can keep racing with standard scaling. [Troubleshoot MetalFX](Graphics.en.md#metalfx-startup)
 
-**All platforms** offer LOW, MEDIUM, HIGH, ULTRA and CINEMA presets with [61 choices in seven groups](Play.en.md#advanced-graphics). Try heavy rain at Jade Falls, keep shore foam and cloud shadows, then lower rainfall near the camera for a clearer view of the next gate.
+**All platforms** offer LOW, MEDIUM, HIGH, ULTRA and CINEMA presets with [65 choices in eight groups](Play.en.md#advanced-graphics). Try heavy rain at Jade Falls, keep shore foam and cloud shadows, then lower rainfall near the camera for a clearer view of the next gate.
 
 Use `[` or `]` to change groups, **↑ ↓** to select a setting and **← →** to adjust it. Yellow dots mark manual choices that survive preset changes. **RESET ALL** clears them across every group. The game still reads the 13 switches from 1.7.0.
 

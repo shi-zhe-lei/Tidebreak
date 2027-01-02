@@ -84,7 +84,11 @@ namespace Tidebreak
             {
                 sightline?.Add(g);
                 var mesh=g.Finish(label);
-                if(collectBanks && Banks.Intersects(mesh.bounds)) Banks.Trace(g);
+                if(collectBanks)
+                {
+                    Banks.Casters.Add(mesh);
+                    if(Banks.Intersects(mesh.bounds)) Banks.Trace(g);
+                }
                 Attach(root,mesh,paint);
                 // These chunks are immutable. The renderer can release its CPU copy on long circuits.
 #if !UNITY_EDITOR

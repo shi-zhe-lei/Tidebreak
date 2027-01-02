@@ -120,14 +120,26 @@ namespace Tidebreak
                     ?T("从船头一直看到远桥时可多分几段，低视角竞速通常少些就够。","Use more bands for long views toward bridges. A low chase camera often needs fewer.")
                     :T("把视野按距离分段绘制阴影，让近处细节和远景更容易兼顾。","Splits shadows into distance bands to balance nearby detail against distant coverage."),
                 Effect.Range=>tip
-                    ?T("前方阴影突然出现时调远，近处阴影变粗时可适当收回。","Extend it if shadows pop up ahead. Shorten it if nearby shadows lose definition.")
-                    :T("调整能看到实时阴影的最远距离，决定远处建筑何时出现投影。","Sets how far live shadows reach and when distant buildings begin casting them."),
+                    ?T("远处桥下过亮时先试远景阴影。拉长实时距离会降低近处精度。","Try far shadows for a bright bridge ahead. A longer live range can blur nearby edges.")
+                    :T("控制实时阴影离镜头能有多远。远处建筑还可以使用远景阴影。","Sets how far live shadows reach from the camera. Far shadows can cover scenery beyond that."),
                 Effect.Soft=>tip
                     ?T("强光场景适合轻度柔化，细小零件的影子变淡时可降低。","A little softness works in bright sun. Reduce it if small parts lose their shadows.")
                     :T("让阴影边缘由明到暗逐渐过渡，减轻翼面和桥下的生硬轮廓。","Softens the boundary between light and shade around wings and under bridges."),
                 Effect.Contact=>tip
                     ?T("近看艇翼连接处时值得开，远景竞速看不出差别可关掉。","Useful for close views of wing joints. Skip it for distant racing cameras.")
                     :T("补出零件相接和贴近表面的细小阴影，让物体更有贴合感。","Adds a narrow shadow where parts meet or pass close to another surface."),
+                Effect.FarShadows=>tip
+                    ?T("港口日落时效果明显。建议同时开启静态阴影缓存。","Most visible in ports at sunset. Keep the shadow cache on to save work.")
+                    :T("让远处桥梁和建筑在岸边和海面投下影子。移动的艇仍用实时阴影。","Extends bridge and building shadows over distant shores and water. Boats use live shadows."),
+                Effect.ShadowCache=>tip
+                    ?T("建议开启。关掉后每帧用较低精度重画，可能降低帧率。","Leave it on. Redrawing at lower detail every frame can still reduce frame rate.")
+                    :T("保存固定景物的阴影，在远景和倒影中重复使用，减少显卡每帧的工作。","Saves shadows from fixed scenery for use in distant views and reflections across frames."),
+                Effect.MirrorShadows=>tip
+                    ?T("在显示中开启海面倒影后可用。只看倒影时可单独关掉远景阴影。","Enable reflections under Display. You can use this even with far shadows off.")
+                    :T("让水中的桥底和码头倒影也有明暗变化，使用固定景物的阴影。","Shades reflections under bridges and along docks using shadows from fixed scenery."),
+                Effect.ShadowBlend=>tip
+                    ?T("高速穿桥或接近港口时建议开启，能减少阴影突然变化。","Use it on fast approaches to bridges and docks to make shadow changes less abrupt.")
+                    :T("让不同距离的阴影在交界处逐渐过渡，减轻海面和岸边的分界线。","Blends shadow bands where they meet to hide visible seams across water and shore."),
                 Effect.Occlusion=>tip
                     ?T("细节看不清可从低档试起，暗处发黑或边缘有黑圈时降低。","Try a low level for flat surfaces. Reduce it if dark halos form around edges.")
                     :T("压暗缝隙、凹处和物体相接的角落，突出艇身与建筑层次。","Darkens recesses and tight corners to give hull details and buildings more depth."),

@@ -7,16 +7,17 @@ namespace Tidebreak
     {
         internal static readonly Effect[][] Categories={
             new[]{Effect.Antialias,Effect.Upscale,Effect.Scale,Effect.NativeHud,Effect.Adaptive,Effect.Target,Effect.Reflection,Effect.Cadence,Effect.FrameGeneration},
-            new[]{Effect.Light,Effect.Shadows,Effect.Cascades,Effect.Range,Effect.Soft,Effect.Contact,Effect.Occlusion,Effect.Indirect,Effect.SSR,Effect.Probe},
+            new[]{Effect.Light,Effect.Shadows,Effect.Cascades,Effect.Range,Effect.Soft,Effect.Contact,Effect.FarShadows,Effect.ShadowCache,Effect.MirrorShadows,Effect.ShadowBlend},
             new[]{Effect.Waves,Effect.Caustics,Effect.Transparency,Effect.Refraction,Effect.Foam,Effect.ShoreFoam,Effect.OceanFFT,Effect.WaterInteraction},
             new[]{Effect.Wake,Effect.Mist,Effect.Droplets,Effect.SprayCurtain,Effect.GpuSpray,Effect.LensDrops,Effect.GlassDrops,Effect.Wet},
             new[]{Effect.Hull,Effect.Finish,Effect.Wear,Effect.Smoke,Effect.Heat,Effect.Motion,Effect.Depth,Effect.Flare},
             new[]{Effect.Sky,Effect.Weather,Effect.Clouds,Effect.CloudShadow,Effect.Scattering,Effect.Beams,Effect.Fog,Effect.Rain,Effect.Lightning,Effect.Exposure},
-            new[]{Effect.Bloom,Effect.Grade,Effect.Tone,Effect.Fringe,Effect.Grain,Effect.Vignette,Effect.Distort,Effect.Sharpen}
+            new[]{Effect.Bloom,Effect.Grade,Effect.Tone,Effect.Fringe,Effect.Grain,Effect.Vignette,Effect.Distort,Effect.Sharpen},
+            new[]{Effect.Occlusion,Effect.Indirect,Effect.SSR,Effect.Probe}
         };
         internal int Group;
-        static readonly string[] ZhGroup={"显示","光影","海面","尾流","艇身","大气","镜头"};
-        static readonly string[] EnGroup={"DISPLAY","LIGHT","OCEAN","SPRAY","CRAFT","SKY","LENS"};
+        static readonly string[] ZhGroup={"显示","光影","海面","尾流","艇身","大气","镜头","环境"};
+        static readonly string[] EnGroup={"DISPLAY","LIGHT","OCEAN","SPRAY","CRAFT","SKY","LENS","SCENE"};
         string EffectLabel(Effect e)=>e switch
         {
             Effect.Antialias=>T("抗锯齿","ANTI-ALIAS"),
@@ -37,6 +38,10 @@ namespace Tidebreak
             Effect.Range=>T("阴影距离","SHADOW RANGE"),
             Effect.Soft=>T("柔和阴影","PENUMBRA"),
             Effect.Contact=>T("接触阴影","CONTACT"),
+            Effect.FarShadows=>T("远景阴影","FAR SHADOWS"),
+            Effect.ShadowCache=>T("静态阴影缓存","SHADOW CACHE"),
+            Effect.MirrorShadows=>T("倒影中的阴影","MIRROR SHADE"),
+            Effect.ShadowBlend=>T("阴影平滑过渡","BLEND SHADOWS"),
             Effect.Occlusion=>T("环境遮蔽","OCCLUSION"),
             Effect.Indirect=>T("屏幕间接光","SCREEN GI"),
             Effect.SSR=>T("屏幕反射","SCREEN RAYS"),
@@ -94,9 +99,9 @@ namespace Tidebreak
         string DetailValue(Effect e)
         {
             int v=options.Level(e);
+            if(e==Effect.Range) return Preferences.ShadowMetres(v)+" m";
             if(v==0) return e==Effect.Scale || e==Effect.Target?T("自动","AUTO"):
-                e==Effect.Cascades? "1":e==Effect.Cadence?T("每帧","FULL"):
-                e==Effect.Range?"30 m":Toggle(false);
+                e==Effect.Cascades? "1":e==Effect.Cadence?T("每帧","FULL"):Toggle(false);
             return e switch
             {
                 Effect.Antialias=>modes[v],
@@ -108,7 +113,6 @@ namespace Tidebreak
                 Effect.Weather=>En?weatherEn[v]:weatherZh[v],
                 Effect.Cascades=>(v+1).ToString(),
                 Effect.Shadows=>(512<<v).ToString(),
-                Effect.Range=>(v==1?50:v==2?95:145)+" m",
                 Effect.Soft=>v==1?"PCF":"PCSS",
                 Effect.Occlusion=>v==3?T("视域","HORIZON"):"SSAO "+v,
                 Effect.Cadence=>"1 / "+(v+1),
@@ -132,11 +136,44 @@ namespace Tidebreak
             Row=next==entries.Length?(int)Effect.Count:(int)entries[next];
         }
 
-        string Restriction(Effect e)
+        /// <summary>Keep the player's saved choice visible while explaining the effective shadow path.</summary>
+        string ShadowStatus(Effect e)
+        {
+            var plan=ShadowPlan.Resolve(options);
+            if(plan.Map==0) return T("实时阴影已关闭。请先开启阴影精度。","Shadows are off. Enable a shadow map first.");
+            bool unavailable=CoastalShadows.AllocationFailed && plan.Reach>0;
+            if(e is Effect.FarShadows or Effect.MirrorShadows or Effect.ShadowCache)
+            {
+                if(!plan.Supported) return T("设备仅支持近景实时阴影。","Only live shadows are available on this device.");
+                if(unavailable) return T("静态阴影贴图建立失败，保留实时阴影。","Static shadow allocation failed. Live shadows remain active.");
+                if(e==Effect.MirrorShadows)
+                {
+                    if(!options.Enabled(Effect.Reflection)) return T("先在显示中开启海面倒影。","Enable reflections under Display first.");
+                    return plan.Mirror?T("倒影中保留固定景物的阴影。","Reflections include shadows from fixed scenery."):
+                        T("倒影中的阴影已关闭。","Shadows in reflections are off.");
+                }
+                if(e==Effect.ShadowCache)
+                {
+                    if(plan.Far==0 && !plan.Mirror) return T("先开启远景阴影或倒影中的阴影。","Enable far shadows or shadows in reflections first.");
+                    return plan.Cache?T("重复使用静态阴影，减少每帧开销。","Static shadows are reused across frames."):
+                        T("每次更新都重新绘制较低精度的静态阴影。","Static shadows are redrawn at lower detail on each update.");
+                }
+            }
+            if(e==Effect.ShadowBlend)
+                return plan.Blend?T("阴影交界处平滑过渡。","Shadow boundaries blend smoothly."):
+                    T("阴影平滑过渡未启用。","Shadow blending is inactive.");
+            return T("实时 ","LIVE ")+plan.Range+" m  /  "+plan.Cascades+T(" 级"," BANDS")+"  /  "+plan.Map+
+                T("    远景 ","    FAR ")+(!unavailable && plan.Far>0?plan.Far+" m":Toggle(false));
+        }
+
+        string EffectNote(Effect e)
         {
             if((e==Effect.FrameGeneration || e==Effect.NativeHud || e==Effect.Upscale || e==Effect.Antialias ||
                 e==Effect.Scale || e==Effect.Target || e==Effect.Adaptive) &&
                 GraphicsSupport.Note(options,e,En) is string note) return note;
+            if(e is Effect.Shadows or Effect.Cascades or Effect.Range or Effect.FarShadows or
+                Effect.ShadowCache or Effect.MirrorShadows or Effect.ShadowBlend) return ShadowStatus(e);
+            if(e==Effect.Soft && !options.Enabled(Effect.Shadows)) return T("需要开启阴影精度。","Enable shadow maps first.");
             if(e==Effect.Soft && options.Level(e)==2 &&
                 UnityEngine.SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 &&
                 UnityEngine.SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Direct3D12)
@@ -148,8 +185,6 @@ namespace Tidebreak
                 return T("网页版已停用此效果，请在桌面版体验。","This effect is available in the desktop game.");
             if(Preferences.Web && (e==Effect.Refraction || e==Effect.Transparency || e==Effect.Heat))
                 return T("网页使用轻量近似，不读取场景颜色。","The browser uses a lightweight approximation without a scene colour copy.");
-            if((e==Effect.Soft || e==Effect.Range || e==Effect.Cascades) && !options.Enabled(Effect.Shadows))
-                return T("需要开启阴影精度。","Enable shadow maps first.");
             if(e==Effect.Cadence && !options.Enabled(Effect.Reflection)) return T("需要开启海面倒影。","Enable reflections first.");
             if((e==Effect.Lightning || e==Effect.Motion || e==Effect.Flare) && options.LessMotion)
                 return T("减少镜头晃动时抑制该效果。","Reduced motion suppresses this effect.");
@@ -160,12 +195,13 @@ namespace Tidebreak
 
         string Advice(Effect e)
         {
-            if(Restriction(e) is string message) return message;
+            if(EffectNote(e) is string message) return message;
             if(e==Effect.Count) return T("清除所有分组的单项设置。","Clear manual choices in all groups.");
             return Group switch
             {
                 0=>T("黄点表示手动设置，切换画质时保留。","Yellow dots mark choices kept across presets."),
-                1=>T("高精度阴影和屏幕光线需要更多显卡时间。","Fine shadows and screen rays cost more GPU time."),
+                1=>T("阴影距离控制近景。远处建筑可单独开启远景阴影。","Range sets live coverage. Use far shadows for distant buildings."),
+                7=>T("环境反射和间接光在桥下和港口更明显。","Reflections and indirect light stand out under bridges and in ports."),
                 2=>T("细浪、折射和波场只改变外观，关闭可减轻负载。","Waves and refraction add detail without changing handling."),
                 3=>T("近景水滴与水幕可单独降低，保留前方视野。","Lower spray and droplets for a clearer racing line."),
                 4=>T("损伤不影响速度。景深与模糊建议拍照时使用。","Wear is cosmetic. Focus and blur work best in photos."),

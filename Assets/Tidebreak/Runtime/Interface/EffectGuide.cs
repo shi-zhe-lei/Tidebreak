@@ -65,18 +65,19 @@ namespace Tidebreak
         internal static int Cost(Effect e,int level)=>e switch
         {
             Effect.Target or Effect.Weather or Effect.Cadence or Effect.Scale or Effect.Upscale or Effect.Adaptive or
-                Effect.Antialias=>0,
+                Effect.Antialias or Effect.ShadowCache=>0,
             Effect.Occlusion or Effect.SSR or Effect.Indirect or Effect.Probe or Effect.Reflection or
                 Effect.Clouds or Effect.Beams or Effect.Shadows or Effect.Depth=>level>=2?3:2,
             Effect.Hull or Effect.Finish or Effect.Refraction or Effect.Bloom or Effect.Motion or
                 Effect.Contact or Effect.OceanFFT or Effect.WaterInteraction or Effect.Soft or Effect.Cascades or
-                Effect.Range or Effect.Rain or Effect.GpuSpray or Effect.Heat or Effect.FrameGeneration=>2,
+                Effect.Range or Effect.Rain or Effect.GpuSpray or Effect.Heat or Effect.FrameGeneration or
+                Effect.MirrorShadows or Effect.FarShadows=>2,
             _=>1
         };
 
         string Status(Effect e)
         {
-            if(Restriction(e) is string message) return message;
+            if(EffectNote(e) is string message) return message;
             if(e==Effect.FrameGeneration)
                 return T("F3 可查看基础帧率和提交帧率，实际显示受屏幕刷新率限制。",
                     "F3 shows base and submitted FPS. Screen refresh limits visible frames.");

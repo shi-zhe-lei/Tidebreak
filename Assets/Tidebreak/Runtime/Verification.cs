@@ -81,6 +81,7 @@ namespace Tidebreak
             else if(Option("-tidephoto")!=null) yield return PhotoCheck();
             else if(captureRoot!=null && Option("-tidewater")!=null) yield return WaterCheck();
             else if(captureRoot!=null && Option("-tidecraft")!=null) yield return InspectCraft();
+            else if(captureRoot!=null && Option("-tideshadows")!=null) yield return ShadowViews();
             else if(captureRoot!=null && Option("-tidevista")!=null) yield return LongViews();
             else if(captureRoot!=null && Option("-tidecards")!=null) yield return MakeCards();
             else if(captureRoot!=null && Option("-tidelobby")!=null) yield return BrowseRooms();

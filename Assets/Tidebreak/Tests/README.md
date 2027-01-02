@@ -13,6 +13,20 @@ Unity Test Runner 分两组运行。命令行示例在[构建说明](../../../To
 
 [艇身检查](EditMode/AirframeChecks.cs) 遍历六套涂装、两档网格、舱盖、活动部件和数字面片，检查法线、三角形面积、边界、进水口对称性和顶点数。运行测试还遍历六条赛道的静态景物，检查可驾驶水道内有无景物顶点侵入。日志中的 `COAST` 行报告几何数量与侵入计数。高速行驶时的遮挡仍需复核实机画面。
 
+## 阴影验证
+
+Windows、Unity 6000.6.3f1、GeForce RTX 3070 Laptop、Direct3D 12。545 项 EditMode 和 46 项 PlayMode 全部通过。独立游戏在 1280 × 720 下保存 72 张画面，包含从 608 米外接近雾湾船坞起重桥直至驶出桥底的过程。单独开启远景阴影时，俯视图有 136,880 个像素超过差异阈值。单独开启倒影阴影时，东码头有 28,879 个像素超过阈值。重复拍摄静止机位时，超过阈值的像素为零。图形检查遍历 8 组 65 项设置，完成五档切换和恢复预设。
+
+[分区和预设测试](EditMode/CoastShadowChecks.cs)覆盖负坐标回绕、画外烟囱、四级分配、设备回退，以及主视角和倒影对贴图的独立使用。[画质设置](EditMode/GraphicsOptionsChecks.cs)和[手机备份](EditMode/MobileProfileChecks.cs)同时检查旧编号和新开关。
+
+使用有图形设备的 Windows 成品，在独立输出目录运行以下命令。保留相同的分辨率、赛道时刻和机位，比较 `basin`、`wide`、`loading`、`yard`、`bridge`、`tanks` 和 `stacks`。对照 `far-wide` 与 `near-only-wide` 可以单独检查远景，`mirror-east` 与 `no-mirror-east` 可以单独检查镜面。
+
+```powershell
+.\Tidebreak.exe -batchmode -screen-fullscreen 0 -screen-width 1280 -screen-height 720 -tidecapture "$env:TEMP\TideShadows" -tideshadows 1 -logFile "$env:TEMP\TideShadows.log"
+```
+
+[实机检查](../Runtime/ShadowViews.cs)固定时间拍摄六条航线，逐级切换预设、测试 600 米手动档、关闭缓存、单开倒影和释放贴图。连续移动检查另渲染 240 帧，包含穿桥、转向和机位切换。日志按任一颜色通道相差超过 2 级统计变化像素，比较固定画面与两组独立开关。完成标记为 `TIDEBREAK_SHADOW Complete`。Mac 和 Web 的设备画面仍需分别验证。
+
 ## 1.12.1 验证结果
 
 Windows、Unity 6000.6.3f1。529 项 EditMode 与 46 项 PlayMode 全部通过。覆盖主动退出、迟到的加入请求、观众计数、无响应清理、配对后的设置同步和无效设置拒收。

@@ -4,7 +4,7 @@
 
 In **Settings → Advanced**, select a name or press **I / gamepad Y**. The guide describes the visual change, when to use it and its approximate performance cost. Left and right change the level and update the explanation. Up and down browse adjacent entries. Back returns to the same row. Check **F3** for measured performance.
 
-- Low, Medium, High, Ultra and Cinema supply defaults. Yellow dots mark choices that carry across all five presets. **Reset all** returns all 61 controls across seven groups to the current preset. The original 13 settings from 1.7 and all 60 from 1.8.0 still load.
+- Low, Medium, High, Ultra and Cinema supply defaults. Yellow dots mark choices that carry across all five presets. **Reset all** returns all 65 controls across eight groups to the current preset. The original 13 settings from 1.7 and all 60 from 1.8.0 still load.
 - Start with Medium or High. Keep the native HUD and try reducing reflections, volume clouds or shadows first. Cinema increases the render scale and enables additional screen effects for the hangar, close views and replays. Motion blur, depth of field and lightning still require explicit selection.
 - Race simulation runs at 120 Hz. Weather, visual waves, wear and camera effects leave LAN rules, ghost data and replay trajectories unchanged. Droplets and exposure use short histories, so seeking may change their appearance.
 
@@ -13,12 +13,27 @@ In **Settings → Advanced**, select a name or press **I / gamepad Y**. The guid
 | Control | Behaviour |
 | --- | --- |
 | Bounce light | Approximate directional sun or moon, sky fill and light from the sea. Boats, bridges and buildings cast directional shadows on water and geometry. |
-| Shadow maps | 1024, 2048 or 4096 atlas, one to four cascades and a 30, 50, 95 or 145 metre range. PCF filters edges. Direct3D PCSS estimates blockers with eight samples and varies the filter radius. Other APIs use PCF. Thin rails and cascade boundaries may shimmer. |
+| Shadow maps | 1024, 2048 or 4096 atlas, one to four cascades and ranges of 30, 50, 80, 95, 145, 160, 200, 280, 300, 400 or 600 metres. PCF filters edges. Direct3D PCSS estimates blockers with eight samples and varies the filter radius. Other APIs use PCF. Thin rails and cascade boundaries may shimmer. |
 | Contact, occlusion and indirect light | Reconstruct visible geometry from depth and trace short contact rays. Low and medium use SSAO. High estimates the horizon in eight directions with three radii, a simplified alternative to full GTAO. Screen GI samples neighbouring colours to approximate one bounce. |
 | Reflections and probes | The planar camera is capped at 480, 832 or 1280 pixels wide and refreshes every one to four frames. Local cube probes use 64, 128 or 256 pixel faces, update one face at a time and swap after all six are complete. Without texture copy support, shading falls back to sky and sea colours. |
 | Screen rays | March 9, 15 or 24 steps with three binary refinements, biased towards horizontal wet surfaces. Edges, distant or missed rays retain the existing reflection. Without a material buffer a deck may look wet. Offscreen objects rely on mirrors and probes. |
 
 Routes are assembled at runtime and weather changes continuously. There are no baked lightmaps, separate diffuse probe grid or full scene dynamic GI. The custom URP materials have no real-time hardware ray tracing passes for reflections, shadows, occlusion, GI or denoising. An HDRP port would require new water, material and multi-camera implementations. The F9 still renderer is independent.
+
+### Shadow coverage
+
+Each entry gives the live range in metres, atlas width in pixels and cascade count. Distance is measured from the camera to the surface receiving the shadow. A crane outside the frame can shade water in front of a boat.
+
+| Platform | Low | Medium | High | Ultra | Cinema |
+|---|---|---|---|---|---|
+| Windows | Off | 80 / 1024 / 2 | 160 / 2048 / 3 | 280 / 4096 / 4 | 400 / 4096 / 4 |
+| Mac | Off | Off | 80 / 1024 / 2 | 160 / 2048 / 3 | 280 / 4096 / 4 |
+| Web | Off | Off | Off | 50 / 1024 / 2 | 95 / 2048 / 3 |
+
+- **Far Shadows** and **Mirror Shade** default on from High on Windows and Ultra on Mac. Web defaults both off. Live shadows are required. Mirror Shade also needs planar reflections. Hardware must support blending into a single-channel 32-bit float texture. If unavailable, live shadows continue alone.
+- **Shadow Cache** stores fixed coast geometry in 16 tiles. The main view reaches up to 480, 620, 780, 960 or 1,000 m in ascending preset order, subject to fog, geometry visibility and the live range. The mirror shares static depth up to 820 m. Boats and moving blades only cast live shadows. A mirror does not render its own cascade atlas.
+- Windows Cinema uses a 3072-square static map (36 MiB). Mac caps it at 2048 and Web at 1024. Turning off caching redraws a smaller chart on demand. Disabling both consumers releases it.
+- **Blend Shadows** softens adjacent cascades and extends the transition into distant shadows. Windows Cinema places its nominal splits at 25, 80, 180 and 400 m. A single blend avoids darkening overlaps twice. Thin distant rails may lose detail as the map resolution falls.
 
 ## Water, spray and lens droplets
 

@@ -12,7 +12,7 @@ namespace Tidebreak.Tests
                 LessMotion=true,Hint=false,Bearings=BearingMode.Off,Skin=5,Class=2,Reply="private"};
             for(int i=0;i<(int)Effect.Count;i++) phone.GraphicsLevels[i]=Preferences.MaxLevel((Effect)i)+1;
             var text=MobileProfile.Pack(phone);
-            StringAssert.IsMatch(@"^M1\.[0-9A-F]{81}$",text);
+            StringAssert.IsMatch(@"^M2\.[0-9A-F]{85}$",text);
             phone.GraphicsLevels[0]=0;
             Assert.IsTrue(MobileProfile.TryRead(text,out var saved));
             saved.Quality=4;saved.View=3;saved.Muted=false;
@@ -32,6 +32,29 @@ namespace Tidebreak.Tests
             Assert.AreEqual(1,p.Limit);Assert.AreEqual(2,p.White);Assert.AreEqual(3,p.Peak);
             p.GraphicsLevels[1]=0;
             Assert.AreEqual(saved.Encode(),edit.Encode());
+        }
+
+        [Test]
+        public void LegacyPhoneSlotsPreserveTheirDistanceAndDefaultTheNewShadowSwitches()
+        {
+            var p=new Preferences();
+            p.GraphicsLevels[(int)Effect.Range]=4;
+            string old=MobileProfile.Pack(p);
+            StringAssert.IsMatch(@"^M1\.[0-9A-F]{81}$",old);
+            Assert.IsTrue(MobileProfile.TryRead(old,out var profile));
+            p.ChangeEffect((int)Effect.ShadowBlend);
+            string current=MobileProfile.Pack(p);
+            StringAssert.StartsWith("M2.",current);
+            Assert.IsFalse(MobileProfile.TryRead(current.Substring(0,old.Length),out _));
+            Assert.IsFalse(MobileProfile.TryRead(current.Substring(0,current.Length-1)+"3",out _));
+            profile.Apply(p);
+            Assert.AreEqual(145,Preferences.ShadowMetres(p.Level(Effect.Range)));
+            Assert.IsFalse(p.Pinned(Effect.ShadowBlend));
+            Assert.AreEqual(old,MobileProfile.Pack(p));
+            p.ChangeEffect((int)Effect.Range,1);
+            string longer=MobileProfile.Pack(p);
+            StringAssert.StartsWith("M2.",longer);
+            Assert.IsFalse(MobileProfile.TryRead("M1."+longer.Substring(3,old.Length-3),out _));
         }
 
         [Test]

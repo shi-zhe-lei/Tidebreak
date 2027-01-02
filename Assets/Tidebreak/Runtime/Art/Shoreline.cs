@@ -7,6 +7,8 @@ namespace Tidebreak
     /// <summary>Cross sections of static banks at mean water level. Excludes moving craft and race furniture.</summary>
     internal sealed class Shoreline
     {
+        // Mesh lifetime belongs to Coast. Keep only references, including elevated and inland batches.
+        internal readonly List<Mesh> Casters=new();
         readonly List<(Vector2 a,Vector2 b)> edges=new();
         readonly Vector2 origin;
         readonly float density;

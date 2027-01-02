@@ -193,17 +193,20 @@ In 1.12.1, choose **LOW, MEDIUM, HIGH, ULTRA or CINEMA**. Open the fourth tab, *
 
 Click a setting name or press **I** or **Y** on a controller to see what it does. Inside the guide, use **← →** to change the value and **↑ ↓** or **Previous / Next** to browse. Use Back to return.
 
-Yellow dots mark your choices. They carry over between presets. **RESET ALL** clears manual choices across all seven groups while keeping the current preset. The game still reads the 13 switches from 1.7.0 and all 60 settings from 1.8.0.
+Yellow dots mark your choices. They carry over between presets. **RESET ALL** clears manual choices across all eight groups while keeping the current preset. The game still reads the 13 switches from 1.7.0 and all 60 settings from 1.8.0.
 
 | Group | Controls |
 | --- | --- |
 | Display | Anti-alias, upscaling, render scale, native HUD, dynamic scale, scale target, reflections, mirror rate, frame gen |
-| Light | Bounce light, shadow map, cascades, shadow range, penumbra, contact, occlusion, screen GI, screen rays, probes |
+| Light | Bounce light, shadow map, cascades, shadow range, penumbra, contact, far shadows, shadow cache, mirror shade, blend shadows |
 | Ocean | Ripples, caustics, transmission, refraction, whitecaps, shore foam, FFT waves, local waves |
 | Spray | Wake, mist, splash, side spray, GPU spray, lens drops, glass drops, wet surface |
 | Craft | Hull detail, PBR finish, wear, smoke, heat haze, motion blur, focus, lens flare |
 | Sky | High clouds, weather, volume cloud, cloud shade, scattering, light shafts, fog, rainfall, lightning, adaptation |
 | Lens | Bloom, film LUT, tonemap, fringe, grain, vignette, distortion, sharpen |
+| Scene | Occlusion, screen GI, screen rays, probes |
+
+**For longer shadows**, start with High on Windows or Ultra on Mac. Increase Shadow Range for moving boats. Enable Far Shadows for fixed scenery. Keep Shadow Cache on for sharp results with fewer redraws. With the cache off, the game draws a smaller map each frame. To stop both paths, turn off Far Shadows and Mirror Shade. Your original range and manual overrides carry over. [Preset distances](Graphics.en.md#shadow-coverage)
 
 **For a wet race**, select RAIN, HEAVY, THUNDER or STORM in **SKY → WEATHER** and adjust nearby drops under **SKY → RAINFALL**. SUN, CLOUD, FOG, AURORA and OFF are also available. AUTO eases between fronts for each course. Wind moves rain and surface ripples without changing handling. Lightning has its own toggle. Reduced motion suppresses flashes. The hangar keeps nearby rain and lightning off.
 

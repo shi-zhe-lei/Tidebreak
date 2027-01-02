@@ -6,8 +6,8 @@ namespace Tidebreak
     /// <summary>Portable options only. The host stores three independent slots without applying them locally.</summary>
     internal sealed class MobileProfile
     {
-        const string Prefix="M1.",Digits="0123456789ABCDEF";
-        const int Effects=61,Length=3+12+8+Effects;
+        const string Prefix="M2.",Legacy="M1.",Digits="0123456789ABCDEF";
+        const int LegacyEffects=61,Effects=(int)Effect.Count,Header=3+12+8;
         internal const string SlotPrefix="tb.mobile.options.v1.";
         internal int Quality,View;
         internal bool Muted;
@@ -32,8 +32,12 @@ namespace Tidebreak
         /// <summary>One hexadecimal digit per bounded value, four per legacy mask. No arbitrary strings.</summary>
         internal string Encode()
         {
-            var text=new char[Length];
-            Prefix.CopyTo(0,text,0,Prefix.Length);
+            // Preserve the old wire format until an extended range or a new override is needed.
+            bool extended=levels[(int)Effect.Range]>4;
+            for(int i=LegacyEffects;i<Effects;i++) extended|=levels[i]!=0;
+            int count=extended?Effects:LegacyEffects;
+            var text=new char[Header+count];
+            (extended?Prefix:Legacy).CopyTo(0,text,0,Prefix.Length);
             int pos=Prefix.Length;
             void Put(int n,int max)
             {
@@ -48,7 +52,7 @@ namespace Tidebreak
             Put(music,10);Put(fx,10);Put(language,1);Put(stats,2);Put(lessMotion?1:0,1);
             Put(hint?1:0,1);Put(bearings,2);Put(skin,5);Put(difficulty,2);
             Mask(overrides);Mask(values);
-            for(int i=0;i<Effects;i++) Put(levels[i],Preferences.MaxLevel((Effect)i)+1);
+            for(int i=0;i<count;i++) Put(levels[i],Preferences.MaxLevel((Effect)i)+1);
             return new string(text);
         }
 
@@ -56,7 +60,10 @@ namespace Tidebreak
         internal static bool TryRead(string text,out MobileProfile profile)
         {
             profile=null;
-            if(text==null || text.Length!=Length || !text.StartsWith(Prefix,StringComparison.Ordinal)) return false;
+            if(text==null) return false;
+            bool legacy=text.StartsWith(Legacy,StringComparison.Ordinal);
+            int count=legacy?LegacyEffects:Effects;
+            if(text.Length!=Header+count || !legacy && !text.StartsWith(Prefix,StringComparison.Ordinal)) return false;
             int pos=Prefix.Length;
             bool valid=true;
             int Next(int max)
@@ -74,7 +81,7 @@ namespace Tidebreak
                 overrides=Mask(),values=Mask()
             };
             if(!valid || (item.values&~item.overrides)!=0) return false;
-            for(int i=0;i<Effects;i++) item.levels[i]=Next(Preferences.MaxLevel((Effect)i)+1);
+            for(int i=0;i<count;i++) item.levels[i]=Next(legacy && i==(int)Effect.Range?4:Preferences.MaxLevel((Effect)i)+1);
             if(!valid) return false;
             profile=item;
             return true;
