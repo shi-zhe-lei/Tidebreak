@@ -11,9 +11,9 @@
 & .\Builds\Windows\Tidebreak.exe -batchmode -screen-fullscreen 0 -screen-width 2670 -screen-height 1200 -tidetouch phone -tideinset right -tidecapture captures/phone-right -logFile Builds/PhoneRight.log | Out-Host
 ```
 
-日志出现 `TIDEBREAK_TOUCH Complete` 后，对照菜单、昵称输入以及 `race`（自动给油）、`buttons`（手动按键）、`classic`（经典滑杆）。背景应铺满屏幕，按键与可点击范围应一起避开打孔。平板可去掉 `-tideinset` 及其参数，改用 `-screen-width 1280 -screen-height 960 -tidecapture captures/tablet -tidetouch tablet`。还需在真机复核横屏翻转、打孔遮挡和多点触控。
+日志出现 `TIDEBREAK_TOUCH Complete` 后，对照菜单、昵称输入以及 `race`（自动给油）、`buttons`（手动按键）、`classic`（经典滑杆）。背景应铺满屏幕，按键与可点击范围应一起避开打孔。对照雾湾船坞的 `map-sector`、`map-fps` 和 `map-detail`，检查左上角的名次、地图、路段和帧率面板是否各自清晰可见。平板可去掉 `-tideinset` 及其参数，改用 `-screen-width 1280 -screen-height 960 -tidecapture captures/tablet -tidetouch tablet`。还需在真机复核横屏翻转、打孔遮挡和多点触控。
 
-Android 构建编号以游戏版本编号乘 10 再加一位 APK 修订号，1.13.0 修订 6 为 `10130006`。横屏采用 `sensorLandscape`，开启 `renderOutsideSafeArea` 让背景延伸到安全区以外。关闭 Vulkan 预旋转，让系统合成器统一处理方向。自绘界面直接输出裁剪空间坐标，保留对 Unity 预旋转目标的条件处理。触点和安全区都使用屏幕原始坐标。
+Android 构建编号以游戏版本编号乘 10 再加一位 APK 修订号，1.13.0 修订 7 为 `10130007`。横屏采用 `sensorLandscape`，开启 `renderOutsideSafeArea` 让背景延伸到安全区以外。关闭 Vulkan 预旋转，让系统合成器统一处理方向。自绘界面直接输出裁剪空间坐标，保留对 Unity 预旋转目标的条件处理。触点和安全区都使用屏幕原始坐标。
 
 把环境变量 `AAPT` 设为 Android SDK 构建工具中 `aapt` 的完整路径。运行 `python Tools/android.py --check <apk> --aapt <aapt路径>` 可额外核对横屏方向和桌面图标。检查覆盖帆船前景、海面背景、主题图标的单色帆船和 66 dp 安全圆。图标通过时输出 `Launcher OK`。
 
@@ -28,7 +28,7 @@ python Tools/android.py --check $env:TIDEBREAK_OUTPUT --aapt $env:AAPT
 Remove-Item Env:TIDEBREAK_OUTPUT
 ```
 
-[android.py](android.py) 检查 APK 的 CRC、架构、程序集元数据和联机版本。再用 SDK 的 `apksigner verify --verbose`、`zipalign -c -P 16 4` 和 `aapt dump badging` 分别检查签名、对齐及系统要求，并在 `badging` 输出中核对 `versionCode='10130006'`。默认签名仅供本地安装，分发前请配置自己的发布签名。打包时给 [package.py](package.py) 增加 `--android <apk>`，它会复制 APK 并将其加入校验清单。
+[android.py](android.py) 检查 APK 的 CRC、架构、程序集元数据和联机版本。再用 SDK 的 `apksigner verify --verbose`、`zipalign -c -P 16 4` 和 `aapt dump badging` 分别检查签名、对齐及系统要求，并在 `badging` 输出中核对 `versionCode='10130007'`。默认签名仅供本地安装，分发前请配置自己的发布签名。打包时给 [package.py](package.py) 增加 `--android <apk>`，它会复制 APK 并将其加入校验清单。
 
 给 Windows 截图命令加 `-tidemaster 1`，检查赛事选择、杯赛、单场、杯赛首站和本机组队房间。加 `-tidetouch phone` 或 `-tidetouch tablet` 可模拟触屏布局。成功时日志含 `TIDEBREAK_MASTER Complete`。
 

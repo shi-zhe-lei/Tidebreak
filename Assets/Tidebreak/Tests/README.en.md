@@ -15,6 +15,10 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 ## Verification for 1.13.0
 
+### Revision 7 Landscape touch minimap
+
+[Dashboard tests](EditMode/DriveScreenChecks.cs) draw all six courses in both languages on narrow phone, left and right cutout, and tablet layouts. They check clearance from the position, steering keys and FPS panel, then verify steering and guide placement for a high drag. [Bearing tests](EditMode/BearingChecks.cs) check that all five rival tags clear the map and FPS panel. On a device, corner in all three layouts and hold the position to check standings.
+
 ### Revision 6 Master difficulty
 
 [Race tests](EditMode/TeamRaceChecks.cs) hold the human on the brake and compare field means and fastest times for five Expert and five Master boats over two laps of each course. The Master mean must improve by at least 3% per course and the fastest Master must beat the fastest Expert. A second race replays Master inputs in a human seat and checks position, speed, height and charge at every tick. Mixed and all-bot relay pairs must synchronize.

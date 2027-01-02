@@ -87,6 +87,12 @@ namespace Tidebreak
             float span=pad.SteerRange,r=Tall?31:span*.47f;
             float margin=span+r+7;
             float x=Clamp(centre.x,margin,W*.5f),y=Clamp(centre.y,r+12,H-r-12);
+            // A high drag keeps its original input anchor. Shift only the drawn guide.
+            if(active && ui.TouchUI && !Tall)
+            {
+                var chart=MapBounds(new RaceMap(pad.Edge,H,true));
+                if(x-margin<chart.xMax) y=Max(y,chart.yMax+r+12);
+            }
             float value=active?Drive.Steer:0, knob=x+span*value;
             ui.Line(P(x-span,y),P(x+span,y),r*1.45f,A(Ink,129));
             for(int side=-1;side<=1;side+=2)

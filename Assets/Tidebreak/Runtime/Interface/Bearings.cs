@@ -131,7 +131,7 @@ namespace Tidebreak
         }
 
         /// <summary>Reserve the top strip between lap data and prompts, plus a bottom strip clear of touch controls.</summary>
-        internal void Place(int mask,BearingMode mode,float w,float h,bool touch,bool stats,int ally=-1,float tap=0,bool buttons=false)
+        internal void Place(int mask,BearingMode mode,float w,float h,bool touch,bool stats,int ally=-1,float tap=0,bool buttons=false,float leftBottom=0)
         {
             bool tall=h>w;
             float margin=buttons && touch && !tall?(tap>80?398:341):300;
@@ -148,7 +148,7 @@ namespace Tidebreak
             }
             if(Mask==0) return;
             float rear=touch?TouchLayout.RearY(h,tall,tap):h-33;
-            float instruments=h-(touch?(tall?388:buttons?(tap>80?321:288):265):106);
+            float railBase=touch?TouchLayout.RailBottom(h,tall,tap):h-106;
             for(int i=0;i<6;i++) edges[i]=Boats[i].Edge;
             for(int lane=3;lane>=0;lane--)
             {
@@ -158,8 +158,16 @@ namespace Tidebreak
                 if(side)
                 {
                     lo=left && stats?(tall?600:498):tall?264:232;
-                    float lowerLimit=!left && touch?TouchLayout.RailBottom(h,tall,tap):instruments;
-                    hi=Min(rear-54,left && tall?h*.75f:lowerLimit-129);
+                    if(left && leftBottom>0)
+                    {
+                        lo=leftBottom+Height*.5f+8;
+                        hi=rear-54;
+                    }
+                    else
+                    {
+                        float lower=left && touch?h-265:railBase;
+                        hi=Min(rear-54,left && tall?h*.75f:lower-129);
+                    }
                     perpendicular=left?Width/2+16:w-Width/2-CourseRail.Gutter;
                     step=Height+7;
                 }
@@ -223,7 +231,7 @@ namespace Tidebreak
         static readonly string[] Counts={"","+1","+2","+3","+4"};
 
         /// <summary>Track the smoothed render poses, never the ghost or a post-finish coasting animation.</summary>
-        void Traffic(RegattaRun game,Flotilla world,bool touch)
+        void Traffic(RegattaRun game,Flotilla world,bool touch,Rect reserved)
         {
             var race=game.Race;
             var me=race.Me;
@@ -270,6 +278,9 @@ namespace Tidebreak
                 if(projected.z<3 || projected.y<.29f || projected.y>.79f || projected.x<.07f || projected.x>.93f) continue;
                 float sx=projected.x*W,sy=H*(1-projected.y)-12;
                 if(sx>W-CourseRail.Gutter-82) continue;
+                // Do not draw a projected boat label through the chart or the FPS panel.
+                bool besideMap=reserved.width>0 && sy+5>=reserved.yMin && sy-34<=reserved.yMax;
+                if(besideMap && sx<reserved.xMax+10) continue;
                 bool friend=race.IsAlly(id);
                 var accent=friend?Sky:Milk;
                 ui.Tri(P(sx-6,sy-2),P(sx+6,sy-2),P(sx,sy+5),accent);
@@ -279,12 +290,13 @@ namespace Tidebreak
                     string label=PilotLabel(race,other,true);
                     if(friend) label=T("队友 ","ALLY ")+label;
                     if(race.Network) width=Clamp(ui.Measure(label,17,true,.8f)+10,width,Min(155,Min(sx,W-sx)*2-10));
+                    if(besideMap) sx=Max(sx,reserved.xMax+width*.5f+8);
                     ui.Rect(sx-width*.5f-2,sy-34,width,25,C(0x04182e,194),4);
                     ui.Text(label,sx,sy-22,17,accent,true,.5f,1.35f,width-9);
                 }
             }
             if(game.Countdown>0 || race.Time<.74f || options.Bearings==BearingMode.Off) return;
-            bearings.Place(mask,options.Bearings,W,H,touch,options.Stats==2,ally,ui.TapSize,!options.ClassicDrive);
+            bearings.Place(mask,options.Bearings,W,H,touch,options.Stats==2,ally,ui.TapSize,!options.ClassicDrive,reserved.yMax);
             for(int id=0;id<race.Pilots.Length;id++)
             {
                 if((bearings.Mask&(1<<id))==0) continue;

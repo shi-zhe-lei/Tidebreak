@@ -557,7 +557,7 @@ namespace Tidebreak.Tests
             Assert.IsFalse(pedal.Overlaps(instruments),"Course progress");
             Assert.IsFalse(pedal.Overlaps(Deck.VenueBounds(w,h,true)),"Venue prompt");
             Assert.IsFalse(pedal.Overlaps(new Rect(18,157,240,313)),"Telemetry");
-            if(!tall) Assert.IsFalse(pedal.Overlaps(new Rect(20,h-370,210,182)),"Route map");
+            if(!tall) Assert.IsFalse(pedal.Overlaps(new RaceMap(layout.Edge,h,true).Reserved),"Route map");
         }
     }
 }

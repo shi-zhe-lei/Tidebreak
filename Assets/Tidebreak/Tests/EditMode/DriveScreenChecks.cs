@@ -132,6 +132,75 @@ namespace Tidebreak.Tests
             }
         }
 
+        [TestCase(2_670,1_200,132,0,false)]
+        [TestCase(2_670,1_200,0,132,false)]
+        [TestCase(844,390,47,47,false)]
+        [TestCase(1_280,960,0,0,true)]
+        public void RaceMapFitsBelowPositionAndKeepsTheThumbClear(int w,int h,int left,int right,bool tablet)
+        {
+            var root=new GameObject("Touch chart");
+            var ui=new Canvas2D(root.transform);
+            var prefs=new Preferences();
+            var deck=new Deck(ui,prefs);
+            try
+            {
+                var safe=new Rect(left,0,w-left-right,h);
+                ui.SetTouchLayout(true,tablet);
+                void Begin()=>ui.Begin(w,h,Vector2.zero,false,safe);
+                Begin();
+                var pad=new TouchLayout(ui.W,ui.H,ui.TapSize,autoGas:true);
+                var map=new RaceMap(pad.Edge,ui.H,true);
+                Assert.Greater(map.Reserved.yMin,pad.Pause.y+52);
+                Assert.Less(map.Reserved.yMax,ui.H*.4f);
+                Assert.Greater(RaceMap.StatsTop,map.Reserved.yMax);
+                Assert.AreEqual(ui.H-125,new RaceMap(pad.Edge,ui.H,false).Y);
+                for(int i=0;i<CourseSpec.Count;i++)
+                {
+                    var race=new Race(new Course(i));
+                    for(int lang=0;lang<2;lang++)
+                    {
+                        prefs.Language=lang;
+                        race.Me.S=race.Track.Length*(lang==0?.33f:.77f);
+                        Begin();deck.DrawRaceMap(race,map);ui.End();
+                        var points=ui.Batch.vertices;
+                        var colors=ui.Batch.colors32;
+                        Assert.Greater(points.Length,400);
+                        for(int j=0;j<points.Length;j++)
+                        {
+                            float x=points[j].x*w,y=points[j].y*ui.H;
+                            if(x<left || x>w-right || y>=RaceMap.StatsTop || colors[j].a>0 && y<=pad.Pause.y+52)
+                                Assert.Fail($"Route {i} overlaps the cutout, position or telemetry at {x}, {y}");
+                        }
+                    }
+                }
+                for(int stats=0;stats<=2;stats++)
+                {
+                    prefs.Stats=stats;
+                    var area=deck.MapBounds(map);
+                    Assert.Less(area.yMax,pad.Left.y-pad.ArrowRadius-12);
+                    // A drag near the map still uses the original input distance and direction.
+                    Begin();
+                    deck.Drive.Reset();
+                    deck.Drive.Begin(ui.W,ui.H,ui.Scale,ui.Origin,ui.TapSize,autoGas:true);
+                    var start=P(map.X,map.Y+30);
+                    deck.Drive.Finger(3,start,true);
+                    deck.Drive.Finger(3,start+Vector2.right*pad.SteerRange,false);
+                    var input=default(Controls);
+                    deck.Drive.Apply(ref input);
+                    Assert.Greater(input.Steer,.99f);
+                    deck.TouchPad(55,false);ui.End();
+                    foreach(var v in ui.Batch.vertices)
+                        if(area.Contains(P((v.x*w-left)/ui.Scale,v.y*ui.H))) Assert.Fail("Steering indicator obscured the chart");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(ui.InkMaterial);
+                Object.DestroyImmediate(ui.Batch);
+                Object.DestroyImmediate(root);
+            }
+        }
+
         [TestCase(2_670,1_200,false)]
         [TestCase(1_280,960,true)]
         public void ViewSwitchShowsHullAndOrbitWithinItsOwnHitTarget(int w,int h,bool tablet)

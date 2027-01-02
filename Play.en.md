@@ -4,7 +4,7 @@
 
 ## Android app
 
-**Android revision 6 (r6)** by solo developer **Gary_6Stones** uses game version **1.13.0** and APK version code `10130006`. Install `Tidebreak-Android-arm64.apk` and turn the device to landscape. The launcher icon has room for different masks. The game starts without a Unity splash logo. Scenery fills the display around camera cutouts while text, gauges, buttons and touch targets stay inside the safe area.
+**Android revision 7 (r7)** by solo developer **Gary_6Stones** uses game version **1.13.0** and APK version code `10130007`. Install `Tidebreak-Android-arm64.apk` and turn the device to landscape. The launcher icon has room for different masks. The game starts without a Unity splash logo. Scenery fills the display around camera cutouts while text, gauges, buttons and touch targets stay inside the safe area.
 
 Start with [Touch controls](#touch-controls). **Settings → Display** shows the graphics API, resolution, refresh rate, frame limit and telemetry controls. Backgrounding pauses solo play. In a LAN session, leave the room before switching apps.
 
@@ -105,7 +105,7 @@ Press **Tab** or the right shoulder button at the title screen, or click the cha
 | Classic | Azure Keys 3.254 km, Ember Strait 5.348 km, Polar Sound 6.136 km | 29.476 km |
 | Voyage | Harbour Works 6.404 km, Jade Falls 8.982 km, Neon Circuit 11.368 km | 53.508 km |
 
-All six courses support quick races, time trials, versus and co-op. In landscape, the minimap shows the sector and distance left in the lap on every course except Azure Keys. Story mode keeps its three stops and moves the yellow sails with the routes.
+All six courses support quick races, time trials, versus and co-op. On phones and tablets in landscape, the map stays below the position, team links or distance readout in all three control layouts. In landscape, the minimap shows the sector and distance left in the lap on every course except Azure Keys. Story mode keeps its three stops and moves the yellow sails with the routes.
 
 - **Ember Strait** has 28 marks per lap. Chain gates through Basalt Cut and the sweeping bend at Lava Falls. Line up with the Sun Ring as you leave the S-bend. The ramp comes just beyond the arch.
 - **Polar Sound** has 34 marks per lap. Reverse direction after the observatory. Hold a steady course over the turquoise water inside the Ice Vault. Clear the barrier after the second skylight. Watch the yellow arrows on the outside of the short turns along the ice shelf.

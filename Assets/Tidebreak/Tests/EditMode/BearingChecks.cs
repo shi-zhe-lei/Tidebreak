@@ -242,17 +242,19 @@ namespace Tidebreak.Tests
                 for(int flags=0;flags<4;flags++)
                 {
                     bool touch=(flags&1)==1,stats=(flags&2)==2,tall=h>w;
-                    layout.Place(31,BearingMode.All,w,h,touch,stats);
+                    var pad=new TouchLayout(w,h,touch?98:0);
+                    var map=new RaceMap(pad.Edge,h,touch && !tall);
+                    float bottom=touch && !tall && stats?RaceMap.StatsTop+306:map.Reserved.yMax;
+                    layout.Place(31,BearingMode.All,w,h,touch,stats,tap:pad.Tap,leftBottom:bottom);
                     if(layout.Mask!=31) Assert.Fail("Lost a contact.");
-                    var rail=new CourseRail(w,touch?TouchLayout.RailBottom(h,tall):h-76);
-                    float by=h-(touch?(tall?388:265):106);
+                    var rail=new CourseRail(w,touch?pad.RailBase:h-76);
                     for(int i=0;i<5;i++)
                     {
                         var p=layout.Positions[i];
                         var rect=new Rect(p.x-layout.Width/2,p.y-21,layout.Width,44);
                         if(rect.xMin<0 || rect.yMin<97 || rect.xMax>w || rect.yMax>h ||
-                           stats && rect.Overlaps(new Rect(18,tall?234:157,240,313)) ||
-                           !tall && rect.Overlaps(new Rect(20,by-105,210,182)) ||
+                           stats && rect.Overlaps(new Rect(18,tall?234:touch?RaceMap.StatsTop:157,touch?274:240,touch && !tall?306:313)) ||
+                           !tall && rect.Overlaps(touch?map.Reserved:new Rect(20,h-211,210,182)) ||
                            rect.Overlaps(new Rect(w-CourseRail.Gutter,rail.Top-40,CourseRail.Gutter,rail.Bottom-rail.Top+81)) ||
                            touch && rect.Overlaps(new Rect(0,h-(tall?290:152),w,tall?290:152)))
                             Assert.Fail($"Overlap {rect} combo={combo} flags={flags}");

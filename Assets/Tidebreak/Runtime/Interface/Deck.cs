@@ -228,17 +228,24 @@ namespace Tidebreak
             var center=(min+max)*.5f;
             Vector2 Pos(Vector3 v)=>P(x+(v.x-center.x)*k,y-(v.z-center.z)*k);
             int samples=Max(race==null?70:105,track.Length/72);
-            var prev=Pos(track.Path[0]);
-            for(int i=1;i<=samples;i++)
+            var start=Pos(track.Path[0]);
+            void Trace(float width,Color32 ink)
             {
-                var p=Pos(track.Path[i*track.Length/samples%track.Length]);
-                var over=(p-prev).normalized*.6f;
-                ui.Line(prev-over,p+over,race==null?3.7f:4.4f,color);
-                prev=p;
+                var prev=start;
+                for(int i=1;i<=samples;i++)
+                {
+                    var p=Pos(track.Path[i*track.Length/samples%track.Length]);
+                    var over=(p-prev).normalized*.6f;
+                    ui.Line(prev-over,p+over,width,ink);
+                    prev=p;
+                }
             }
+            // The raised mobile route often crosses white sky or fog.
+            if(race!=null && ui.TouchUI) Trace(7.5f,A(Ink,183));
+            Trace(race==null?3.7f:4.4f,color);
             if(race==null)
             {
-                ui.Dot(prev.x,prev.y,7,Ink);ui.Dot(prev.x,prev.y,4.6f,Lime);
+                ui.Dot(start.x,start.y,7,Ink);ui.Dot(start.x,start.y,4.6f,Lime);
                 return;
             }
             foreach(var pilot in race.Pilots)

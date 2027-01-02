@@ -16,7 +16,7 @@
 
 [AndroidExport](Editor/AndroidExport.cs) 生成 ARM64 IL2CPP 包，使用移动渲染配置、横屏、帧节奏控制和中等级别的代码裁剪。[清单处理](Editor/AndroidManifest.cs) 加入局域网权限。[移动默认值](Runtime/Art/AndroidGraphics.cs) 与桌面渲染路径分开，不改变比赛时钟。碰撞外观的两个旧编号保留作存档兼容，不再参与菜单遍历或手机配置覆盖。
 
-1.13.0 的 Android 修订 6（`versionCode 10130006`）允许场景与背景铺满打孔屏。[Canvas2D](Runtime/Interface/Canvas2D.cs) 让按钮、仪表与触点共用安全区。翻转横屏时，画面延伸到开孔一侧，操作区随安全边距移动。
+1.13.0 的 Android 修订 7（`versionCode 10130007`）允许场景与背景铺满打孔屏。[Canvas2D](Runtime/Interface/Canvas2D.cs) 让按钮、仪表与触点共用安全区。翻转横屏时，画面延伸到开孔一侧，操作区随安全边距移动。横屏触控的[比赛小地图](Runtime/Interface/Instruments.cs)在名次下方，帧率面板接在地图下方。方位标记和转向图示避开两者，触摸起点仍决定转向。
 
 游戏由个人开发者 **Gary_6Stones** 开发。Windows 正常启动时，[旧档导入](Runtime/Interface/LegacyPrefs.cs)从旧发布者的本机存档复制缺少的设置、手机备份、个人成绩和幽灵轨迹，保留旧档及新版已有值。编辑器和批处理跳过迁移。
 

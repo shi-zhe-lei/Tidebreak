@@ -181,6 +181,11 @@ namespace Tidebreak
             prefs.DriveStyle=1;yield return Shot("buttons");
             prefs.DriveStyle=2;yield return Shot("classic");prefs.DriveStyle=0;
             Act(Op.Pause);yield return Shot("pause");
+            // The opening route has no sector strip. Check its full footprint on a longer course too.
+            Act(Op.SelectCourse,3);Act(Op.Start);Seek(6.2f);
+            yield return Shot("map-sector");
+            prefs.Stats=1;yield return Shot("map-fps");
+            prefs.Stats=2;prefs.DriveStyle=1;yield return Shot("map-detail");
             Debug.Log("TIDEBREAK_TOUCH Complete");
         }
 

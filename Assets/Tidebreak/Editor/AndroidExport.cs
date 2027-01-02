@@ -25,7 +25,7 @@ namespace Tidebreak.Tools
             var version=Version.Parse(PlayerSettings.bundleVersion);
             PlayerSettings.SetApplicationIdentifier(android,"studio.tideline.tidebreak");
             // An APK revision can update in place without splitting the LAN release.
-            const int apkRevision=6;
+            const int apkRevision=7;
             int release=checked(version.Major*1_000_000+version.Minor*1_000+Math.Max(0,version.Build));
             PlayerSettings.Android.bundleVersionCode=checked(release*10+apkRevision);
             PlayerSettings.SetScriptingBackend(android,ScriptingImplementation.IL2CPP);

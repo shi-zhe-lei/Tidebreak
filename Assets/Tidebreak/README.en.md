@@ -16,7 +16,7 @@ The host drives every bot. [Rooms](Runtime/Net/Room.cs) and [spectator frames](R
 
 [AndroidExport](Editor/AndroidExport.cs) builds an ARM64 IL2CPP Player with the mobile pipeline, landscape orientation, frame pacing and medium managed stripping. [Manifest processing](Editor/AndroidManifest.cs) adds LAN permissions. [Mobile defaults](Runtime/Art/AndroidGraphics.cs) leave the simulation clock unchanged. The two impact IDs remain reserved for old saves and are excluded from menu traversal and phone overrides.
 
-Android revision 6 of 1.13.0 (`versionCode 10130006`) renders scenery and backgrounds across the entire display, including the camera cutout area. [Canvas2D](Runtime/Interface/Canvas2D.cs) keeps buttons, instruments and touch targets in the same safe area as the phone rotates between landscape orientations.
+Android revision 7 of 1.13.0 (`versionCode 10130007`) renders scenery and backgrounds across the entire display, including the camera cutout area. [Canvas2D](Runtime/Interface/Canvas2D.cs) keeps buttons, instruments and touch targets in the same safe area as the phone rotates between landscape orientations. The [touch minimap](Runtime/Interface/Instruments.cs) sits below the position in landscape. The FPS panel follows it. Bearing tags and the steering guide avoid both while steering still uses the initial touch point.
 
 **Gary_6Stones** is the solo developer. At normal Windows startup, [LegacyPrefs](Runtime/Interface/LegacyPrefs.cs) imports missing settings, phone backups, personal records and ghost runs from the previous publisher's local profile. It leaves the source and existing new values intact. Editor and batch sessions skip migration.
 

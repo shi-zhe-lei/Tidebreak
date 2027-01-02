@@ -21,6 +21,27 @@ namespace Tidebreak
         internal float At(float metres,float total)=>At(total>0?metres/total:0);
     }
 
+    /// <summary>Use the safe-area coordinates of the position chip. Leave the lower left
+    /// free for the steering hand regardless of which driving layout is selected.</summary>
+    internal readonly struct RaceMap
+    {
+        internal const float Size=157;
+        const float TouchY=222,TouchCaption=TouchY+113;
+        internal const float StatsTop=TouchCaption+28;
+        internal readonly float X,Y,Caption;
+        internal readonly Rect Reserved;
+
+        internal RaceMap(float edge,float height,bool mobile)
+        {
+            X=edge+(mobile?80:92);
+            Y=mobile?TouchY:height-125;
+            Caption=mobile?TouchCaption:Y+79;
+            // Include the arrow at both extremes and the full sector strip, even on the
+            // first course. Overlays stay still as the route or driving mode changes.
+            Reserved=mobile?Rect.MinMaxRect(X-113,Y-91,X+113,Caption+16):default;
+        }
+    }
+
     internal sealed partial class Deck
     {
         /// <summary>A fixed three-digit readout keeps the helm axis stable when speed changes.</summary>
@@ -299,17 +320,31 @@ namespace Tidebreak
 
             var rail=new CourseRail(W,touch?layout.RailBase:H-76);
 
-            Traffic(game,world,touch);
-            float by=H-(touch?(Tall?388:layout.Classic?265:layout.Tap>80?321:288):106);
-            if(!Tall)
-            {
-                ui.Shade(edge+92,by-19,149,145,A(Ink,161));
-                RouteMap(race.Track,race,edge+92,by-19,157,A(Milk,212));
-                if(race.Track.Id!=0) Sector(race.Track,p.S,edge+92,by+60);
-            }
+            var map=new RaceMap(edge,H,ui.TouchUI && !Tall);
+            Traffic(game,world,touch,MapBounds(map));
+            if(!Tall) DrawRaceMap(race,map);
             DistanceMeter(rail,race,p,game.Story);
             if(!passive) GhostHud(game,rail,edge);
             if(!passive) { VenuePrompt(game,touch); Prompts(game,touch); }
+        }
+
+        /// <summary>Keep tags and the floating rudder clear of the same upper-left instruments.</summary>
+        internal Rect MapBounds(RaceMap map)
+        {
+            var reserved=map.Reserved;
+            if(reserved.width>0 && options.Stats!=0)
+            {
+                reserved.xMax=Max(reserved.xMax,18+(options.Stats==2?TelemetryWidth:147));
+                reserved.yMax=RaceMap.StatsTop+StatsHeight(options.Stats==2,true);
+            }
+            return reserved;
+        }
+
+        internal void DrawRaceMap(Race race,RaceMap map)
+        {
+            ui.Shade(map.X,map.Y,ui.TouchUI?122:149,ui.TouchUI?115:145,A(Ink,161));
+            RouteMap(race.Track,race,map.X,map.Y,RaceMap.Size,A(Milk,212));
+            if(race.Track.Id!=0) Sector(race.Track,race.Me.S,map.X,map.Caption);
         }
 
         static readonly string Adapter=AdapterLabel(SystemInfo.graphicsDeviceName);
@@ -352,6 +387,21 @@ namespace Tidebreak
 
         float TelemetryWidth=>!ui.TouchUI?240:Tall?Min(242,W*.325f):ui.Tablet?253:274;
 
+        // Compress the row pitch only on the race screen so the graph clears manual steering.
+        static int StatsLine(bool underMap)=>underMap?20:23;
+        static int StatsHeight(bool full,bool underMap)
+        {
+            if(!full) return 43;
+            int lastRow=8;
+#if !UNITY_WEBGL || UNITY_EDITOR
+            lastRow++;
+#endif
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            lastRow++;
+#endif
+            return 106+lastRow*StatsLine(underMap);
+        }
+
         public void Stats(Telemetry performance,Horizon horizon,int ping,bool playing)
         {
             if(options.Stats==0) return;
@@ -366,7 +416,8 @@ namespace Tidebreak
             float margin=gutter<124?6:18;
             float room=gutter-margin-6;
             if(room<42) return;
-            float y=playing?(Tall?234:157):ui.TouchUI?139:118;
+            bool underMap=playing && ui.TouchUI && !Tall;
+            float y=underMap?RaceMap.StatsTop:playing?(Tall?234:157):ui.TouchUI?139:118;
             bool full=options.Stats==2 && room>=224;
             bool generation=room>=224 && options.Enabled(Effect.FrameGeneration);
             float width=Min(room,full || generation?TelemetryWidth:ui.TouchUI?147:133);
@@ -380,13 +431,8 @@ namespace Tidebreak
                 ui.Text("FPS",left+width*.5f,y+41,17,Milk,false,.5f,0,width-8);
                 return;
             }
-            int height=full?290:43;
-#if !UNITY_WEBGL || UNITY_EDITOR
-            if(full) height+=23;
-#endif
-#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
-            if(full) height+=23;
-#endif
+            int height=StatsHeight(full,underMap);
+            int step=StatsLine(underMap);
             ui.Rect(left,y,width,height,C(0x020c19,209));
             ui.Rect(left,y,3,height,Lime);
             if(generation)
@@ -408,8 +454,8 @@ namespace Tidebreak
             void Pair(int row,string title,string value)
             {
                 float labelWidth=Min(row==8 && value.Length>10?84:width*.40f,ui.Measure(title,font));
-                ui.Text(title,left+16,y+50+row*23,font,Soft,false,0,0,labelWidth);
-                ui.Text(value,left+width-17,y+50+row*23,font,Milk,false,1,0,width-42-labelWidth);
+                ui.Text(title,left+16,y+50+row*step,font,Soft,false,0,0,labelWidth);
+                ui.Text(value,left+width-17,y+50+row*step,font,Milk,false,1,0,width-42-labelWidth);
             }
             Pair(0,"FRAME / P99",$"{performance.Average:F1} / {performance.Tail:F1} ms");
             Pair(1,"CPU / GPU",Timed(performance.Cpu)+" / "+Timed(performance.Gpu));
