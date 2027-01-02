@@ -6,6 +6,8 @@
 
 ## Android 与联机版本
 
+[触屏识别](Runtime/Interface/TouchMetrics.cs) 按安卓窗口短边的密度无关像素选择布局。网页使用 [浏览器桥接](Runtime/MobilePreview.jslib) 提供的触控能力和视口尺寸，包括使用桌面标识的 iPad。短边达到 600 时采用平板布局。窗口尺寸变化时复核。[菜单](Runtime/Interface/TouchMenus.cs) 与 [驾驶控制](Runtime/Interface/TouchDrive.cs) 共用安全区坐标。菜单优先处理直接命中，再把邻近空白分给小按钮，列表和相邻控件可以指定精确边界。
+
 [AndroidExport](Editor/AndroidExport.cs) 生成 ARM64 IL2CPP 包，使用移动渲染配置、横屏、帧节奏控制和中等级别的代码裁剪。[清单处理](Editor/AndroidManifest.cs) 加入局域网权限。[移动默认值](Runtime/Art/AndroidGraphics.cs) 与桌面渲染路径分开，不改变比赛时钟。碰撞外观的两个旧编号保留作存档兼容，不再参与菜单遍历或手机配置覆盖。
 
 [Room](Runtime/Net/Room.cs) 的 `Wire.Release` 是构建和联机版本。发现、入场、观战及手机配对都要核对完整版本。观战快照 v2 和比赛状态同步受撞方向及时间，避免不同观众看到不同阶段的烟雾。

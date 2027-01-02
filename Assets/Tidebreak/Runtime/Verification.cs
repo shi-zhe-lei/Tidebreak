@@ -80,6 +80,7 @@ namespace Tidebreak
             else if(recap!=null) yield return RecapBench();
             else if(graphics) yield return GraphicsCheck();
             else if(Option("-tidephoto")!=null) yield return PhotoCheck();
+            else if(captureRoot!=null && TouchMetrics.CaptureLayout!=0) yield return TouchPages();
             else if(captureRoot!=null && Option("-tideabout")!=null) yield return AboutCheck();
             else if(captureRoot!=null && Option("-tideimpact")!=null) yield return ImpactCheck();
             else if(captureRoot!=null && Option("-tidewater")!=null) yield return WaterCheck();
@@ -122,6 +123,21 @@ namespace Tidebreak
             File.WriteAllBytes(Path.Combine(captureRoot,name+".png"),image.EncodeToPNG());
             Destroy(image);
             Debug.Log($"TIDEBREAK_CAPTURE {name} page={page}");
+        }
+
+        /// <summary>Capture touch layouts over live scenery at the batch Player's requested dimensions.</summary>
+        IEnumerator TouchPages()
+        {
+            prefs.Language=0;prefs.Stats=0;
+            yield return Shot("home",8);
+            Act(Op.Settings);Act(Op.Display,2);yield return Shot("settings");
+            Act(Op.Display,4);yield return Shot("advanced");
+            Act(Op.Back);Act(Op.Event);yield return Shot("events");
+            Act(Op.Home);Act(Op.Local);yield return Shot("lan");
+            Act(Op.Home);Act(Op.Hangar);yield return Shot("hangar",12);
+            Act(Op.Home);Act(Op.Start);Seek(6.2f);yield return Shot("race");
+            Act(Op.Pause);yield return Shot("pause");
+            Debug.Log("TIDEBREAK_TOUCH Complete");
         }
 
         IEnumerator Shot(string name,int wait=3)

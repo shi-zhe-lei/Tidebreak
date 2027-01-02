@@ -50,10 +50,11 @@ namespace Tidebreak
         {
             ui=canvas; marks=new Marks(ui); options=settings; this.android=android??Regatta.Android;
         }
-        public void Begin(Vector2 pointer,bool primary)
+        public void Begin(Vector2 pointer,bool primary,bool touch=false)
         {
+            ui.SetTouchLayout(touch,touch && TouchMetrics.Tablet);
             ui.Begin(Screen.width,Screen.height,pointer,primary,Regatta.Android?Screen.safeArea:default);
-            Command=Op.None; Value=0;
+            Command=Op.None; Value=0; panelW=0;
         }
         public void End()=>ui.End();
         public void Dispose()=>ui.Dispose();
@@ -76,6 +77,12 @@ namespace Tidebreak
         void Button(float x,float y,float w,float h,string label,Mark symbol,Op op,bool primary=false,int value=0)
         {
             bool hot=ui.Hot(x,y,w,h);
+            if(ui.TouchUI)
+            {
+                TouchAction(x,y,w,h,label,symbol,primary,hot);
+                if(ui.Click(x,y,w,h)) Choose(op,value);
+                return;
+            }
             float rise=hot?2:0, slope=h*.182f;
             Color32 bg=primary?(hot?Milk:Lime):(hot?Over:Panel),fg=primary?Ink:Milk;
             ui.Rect(x,y+4,w,h,C(0x031126,57),slope);
@@ -138,6 +145,7 @@ namespace Tidebreak
 
         public void Home(Course track,float time,string best,PhonePeer phone=null)
         {
+            if(ui.TouchUI) { TouchHome(track,best,phone);return; }
             ui.Fade(0,0,W*.65f,H,C(0x001733,209),C(0x001733,0));
             ui.Fade(0,0,W,H*.24f,C(0x03152f,54),C(0x03152f,0),true);
             ui.Fade(0,H*.63f,W,H*.37f,C(0x01172a,0),C(0x01172a,190),true);

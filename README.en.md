@@ -12,7 +12,9 @@ Tidebreak is an independent hydrofoil racer. Catch a gate just above the waves, 
 
 ## Native Android in 1.13.0
 
-**Android revision 2** stays in landscape and follows the sensor between the two landscape orientations. It addresses a sideways menu and stretched icons that no longer lined up with touch targets. Install over the first APK with the same signing key. Multiplayer remains on 1.13.0.
+**Android revision 3** keeps both landscape orientations. Use the left side of the home screen to race and the route map on the right to select a course. Keep a thumb on the throttle while changing camera or pausing with another finger. Icons, labels and selection marks guide the menus, which reflow for tablets and narrow windows. See [Touch controls](Play.en.md#touch-controls).
+
+Install over an earlier APK signed with the same key. LAN play remains on 1.13.0. Browser players can reopen the link shared by the updated desktop game to load the new interface.
 
 Install `Tidebreak-Android-arm64.apk` for offline play. The ARM64 build targets Android 8.0 or later with compatible Vulkan or OpenGL ES 3.1 graphics. Landscape controls respect the screen safe area. Android hosts can share a short address. Desktop hosts provide browser invites and phone preview.
 

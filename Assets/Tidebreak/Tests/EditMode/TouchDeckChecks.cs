@@ -7,6 +7,84 @@ namespace Tidebreak.Tests
 {
     public class TouchDeckChecks
     {
+        [TestCase(2_100,900,false,0)]
+        [TestCase(1_260,945,true,1)]
+        [TestCase(700,1_244,false,1)]
+        [TestCase(826,1_000,true,0)]
+        public void MobileControlsDrawInsideTheSafeAreaAndDispatchCameraOnce(int w,int h,bool tablet,int language)
+        {
+            var owner=new GameObject("Mobile controls");
+            var ui=new Canvas2D(owner.transform);
+            var deck=new Deck(ui,new Preferences{Language=language});
+            try
+            {
+                void Draw(bool began)
+                {
+                    deck.Begin(Vector2.zero,false);
+                    ui.SetTouchLayout(true,tablet);
+                    ui.Begin(w,h,Vector2.zero,false);
+                    var pad=new TouchLayout(ui.W,ui.H,ui.TapSize);
+                    deck.Drive.Begin(ui.W,ui.H,tap:ui.TapSize);
+                    deck.Drive.Finger(1,pad.Pedal-Vector2.up*pad.Travel,began);
+                    deck.Drive.Finger(2,pad.Camera,began);
+                    deck.Drive.Finger(3,P(283,427),began);
+                    deck.Drive.Finger(3,P(130,310),false);
+                    var input=default(Controls);
+                    deck.Drive.Apply(ref input);
+                    Assert.IsTrue(input.Throttle && input.Boost && input.Steer<0);
+                    var venue=Deck.VenueBounds(ui.W,ui.H,true,true);
+                    Assert.Less(venue.yMax,ui.H-114);
+                    Deck.VenueStrip(ui,venue,language==1,3,1,0,.65f,1,false);
+                    deck.TouchPad(55,true);
+                    ui.End();
+                    foreach(var v in ui.Batch.vertices)
+                        if(v.x<0 || v.x>1 || v.y<0 || v.y>1) Assert.Fail($"Control outside safe area {v}");
+                }
+                Draw(true);
+                Assert.AreEqual(Op.Camera,deck.Command);
+                Draw(false);
+                Assert.AreEqual(Op.None,deck.Command);
+            }
+            finally
+            {
+                Object.DestroyImmediate(ui.InkMaterial);
+                Object.DestroyImmediate(ui.Batch);
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void DetailedTelemetryYieldsToTouchDialogsWithoutChangingThePreference(bool settings)
+        {
+            var owner=new GameObject("Touch telemetry");
+            var ui=new Canvas2D(owner.transform);
+            var options=new Preferences{Stats=2};
+            var deck=new Deck(ui,options,true);
+            try
+            {
+                ui.SetTouchLayout(true,settings);
+                ui.Begin(1_490,900,Vector2.zero,false);
+                if(settings) deck.Settings();
+                else deck.Manual(true);
+                // Isolate the overlay vertices while retaining this frame's modal geometry.
+                float right=ui.Mid+(settings?ui.W-1.48f*ui.Pad:1_058)*.5f;
+                ui.Begin(1_490,900,Vector2.zero,false);
+                deck.Stats(new Telemetry(),null,-1,false);
+                ui.End();
+                Assert.Greater(ui.Batch.vertexCount,4);
+                foreach(var v in ui.Batch.vertices)
+                    if(v.x*ui.W<right || v.x>1 || v.y*ui.H<125 || v.y>1) Assert.Fail($"Overlay outside gutter {v}");
+                Assert.AreEqual(2,options.Stats);
+            }
+            finally
+            {
+                Object.DestroyImmediate(ui.InkMaterial);
+                Object.DestroyImmediate(ui.Batch);
+                Object.DestroyImmediate(owner);
+            }
+        }
+
         /// <summary>Render the speed slider, steering guide and course hint at the two layout limits.</summary>
         [TestCase(1_260,900,0)]
         [TestCase(700,1_244,0)]

@@ -64,6 +64,52 @@ namespace Tidebreak.Tests
             Assert.IsTrue(drive.Pause);
         }
 
+        [Test]
+        public void AShortMenuTapUsesTheStartPointExactlyOnce()
+        {
+            var helm=new Helm();
+            Contact(1,Phase.Began,300,460);
+            Contact(1,Phase.Ended,335,500);
+            InputSystem.Update();
+            helm.Read(.016f,false);
+            Assert.IsTrue(helm.Touch && helm.Click);
+            Assert.AreEqual(new Vector2(300,460),helm.Point);
+            Assert.IsFalse(helm.Held);
+            InputSystem.Update();
+            helm.Read(.016f,false);
+            Assert.IsFalse(helm.Click);
+        }
+
+        [TestCase(98)]
+        [TestCase(70)]
+        public void CameraAndPauseTapsStayIndependentOfANotchShiftedPedal(float tap)
+        {
+            var pad=new TouchLayout(1_600,900,tap);
+            var origin=new Vector2(114,39);
+            void Set(int id,Phase phase,Vector2 point)=>
+                Contact(id,phase,origin.x+point.x,origin.y+900-point.y);
+            Controls Read()
+            {
+                InputSystem.Update();
+                var controls=default(Controls);
+                drive.Read(screen,1_600,900,1,ref controls,origin:origin,tap:tap);
+                return controls;
+            }
+
+            Set(3,Phase.Began,pad.Pedal);
+            Assert.IsTrue(Read().Throttle);
+            Set(6,Phase.Began,pad.Camera);
+            Set(6,Phase.Ended,pad.Camera-Vector2.up*95);
+            Assert.AreEqual(new Controls{Throttle=true},Read());
+            Assert.IsTrue(drive.Camera);
+            Assert.IsFalse(drive.Pause);
+            Assert.AreEqual(new Controls{Throttle=true},Read());
+            Assert.IsFalse(drive.Camera);
+            Set(8,Phase.Began,pad.Pause);
+            Assert.AreEqual(new Controls{Throttle=true},Read());
+            Assert.IsTrue(drive.Pause);
+        }
+
         void Contact(int id,Phase phase,float x,float y,float scale=1)
         {
             InputSystem.QueueStateEvent(screen,new TouchState {

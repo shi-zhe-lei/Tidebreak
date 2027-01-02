@@ -11,7 +11,8 @@ namespace Tidebreak
             bool arrival=completed!=null;
             bool en=En;
             string title=arrival?Story.Title(chapter,en):T("空白六秒","SIX SECONDS");
-            Modal(T("故事航线","STORY")+"    /    "+Index(chapter+1)+"   —   03",title,836,655);
+            bool restart=!arrival && (options.Chapter>0 || options.StoryDone);
+            Modal(T("故事航线","STORY")+"    /    "+Index(chapter+1)+"   —   03",title,ui.TouchUI?979:836,ui.TouchUI?681:655,restart?183:0);
             var place=CourseSpec.List[chapter];
             string label=T(place.Chinese,place.English.ToUpperInvariant());
             marks.Draw(arrival?Mark.Sound:Mark.Pin,px+61,py+202,33,Lime);
@@ -26,24 +27,35 @@ namespace Tidebreak
                 if(chapter==2)
                 {
                     float w=(panelW-124)*.5f;
-                    Button(px+46,py+544,w,65,T("留下节奏","TAP BACK"),Mark.Sound,Op.Reply,true);
-                    Button(px+71+w,py+544,w,65,T("保留空白","SILENCE"),Mark.Next,Op.LeaveBlank);
+                    Button(px+46,py+544,w,ui.TouchUI?TouchRow:65,T("留下节奏","TAP BACK"),Mark.Sound,Op.Reply,true);
+                    Button(px+71+w,py+544,w,ui.TouchUI?TouchRow:65,T("保留空白","SILENCE"),Mark.Next,Op.LeaveBlank);
                 }
-                else Button(px+43,py+544,panelW-101,65,T("下一站","NEXT STOP"),Mark.Next,Op.Next,true);
+                else Button(px+43,py+544,panelW-101,ui.TouchUI?TouchRow:65,T("下一站","NEXT STOP"),Mark.Next,Op.Next,true);
             }
             else
             {
-                ui.Rect(px+46,py+442,panelW-92,60,C(0x15344b));
+                if(ui.TouchUI) ui.Fade(px+46,py+442,panelW-92,60,C(0x157591,92),C(0x157591,0));
+                else ui.Rect(px+46,py+442,panelW-92,60,C(0x15344b));
                 ui.Text(T("见到黄帆，松开油门听一听。","When you see yellow sails, release the throttle."),
                     px+67,py+472,22,Ice,false,0,.37f,panelW-140);
-                Button(px+43,py+544,panelW-101,65,T("出发","SET OUT"),Mark.Wing,Op.PlayStory,true);
-                if(options.Chapter>0 || options.StoryDone)
+                Button(px+43,py+544,panelW-101,ui.TouchUI?TouchRow:65,T("出发","SET OUT"),Mark.Wing,Op.PlayStory,true);
+                if(restart && ui.TouchUI) StoryRestart();
+                else if(restart)
                 {
                     float x=px+panelW-176;
                     ui.Text(T("回到首章","RESTART"),x,py+97,17,Ice,false,.5f);
                     if(ui.Click(x-64,py+72,128,50)) Choose(Op.ReplayStory);
                 }
             }
+        }
+
+        void StoryRestart()
+        {
+            float x=px+panelW-311;
+            ui.Fade(x,py+30+TouchRow,181,2,A(Sky,164),A(Sky,0));
+            marks.Draw(Mark.Replay,x+28,py+30+TouchRow*.5f,29,Milk);
+            ui.Text(T("回到首章","RESTART"),x+56,py+30+TouchRow*.5f,25,Milk,false,0,.4f,116);
+            if(ui.Click(x,py+30,181,TouchRow)) Choose(Op.ReplayStory);
         }
 
         void TapeLine(float x,float y,float width,float progress,int count)
@@ -60,10 +72,10 @@ namespace Tidebreak
         public void Epilogue(Reply reply,string saved,bool playback,float clock)
         {
             bool live=reply!=null&&!reply.Complete;
-            Modal("06.000 S    /    "+T("岛上电台","ISLAND RADIO"),live?T("轮到你了","YOUR TURN"):T("空白六秒","SIX SECONDS"),836,599);
+            Modal("06.000 S    /    "+T("岛上电台","ISLAND RADIO"),live?T("轮到你了","YOUR TURN"):T("空白六秒","SIX SECONDS"),ui.TouchUI?947:836,ui.TouchUI?620:599,live?0:183);
             float elapsed=live?reply.Clock:playback?clock:6;
             float x=px+58,w=panelW-116;
-            ui.Text(live?T("按空格，或点这里敲杯子。","Tap here or press Space to play the cup."):
+            ui.Text(live && ui.TouchUI?T("点一下，敲响杯子。","Tap here to play the cup."):live?T("按空格，或点这里敲杯子。","Tap here or press Space to play the cup."):
                 string.IsNullOrEmpty(saved)?T("你留了六秒，给下一位听众。","Six quiet seconds for the next listener."):
                 T("你的节奏，留在了这台收音机里。","Your rhythm stayed on this radio."),M,py+216,27,Milk,false,.5f,.35f,w);
             ui.Rect(x,py+313,w,3,C(0x456076));
@@ -80,32 +92,34 @@ namespace Tidebreak
             if(live && ui.Click(x,py+171,w,213)) Choose(Op.Pick);
             ui.Text(live||playback?(6-elapsed).ToString("0.0")+" S":T("航程结束","END OF TRANSMISSION"),
                 M,py+409,25,Ice,false,.5f,2);
-            if(!live)
+            if(!live && ui.TouchUI) StoryRestart();
+            else if(!live)
             {
                 float xr=px+panelW-176;
                 ui.Text(T("重走航线","RESTART"),xr,py+97,18,Ice,false,.5f);
                 if(ui.Click(xr-69,py+72,138,50)) Choose(Op.ReplayStory);
             }
-            if(live) Button(px+47,py+491,panelW-106,64,T("轻敲","TAP"),Mark.Sound,Op.Pick,true);
+            if(live) Button(px+47,py+491,panelW-106,ui.TouchUI?TouchRow:64,T("轻敲","TAP"),Mark.Sound,Op.Pick,true);
             else
             {
                 float half=(panelW-129)*.5f;
-                Button(px+47,py+491,half,64,T("返回码头","HOME"),Mark.Home,Op.Home,true);
-                Button(px+69+half,py+491,half,64,playback?T("播放中","PLAYING"):T("再听一次","LISTEN"),Mark.Replay,Op.Confirm);
+                Button(px+47,py+491,half,ui.TouchUI?TouchRow:64,T("返回码头","HOME"),Mark.Home,Op.Home,true);
+                Button(px+69+half,py+491,half,ui.TouchUI?TouchRow:64,playback?T("播放中","PLAYING"):T("再听一次","LISTEN"),Mark.Replay,Op.Confirm);
             }
         }
 
         /// <summary>Rewind one moment from the results. The camera and timeline never issue gameplay inputs.</summary>
         public void ShowReplay(FinishReplay clip,Race race=null)
         {
-            float margin=Min(Pad,61),bottom=H-64;
+            float margin=Min(Pad,61),bottom=H-(ui.TouchUI?82:64);
+            float tap=ui.TapSize;
             ui.Fade(0,0,W,185,C(0x02162d,222),C(0x02162d,0),true);
             ui.Fade(0,H-204,W,204,C(0x02152a,0),C(0x02152a,231),true);
             ui.Rect(margin,41,92,33,Lime,7);
             ui.Text("REPLAY",margin+49,57,18,Ink,false,.5f,1.1f);
             ui.Text(T("最后六秒","FINAL SIX"),margin+117,57,22,Milk,false,0,2);
-            ui.Text(Timecode(clip.Time),W-margin-85,58,42,Milk,true,1,.7f);
-            IconButton(W-margin-24,57,Mark.Close,Op.Back,52);
+            ui.Text(Timecode(clip.Time),W-margin-(ui.TouchUI?tap+12:85),58,42,Milk,true,1,.7f,Max(114,W-margin*2-tap-302));
+            IconButton(W-margin-(ui.TouchUI?tap*.5f:24),57,Mark.Close,Op.Back,ui.TouchUI?TouchIcon:52);
             string number="#"+Index(Livery.All[clip.Me.Skin].Number);
             if(race?.Network==true)
             {
@@ -113,17 +127,19 @@ namespace Tidebreak
                 if(race.Mode==Mode.Relay)
                     number=PairLabel(race,clip.Me.Id)+"   /   "+number+" + "+PilotLabel(race,clip.Boats[race.MateOf(clip.Me.Id)]);
             }
-            ui.Text(number+"   /   "+RoundToInt(clip.Me.V*3.6f)+" KM/H",margin,H-126,27,Milk,true,0,1.1f,W-2*margin-173);
-            ui.Text((clip.Clock-FinishReplay.Duration).ToString("0.000")+" S",W-margin,H-123,23,Milk,false,1,1);
-            IconButton(margin+25,bottom,clip.Paused?Mark.Resume:Mark.Pause,Op.Freeze,54);
-            float w=Tall?142:204;
-            Button(W-margin-w-9,bottom-24,w,48,clip.Chase?T("追尾","CHASE"):T("电影","CINEMA"),Mark.Expand,Op.Cut);
-            float start=margin+88,width=W-margin-w-48-start,portion=clip.Clock/FinishReplay.Duration;
+            ui.Text(number+"   /   "+RoundToInt(clip.Me.V*3.6f)+" KM/H",margin,bottom-(ui.TouchUI?83:62),27,Milk,true,0,1.1f,W-2*margin-173);
+            ui.Text((clip.Clock-FinishReplay.Duration).ToString("0.000")+" S",W-margin,bottom-(ui.TouchUI?83:59),23,Milk,false,1,1);
+            IconButton(margin+(ui.TouchUI?tap*.5f:25),bottom,clip.Paused?Mark.Resume:Mark.Pause,Op.Freeze,ui.TouchUI?TouchIcon:54);
+            float w=ui.TouchUI?(Tall?191:256):Tall?142:204;
+            float high=ui.TouchUI?TouchRow:48;
+            Button(W-margin-w-9,bottom-high*.5f,w,high,clip.Chase?T("追尾","CHASE"):T("电影","CINEMA"),Mark.Expand,Op.Cut);
+            float start=margin+(ui.TouchUI?tap+30:88),width=W-margin-w-48-start,portion=clip.Clock/FinishReplay.Duration;
             ui.Rect(start,bottom-2,width,4,A(Ice,136));
             ui.Rect(start,bottom-3,width*portion,6,Lime);
             for(int i=0;i<=6;i++) ui.Rect(start+width*i/6-1,bottom-8,2,16,i<=clip.Clock?Lime:Ice);
-            ui.Dot(start+width*portion,bottom,8,Lime);
-            if(ui.Click(start-12,bottom-25,width+24,50))
+            ui.Dot(start+width*portion,bottom,ui.TouchUI?14:8,Lime);
+            float seek=ui.TouchUI?tap:50;
+            if(ui.Click(start-12,bottom-seek*.5f,width+24,seek))
                 Choose(Op.Seek,RoundToInt(Clamp01((ui.Pointer.x-start)/width)*6_000));
         }
 
@@ -167,6 +183,23 @@ namespace Tidebreak
         void HostActions(float x,float w)
         {
             float y=py+642,span=w-54,width=span*.35f;
+            if(ui.TouchUI)
+            {
+                if(Tall)
+                {
+                    Button(x,y,w-13,TouchRow,T("再来一场","REMATCH"),Mark.Replay,Op.Retry,true);
+                    float part=(w-42)*.5f;
+                    Button(x,y+TouchRow+18,part,TouchRow,T("调整阵容","EDIT CREWS"),Mark.Crew,Op.EditCrews);
+                    Button(x+part+28,y+TouchRow+18,part,TouchRow,T("离开房间","LEAVE"),Mark.Home,Op.Leave);
+                }
+                else
+                {
+                    Button(x,y,width,TouchRow,T("再来一场","REMATCH"),Mark.Replay,Op.Retry,true);
+                    Button(x+width+21,y,width,TouchRow,T("调整阵容","EDIT CREWS"),Mark.Crew,Op.EditCrews);
+                    Button(x+width*2+42,y,span-width*2,TouchRow,T("离开房间","LEAVE"),Mark.Home,Op.Leave);
+                }
+                return;
+            }
             bool hot=ui.Hot(x,y,width,65);
             ui.Rect(x,y,width,65,hot?Milk:Lime,12);
             marks.Draw(Mark.Replay,x+32,y+32,29,Ink);
@@ -190,9 +223,12 @@ namespace Tidebreak
                 team?(linked?T("同步成功","IN SYNC"):T("再试一次","TRY AGAIN")):
                 trial?T("计时完成","TIME TRIAL"):last?T("杯赛结束","CUP COMPLETE"):gold?T("赢得比赛","VICTORY"):T("冲线","FINISH");
             Modal(T(race.Track.Spec.Chinese,race.Track.Spec.English.ToUpperInvariant())+
-                (tour?"    /    "+(cup.Leg+1)+" — 3":race.Network?"    /    LAN":""),title,933,744);
+                (tour?"    /    "+(cup.Leg+1)+" — 3":race.Network?"    /    LAN":""),title,ui.TouchUI?1_088:933,
+                ui.TouchUI?(Tall && race.Network && host?871:773):744,race.Recap?.Ready==true?231:0);
             float x=px+46,w=panelW-92;
-            if(race.Recap?.Ready==true)
+            if(race.Recap?.Ready==true && ui.TouchUI)
+                Button(px+panelW-360,py+31,210,TouchRow,T("回看六秒","REPLAY"),Mark.Resume,Op.Watch);
+            else if(race.Recap?.Ready==true)
                 Button(px+panelW-258,py+81,208,46,android?T("回看六秒","REPLAY"):T("回看六秒  R","REPLAY   R"),Mark.Resume,Op.Watch);
             GhostResult(game,x,py+170,w);
             string label=crews?"#"+race.TeamPlace(mine):team?race.Links+" / "+race.LinkTarget:trial?Timecode(p.Finish):
@@ -200,12 +236,12 @@ namespace Tidebreak
             ui.Text(label,x,py+222,trial?68:92,Lime,true,0,-1,w*.46f);
             ui.Text(crews?PairLabel(race,p.Id)+T("  /  队伍排名","  /  POSITION"):
                 team?T("同步穿门","LINKED GATES"):trial?T("个人用时","TOTAL TIME"):
-                last?T("杯赛总排名","CUP STANDING"):T("本场排名","POSITION"),x+3,py+292,20,Soft,false,0,1.09f);
+                last?T("杯赛总排名","CUP STANDING"):T("本场排名","POSITION"),x+3,py+292,ui.TouchUI?25:20,Soft,false,0,1.09f);
             string stats=trial?Mathf.RoundToInt(p.Top*3.6f)+" KM/H":Timecode(crews?race.TeamTime(mine):p.Finish);
             ui.Text(stats,px+panelW-46,py+222,65,Milk,true,1,.38f,w*.47f);
             string tag=crews?T("双艇用时","TEAM TIME"):game.Auto||race.Assisted||(tour&&cup.Exhibited)?T("领航体验","ASSISTED"):game.Record?
                 T("个人新纪录","NEW PERSONAL BEST"):trial?T("最高速度","PEAK SPEED"):T("用时","TIME");
-            ui.Text(tag,px+panelW-47,py+292,20,game.Record?Lime:Ice,false,1,1);
+            ui.Text(tag,px+panelW-47,py+292,ui.TouchUI?25:20,game.Record?Lime:Ice,false,1,1);
             ui.Rect(x,py+327,w,1,A(Ice,100));
             if(crews) TeamResults(race,x,w);
             else if(tour || race.Network)
@@ -230,8 +266,8 @@ namespace Tidebreak
                 void Stat(int i,string key,string val)
                 {
                     float a=x+(i%2)*w*.51f,b=py+379+i/2*77;
-                    ui.Text(key,a,b,19,Ice,false,0,.51f);
-                    ui.Text(val,a+w*.448f,b,31,Milk,true,1);
+                    ui.Text(key,a,b,ui.TouchUI?24:19,Ice,false,0,.51f,ui.TouchUI?w*.178f:0);
+                    ui.Text(val,a+w*.448f,b,ui.TouchUI?36:31,Milk,true,1,0,ui.TouchUI?w*.26f:0);
                 }
                 Stat(0,T("首圈","LAP 1"),Timecode(p.FirstLap));
                 Stat(1,T("末圈","LAP 2"),Timecode(p.Finish-p.FirstLap));
@@ -254,12 +290,12 @@ namespace Tidebreak
             if(roomClosed)
             {
                 ui.Text(T("房主已关闭房间。","The host closed the room."),x+12,py+674,23,Ice,false,0,.35f,half-12);
-                Button(x+half+25,py+642,w-half-37,65,T("主菜单","HOME"),Mark.Home,Op.Home,true);
+                Button(x+half+25,py+642,w-half-37,ui.TouchUI?TouchRow:65,T("主菜单","HOME"),Mark.Home,Op.Home,true);
                 return;
             }
-            if(!race.Network) Button(x,py+642,half,65,again,toNext?Mark.Next:Mark.Replay,toNext?Op.Next:Op.Retry,true);
+            if(!race.Network) Button(x,py+642,half,ui.TouchUI?TouchRow:65,again,toNext?Mark.Next:Mark.Replay,toNext?Op.Next:Op.Retry,true);
             else ui.Text(again,x+17,py+677,23,Lime);
-            Button(x+half+25,py+642,w-half-37,65,race.Network?T("离开房间","LEAVE ROOM"):T("主菜单","HOME"),Mark.Home,race.Network?Op.Leave:Op.Home);
+            Button(x+half+25,py+642,w-half-37,ui.TouchUI?TouchRow:65,race.Network?T("离开房间","LEAVE ROOM"):T("主菜单","HOME"),Mark.Home,race.Network?Op.Leave:Op.Home);
         }
     }
 }

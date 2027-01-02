@@ -20,7 +20,9 @@ namespace Tidebreak.Tests
                 var safe=new Rect(left,bottom,width-left-right,height-bottom);
                 float scale=Mathf.Min(safe.width/1_260f,safe.height/900f);
                 float pad=Canvas2D.Padding(safe.width/scale);
-                var centre=new Vector2(safe.xMax-(pad+24)*scale,safe.yMax-62*scale);
+                bool tablet=height>=1_536;
+                ui.SetTouchLayout(true,tablet);
+                var centre=new Vector2(safe.xMax-(pad+ui.TapSize*.5f)*scale,safe.yMax-70*scale);
                 var deck=new Deck(ui,new Preferences(),android:true);
                 var track=new Course(0);
                 ui.Begin(width,height,centre,true,safe);
@@ -28,7 +30,7 @@ namespace Tidebreak.Tests
                 deck.Home(track,0,"");
                 ui.End();
                 Assert.AreEqual(Op.Settings,deck.Command);
-                var radius=26*scale;
+                var radius=(tablet?32:41)*scale;
                 int edges=0;
                 var bounds=new Bounds(centre,Vector3.zero);
                 foreach(var vertex in ui.Batch.vertices)
@@ -46,8 +48,9 @@ namespace Tidebreak.Tests
                 if(!string.IsNullOrEmpty(samples))
                     GhostHudChecks.Preview(System.IO.Path.Combine(samples,$"home-{width}-{left}.png"),
                         ui.InkMaterial,ui.Batch,width,height);
-                var start=new Vector2(safe.xMin+(pad+120)*scale,safe.yMax-safe.height*.602f-38*scale);
+                var start=new Vector2(safe.xMin+(pad+120)*scale,safe.yMin+(tablet?268:302)*scale);
                 deck.Begin(Vector2.zero,false);
+                ui.SetTouchLayout(true,tablet);
                 ui.Begin(width,height,start,true,safe);
                 deck.Home(track,0,"");
                 ui.End();

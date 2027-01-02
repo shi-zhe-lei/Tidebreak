@@ -492,6 +492,65 @@ namespace Tidebreak.Tests
             }
         }
 
+        /// <summary>Drive the actual input loop with touch events, without calling menu commands directly.</summary>
+        [UnityTest]
+        public IEnumerator TouchPilotCanEquipStartChangeCameraAndPauseWhileDriving()
+        {
+            var settings=InputSystem.settings;
+            var oldEditor=settings.editorInputBehaviorInPlayMode;
+            var oldFocus=settings.backgroundBehavior;
+            settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            var screen=InputSystem.AddDevice<Touchscreen>();
+            try
+            {
+                bool tall=Screen.height>Screen.width;
+                float scale=tall?Mathf.Min(Screen.width/700f,Screen.height/1_000f):Mathf.Min(Screen.width/1_260f,Screen.height/900f);
+                float w=Screen.width/scale,h=Screen.height/scale,pad=Canvas2D.Padding(w);
+                void Finger(int id,Vector2 p,bool down)
+                {
+                    InputSystem.QueueStateEvent(screen,new TouchState {
+                        touchId=id,phase=down?UnityEngine.InputSystem.TouchPhase.Began:UnityEngine.InputSystem.TouchPhase.Ended,
+                        position=new Vector2(p.x,h-p.y)*scale
+                    });
+                }
+                IEnumerator Tap(int id,Vector2 p)
+                {
+                    Finger(id,p,true);yield return null;
+                    Finger(id,p,false);yield return null;
+                }
+
+                // Switch from desktop mouse to touch, then use the displayed control centres.
+                yield return Tap(1,new Vector2(w*.63f,139));
+                float block=tall?w-2*pad-16:Mathf.Min(568,w*.416f);
+                yield return Tap(2,new Vector2(pad+.75f*block,h-(tall?243:89)));
+                Assert.AreEqual(Page.Hangar,app.ScreenPage);
+                float line=h-(tall?150:42)-84;
+                yield return Tap(3,new Vector2(pad+Mathf.Min(w-2*pad,676)*.75f,line+42));
+                Assert.AreEqual(4,app.Options.Skin);
+                yield return Tap(4,new Vector2(tall?w*.5f:w-pad-138,h-77));
+                Assert.AreEqual(Page.Home,app.ScreenPage);
+                yield return Tap(5,new Vector2(pad+118,h-(tall?456:302)));
+                Assert.AreEqual(Page.Race,app.ScreenPage);
+                var layout=new TouchLayout(w,h,98);
+                int view=app.Options.View;
+                Finger(6,layout.Pedal,true);yield return null;
+                yield return Tap(7,layout.Camera);
+                Assert.AreEqual((view+1)%4,app.Options.View);
+                Assert.AreEqual(Page.Race,app.ScreenPage);
+                yield return Tap(8,layout.Pause);
+                Assert.AreEqual(Page.Pause,app.ScreenPage);
+                Finger(6,layout.Pedal,false);yield return null;
+                Assert.AreEqual(Page.Pause,app.ScreenPage);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(screen);
+                settings.backgroundBehavior=oldFocus;
+                settings.editorInputBehaviorInPlayMode=oldEditor;
+            }
+        }
+
         [UnityTest]
         public IEnumerator ARealMouseEdgeStartsOneHeatAndEscapeFreezesIt()
         {

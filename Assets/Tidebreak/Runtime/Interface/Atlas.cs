@@ -40,17 +40,17 @@ namespace Tidebreak
         /// <summary>Match each preview to its real spline. A cup always stays in the selected row.</summary>
         public void Atlas(Course[] tracks)
         {
-            Modal(T("航海图   /   06","CHART   /   06"),T("选择赛道","COURSE SELECT"),1_156,Tall?946:778);
+            Modal(T("航海图   /   06","CHART   /   06"),T("选择赛道","COURSE SELECT"),ui.TouchUI?1_375:1_156,Tall?946:ui.TouchUI?832:778);
             float left=px+43,gap=15,span=panelW-86;
-            float w=Tall?span:(span-gap*2)/3,h=Tall?99:224;
+            float w=Tall?span:(span-gap*2)/3,h=Tall?99:ui.TouchUI?243:224;
             for(int row=0;row<2;row++)
             {
-                float top=py+184+row*(Tall?373:282);
+                float top=py+184+row*(Tall?373:ui.TouchUI?304:282);
                 int first=row*CourseSpec.CupSize;
                 int distance=0;
                 for(int j=0;j<3;j++) distance+=Race.Laps*tracks[first+j].Length;
-                ui.Text(CupName(first),left,top,En?23:20,Lime,En,0,1.4f);
-                ui.Text(T("三站    /    ","3 RACES    /    ")+$"{distance*.001f:F2} KM",left+span,top,17,Ice,false,1,1.1f);
+                ui.Text(CupName(first),left,top,ui.TouchUI?25:En?23:20,Lime,En,0,1.4f);
+                ui.Text(T("三站    /    ","3 RACES    /    ")+$"{distance*.001f:F2} KM",left+span,top,ui.TouchUI?21:17,Ice,false,1,1.1f);
                 for(int j=0;j<3;j++)
                 {
                     int id=first+j;
@@ -71,9 +71,9 @@ namespace Tidebreak
                     float label=Tall?x+photo+11:x+17;
                     float available=x+w-label-(Tall?134:121);
                     float baseline=y+h-(Tall?63:60);
-                    ui.Text(T(track.Spec.Chinese,track.Spec.English.ToUpperInvariant()),label,baseline,En?32:26,Milk,En,0,.75f,available,.04f);
+                    ui.Text(T(track.Spec.Chinese,track.Spec.English.ToUpperInvariant()),label,baseline,ui.TouchUI?32:En?32:26,Milk,En,0,.75f,available,.04f);
                     string details=$"{track.Length*.001f:F3} KM   /   "+track.Lines.Length+T(" 处挑战"," MARKS");
-                    ui.Text(details,label,baseline+34,17,Ice,false,0,.7f,available);
+                    ui.Text(details,label,baseline+34,ui.TouchUI?21:17,Ice,false,0,.7f,available);
                     float mx=x+w-(Tall?64:60),my=y+h-(Tall?50:55);
                     if(!Tall) ui.Shade(mx,my,77,75,A(Ink,203));
                     RouteMap(track,null,mx,my,Tall?85:90,selected?Lime:Milk);
@@ -81,7 +81,7 @@ namespace Tidebreak
                 }
             }
             if(!Tall)
-                ui.Text(android?T("点击赛道即可选择","TAP A COURSE TO SELECT"):T("点击赛道即可选择，方向键移动，回车确认","SELECT A CARD   /   ARROWS TO MOVE   /   ENTER TO SELECT"),M,py+750,16,Soft,false,.5f,1.1f);
+                ui.Text(ui.TouchUI || android?T("点击赛道即可选择","TAP A COURSE TO SELECT"):T("点击赛道即可选择，方向键移动，回车确认","SELECT A CARD   /   ARROWS TO MOVE   /   ENTER TO SELECT"),M,py+(ui.TouchUI?795:750),ui.TouchUI?22:16,Soft,false,.5f,1.1f);
         }
     }
 }

@@ -22,20 +22,26 @@ namespace Tidebreak
             bool mine=slot==local,bot=grid.Cpu(slot),occupied=grid.Occupied(slot);
             bool edit=host && slot!=0, active=moving==slot;
             bool swap=MovingSeat && edit;
-            bool hot=edit && ui.Hot(x,y,w,55);
-            var bg=mine?Lime:active?color:hot?C(0x245476):occupied?C(0x143653):C(0x0d263e);
-            var ink=mine || active?Ink:Milk;
-            ui.Rect(x,y,w,55,bg,4);
-            if(!mine && !active) ui.Rect(x,y,3,55,occupied?color:A(color,83),4);
+            bool touch=ui.TouchUI;
+            float h=touch?ui.TapSize:55,mid=y+h*.5f;
+            bool hot=edit && ui.ExactHot(x,y,w,h);
+            var ink=mine?Lime:active?color:Milk;
+            if(mine || active || hot)
+            {
+                var accent=mine || hot?Lime:color;
+                ui.Fade(x,y,w,h,A(accent,41),A(accent,0));
+                ui.Rect(x,mid-h*.27f,4,h*.54f,accent,3);
+            }
+            if(slot%2==0) ui.Fade(x+9,y+h+4,w-18,2,A(color,68),A(color,8));
             if(!occupied && !swap)
             {
                 if(host)
                 {
-                    ui.Rect(x+17,y+26,14,2,hot?Lime:color);
-                    ui.Rect(x+23,y+20,2,14,hot?Lime:color);
-                    ui.Text(T("添加电脑","ADD AI"),x+44,y+27,19,hot?Milk:Ice,false,0,.6f,w-54);
+                    ui.Rect(x+17,mid-(touch?2:1),touch?22:14,touch?4:2,hot?Lime:color);
+                    ui.Rect(x+(touch?26:23),mid-(touch?11:7),touch?4:2,touch?22:14,hot?Lime:color);
+                    ui.Text(T("添加电脑","ADD AI"),x+(touch?51:44),mid,touch?25:19,hot?Milk:Ice,touch && En,0,.6f,w-(touch?62:54));
                 }
-                else ui.Text(T("空位","OPEN"),x+w*.5f,y+27,18,A(Ice,137),false,.5f,1);
+                else ui.Text(T("空位","OPEN"),x+w*.5f,mid,touch?24:18,A(Ice,touch?191:137),touch && En,.5f,1);
             }
             else
             {
@@ -44,10 +50,10 @@ namespace Tidebreak
                     mine?slot==0?T("房主 · 你","YOU · HOST"):T("你","YOU"):
                     slot==0?T("房主","HOST"):host?bot?T("移除","REMOVE"):T("换位","MOVE"):
                     bot?T("电脑","BOT"):T("玩家","PILOT");
-                ui.Text(id,x+15,y+27,29,ink,true,0,.6f,w*.34f);
-                ui.Text(role,x+w-13,y+27,18,mine||active?Ink:swap||hot?Lime:bot?color:Ice,false,1,.45f,w*.54f);
+                ui.Text(id,x+15,mid,touch?35:29,ink,true,0,.6f,w*.34f);
+                ui.Text(role,x+w-13,mid,touch?25:18,mine||active?ink:swap||hot?Lime:bot?color:Ice,touch && En,1,.45f,w*.54f);
             }
-            if(!edit || !interactive || !ui.Click(x,y,w,55)) return;
+            if(!edit || !interactive || !ui.ExactClick(x,y,w,h)) return;
             if(swap)
             {
                 if(!active) Choose(Op.MoveSeat,moving*6+slot);
@@ -67,26 +73,27 @@ namespace Tidebreak
                 bool pending=entries==1 || entries==2;
                 string state=pending?T("缺 1 艘","NEEDS 1"):entries==0?T("未组队","OPEN"):
                     (grid.Bots>>first&3)==3?T("电脑队","AI PAIR"):T("已就绪","READY");
-                ui.Rect(x,y,w,39,A(color,22),4);
-                ui.Rect(x+4,y,w,2,color);
-                ui.Text(CrewLetter(column)+T(" 队"," TEAM"),x+14,y+20,20,color,false,0,.95f,w*.42f);
-                ui.Text(state,x+w-11,y+20,16,pending?C(0xffc179):entries==0?Soft:color,false,1,.65f,w*.47f);
+                ui.Fade(x+9,y+41,w-18,2,A(color,165),A(color,29));
+                ui.Text(CrewLetter(column)+T(" 队"," TEAM"),x+14,y+20,ui.TouchUI?23:20,color,ui.TouchUI && En,0,.95f,w*.42f);
+                ui.Text(state,x+w-11,y+20,ui.TouchUI?21:16,pending?C(0xffc179):entries==0?Soft:color,false,1,.65f,w*.47f);
             }
             else
             {
-                ui.Rect(x+4,y+17,w,2,A(Ice,74));
-                ui.Text("0"+(first+1)+"    /    0"+(first+2),x+10,y+32,14,Soft,true,0,1.8f);
+                ui.Text("0"+(first+1)+"    /    0"+(first+2),x+10,y+25,ui.TouchUI?19:14,Soft,true,0,1.8f);
+                ui.Fade(x+113,y+24,w-124,2,A(Ice,77),A(Ice,0));
             }
             SlotCard(grid,first,local,host,interactive,x,y+47,w,color);
-            SlotCard(grid,first+1,local,host,interactive,x,y+110,w,color);
+            SlotCard(grid,first+1,local,host,interactive,x,y+(ui.TouchUI?57+ui.TapSize:110),w,color);
         }
 
         void CrewAction(string label,float x,float y,float w,bool active,Op action)
         {
-            bool hot=active && ui.Hot(x,y,w,50);
-            ui.Rect(x,y,w,50,hot?Over:active?C(0x143751):C(0x0c263b),4);
-            ui.Text(label,x+w*.5f,y+25,20,active?hot?Lime:Milk:A(Ice,99),false,.5f,.6f,w-19);
-            if(active && ui.Click(x,y,w,50)) Choose(action);
+            float h=ui.TouchUI?ui.TapSize:50;
+            bool hot=active && ui.ExactHot(x,y,w,h);
+            if(hot) ui.Shade(x+w*.5f,y+h*.5f,w*.55f,h*.68f,A(Sky,56));
+            if(action==Op.ClearBots) ui.Line(P(x-1,y+h*.26f),P(x-10,y+h*.74f),2,A(Ice,69));
+            ui.Text(label,x+w*.5f,y+h*.5f,ui.TouchUI?25:20,active?hot?Lime:Sky:A(Ice,99),ui.TouchUI && En,.5f,.6f,w-19);
+            if(active && ui.ExactClick(x,y,w,h)) Choose(action);
         }
 
         void BotControls(SeatGrid grid,bool host,bool pair,bool interactive,int skill,float x,float y,float w)
@@ -94,16 +101,25 @@ namespace Tidebreak
             string name=skill switch {0=>T("新秀","ROOKIE"),2=>T("高手","EXPERT"),_=>T("标准","SPORT")};
             if(!host)
             {
-                ui.Text(T("等待房主开始","WAITING FOR HOST"),x,y+25,22,Lime,false,0,.6f,w*.48f);
-                if(grid.Bots!=0) ui.Text(T("电脑难度   /   ","AI SKILL   /   ")+name,x+w,y+25,20,Ice,false,1,.55f,w*.47f);
+                ui.Text(T("等待房主开始","WAITING FOR HOST"),x,y+(ui.TouchUI?ui.TapSize*.5f:25),ui.TouchUI?27:22,Lime,false,0,.6f,w*.48f);
+                if(grid.Bots!=0) ui.Text(T("电脑难度   /   ","AI SKILL   /   ")+name,x+w,y+(ui.TouchUI?ui.TapSize*.5f:25),ui.TouchUI?24:20,Ice,false,1,.55f,w*.47f);
                 return;
             }
             bool fill=pair && grid.Missing!=0;
-            float u=w*.245f;
+            float u=ui.TouchUI?Min(w*.245f,(w-2*ui.TapSize-141)*.5f):w*.245f;
             bool allow=interactive && !MovingSeat;
             CrewAction(fill?T("补齐队友","PAIR UP"):T("电脑补满","FILL WITH AI"),x,y,u,allow && grid.Count<6,Op.FillBots);
             CrewAction(T("清空电脑","CLEAR AI"),x+u+11,y,u,allow && grid.BotCount>0,Op.ClearBots);
             float left=x+u*2+35, span=x+w-left;
+            if(ui.TouchUI)
+            {
+                float b=ui.TapSize;
+                LanArrow(left,y,b,-1,Op.BotSkill,-1,allow);
+                LanArrow(x+w-b,y,b,1,Op.BotSkill,1,allow);
+                ui.Text(T("电脑难度","AI SKILL"),left+span*.5f,y+b*.29f,20,Ice,En,.5f,.3f,span-2*b-10);
+                ui.Text(name,left+span*.5f,y+b*.71f,26,allow?Lime:Soft,En,.5f,.4f,span-2*b-10);
+                return;
+            }
             ui.Text(T("电脑难度","AI SKILL"),left,y+25,19,Ice,false,0,.4f,span*.36f);
             float mid=left+span*.70f;
             ui.Text(name,mid,y+25,20,allow?Lime:Soft,false,.5f,.6f,span*.32f);
@@ -134,6 +150,85 @@ namespace Tidebreak
             return T("点空位加电脑，点电脑移除。选中玩家后可换位。","Tap an open slot to add AI, a bot to remove it, or a pilot to move them.");
         }
 
+        /// <summary>Keep the physical seat grid, its AI controls and the start action in separate touch rows.</summary>
+        void TouchLobby(Course track,bool host,bool pair,SeatGrid grid,bool stable,int local,int skill,
+            string url,string problem,bool hasWeb,int ping,bool privateRoom,bool failed,bool challenges,
+            bool share,bool streaming)
+        {
+            float b=ui.TapSize,pad=W<840?26:42;
+            Modal("LAN    /    "+T(track.Spec.Chinese,track.Spec.English.ToUpperInvariant()),
+                pair?T("双艇组队","TEAM PAIRS"):T("竞速对战","VERSUS"),1_236,388+5*b);
+            float x=px+pad,w=panelW-2*pad,right=x+w;
+            bool ready=grid.Ready(pair);
+            string pilots=(grid.Count-grid.BotCount)+T(" 真人   ·   "," PILOTS   ·   ")+grid.BotCount+T(" 电脑"," AI");
+            string rule=pair?T("同队相隔 4 秒内过门，目标 ","Cross together within 4 s. Target  ")+(6+track.Id*2)+T(" 次"," links"):
+                T("两圈竞速，最先冲线获胜","Two laps. First across the line wins.");
+            float countWidth=Min(w*.30f,267);
+            ui.Text(rule,x,py+178,ui.Tablet?23:26,Milk,false,0,.38f,w-countWidth-16);
+            ui.Text(pilots,right,py+178,23,Sky,En,1,.48f,countWidth);
+            string subtitle=pair?T("达标队按完赛时间排名，其余按同步数排名。","Qualified pairs rank by time, others by links."):
+                T("最多六艘，开赛后锁定阵容。","Up to six boats. The grid locks at the start.");
+            string venue=track.Challenges.Length==0?"":challenges?VenueName(track.Id):T("特色关闭","EVENTS OFF");
+            if(challenges && options.ChallengesOff) venue+=T(" · 本机隐藏"," · HIDDEN HERE");
+            float badge=venue==""?0:Min(w*.29f,250);
+            ui.Text(subtitle,x,py+210,21,Ice,false,0,.27f,w-badge-11);
+            if(badge>0) ui.Text(venue,right,py+210,20,challenges?VenueInk(track.Id):Soft,En,1,.42f,badge);
+
+            float cell=(w-30)/3;
+            for(int i=0;i<3;i++) CrewColumn(grid,i,local,pair,host,stable,x+i*(cell+15),py+230,cell);
+            float controls=py+300+2*b,invite=py+349+3*b,buttons=py+363+4*b;
+            ui.Fade(x,controls-6,w,2,A(Ice,79),A(Ice,20));
+            BotControls(grid,host,pair,stable,skill,x,controls,w);
+            string note=Explain(problem);
+            if(note=="" && host && failed && grid.Count<6) note=T("无法公布房间，请分享邀请地址。","Room unlisted. Share the invite.");
+            if(note=="" && host && url.Contains("127.0.0.1")) note=NetworkHint(true);
+            if(note=="" && host && grid.Count==6 && grid.BotCount>0) note=T("移除电脑可给朋友留位。","Remove an AI to make room for a friend.");
+            if(MovingSeat || string.IsNullOrEmpty(note))
+                note=host && ready && !MovingSeat?T("点空位加电脑，点电脑移除，点玩家换位。","Tap a slot to add AI, a bot to remove or a pilot to move."):Help(grid,host,pair);
+            ui.Text(note,x,controls+b+25,ui.Tablet?21:24,MovingSeat || !ready || problem!=""?Lime:Ice,false,0,.26f,w);
+
+            if(host)
+            {
+                bool hot=ui.ExactHot(x,invite,w,b);
+                ui.Fade(x,invite-2,w,2,A(Ice,75),A(Ice,18));
+                string label=grid.Count==6?T("已满员","FULL"):privateRoom?T("仅邀请","INVITE ONLY"):
+                    failed?T("搜索不可用","UNLISTED"):url.Contains("127.0.0.1")?T("仅本机","THIS DEVICE"):T("同网可见","VISIBLE ON LAN");
+                string format=hasWeb?T("浏览器可加入","BROWSER READY"):T("在游戏中加入","JOIN IN GAME");
+                ui.Text(label+"   /   "+format,x+16,invite+b*.27f,21,Sky,En,0,.43f,w-204);
+                ui.Text(url,x+16,invite+b*.70f,ui.Tablet?24:28,Milk,false,0,.18f,w-204);
+                var tint=hot || problem=="copied"?Lime:Sky;
+                marks.Draw(Mark.Pin,right-146,invite+b*.5f,31,tint);
+                ui.Text(problem=="copied"?T("已复制","COPIED"):T("复制","COPY"),right-71,invite+b*.5f,26,tint,En,.5f,.5f,104);
+                if(ui.ExactClick(x,invite,w,b)) Choose(Op.Copy);
+            }
+            else
+            {
+                string id="P"+(local+1);
+                ui.Fade(x,invite-2,w,2,A(Ice,75),A(Ice,18));
+                string who=pair?T("你的队伍   /   ","YOUR CREW   /   ")+CrewLetter(local/2)+"     "+id:
+                    T("你的席位   /   ","YOUR SLOT   /   ")+id;
+                ui.Text(who,x+20,invite+b*.5f,28,Milk,false,0,.7f,w-220);
+                ui.Text("RTT   /   "+ping+" ms",right-20,invite+b*.5f,23,Ice,false,1,.3f,158);
+            }
+            ReadyToLaunch=stable && host && ready && !MovingSeat;
+            float first=share?w*.42f:(w-44)*.54f;
+            if(ReadyToLaunch)
+                Button(x,buttons,first,b,T("出发","START"),Mark.Race,Op.BeginRoom,true);
+            else
+            {
+                string why=!host?T("等待房主","WAITING FOR HOST"):MovingSeat?T("请选择位置","CHOOSE SLOT"):
+                    ready?T("正在更新","UPDATING"):pair?T("请补齐队伍","PAIR UP FIRST"):T("等待船员","NEED A PILOT");
+                ui.Text(why,x+first*.5f,buttons+b*.5f,26,Soft,En,.5f,.65f,first-28);
+            }
+            if(share)
+            {
+                float mid=w*.30f;
+                Button(x+first+23,buttons,mid,b,WatchLabel(streaming,true),Mark.Pin,Op.WatchOpen);
+                Button(x+first+mid+46,buttons,w-first-mid-62,b,T("离开","LEAVE"),Mark.Back,Op.Leave);
+            }
+            else Button(x+first+27,buttons,w-first-44,b,T("离开房间","LEAVE"),Mark.Back,Op.Leave);
+        }
+
         /// <summary>Stable three-column grid. Avoid a stale action if a guest joins or leaves under the cursor.</summary>
         public void Lobby(Course track,bool host,bool pair,SeatGrid grid,int seat,int skill,string url,string problem,
             bool hasWeb,int ping,bool privateRoom=false,bool failed=false,bool challenges=false,bool share=false,bool streaming=false)
@@ -142,6 +237,12 @@ namespace Tidebreak
             if(!stable || !host) CancelMove();
             lastGrid=grid;
             int local=grid.Slot(seat);
+            if(ui.TouchUI)
+            {
+                TouchLobby(track,host,pair,grid,stable,local,skill,url,problem,hasWeb,ping,privateRoom,failed,
+                    challenges,share,streaming);
+                return;
+            }
             bool ready=grid.Ready(pair);
             Modal("LAN    /    "+T(track.Spec.Chinese,track.Spec.English.ToUpperInvariant()),
                 pair?T("双艇组队","TEAM PAIRS"):T("竞速对战","VERSUS"),1_030,852);

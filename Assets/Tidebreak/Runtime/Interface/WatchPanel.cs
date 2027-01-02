@@ -19,20 +19,23 @@ namespace Tidebreak
         /// <summary>Only the two arrows have actions. Neither the live picture nor the label steers a boat.</summary>
         void WatchPicker(float x,float y,float width,string label,string value,Color32 color,Op op,bool enabled)
         {
-            ui.Rect(x,y-44,width,88,C(0x041831,225));
-            ui.Rect(x,y-44,width,3,color);
-            float middle=x+width*.5f,button=Min(84,width*.23f);
-            float fit=width-2*button-9;
-            ui.Text(label,middle,y-17,18,Ice,En,.5f,.75f,fit);
-            ui.Text(value,middle,y+16,En?32:26,Milk,En,.5f,.75f,fit);
+            bool touch=ui.TouchUI;
+            float h=touch?ui.TapSize+12:88,top=y-h*.5f;
+            ui.Shade(x+width*.5f,y,width*.62f,h*.81f,C(0x02142a,158));
+            ui.Fade(x,top,width*.5f,2,A(color,0),A(color,153));
+            ui.Fade(x+width*.5f,top,width*.5f,2,A(color,153),A(color,0));
+            float middle=x+width*.5f,button=touch?ui.TapSize:Min(84,width*.23f);
+            float fit=width-(enabled?2*button:0)-12;
+            ui.Text(label,middle,y-h*.19f,touch?22:18,Ice,En,.5f,.75f,fit);
+            ui.Text(value,middle,y+h*.19f,touch?En?36:30:En?32:26,Milk,En,.5f,.75f,fit);
             if(!enabled) return;
             for(int d=-1;d<=1;d+=2)
             {
                 float left=d<0?x:x+width-button;
-                bool hot=ui.Hot(left,y-44,button,88);
-                ui.Rect(left,y-41,button,85,hot?Lime:A(color,27));
-                ui.Chevron(left+button*.5f,y+1,24,d,hot?Ink:color,4);
-                if(ui.Click(left,y-44,button,88)) Choose(op,d);
+                bool hot=ui.ExactHot(left,top,button,h);
+                if(hot) ui.Shade(left+button*.5f,y,button*.58f,h*.52f,A(color,55));
+                ui.Chevron(left+button*.5f,y+1,touch?29:24,d,hot?Lime:color,4);
+                if(ui.ExactClick(left,top,button,h)) Choose(op,d);
             }
         }
 
@@ -42,11 +45,13 @@ namespace Tidebreak
             var boat=race.Pilots[Clamp(pilot,0,race.Pilots.Length-1)];
             var livery=Livery.All[boat.Skin];
             bool pair=race.Mode==Mode.Relay,finished=race.Finished,stack=W<1_160;
+            bool touch=ui.TouchUI;
             int total=race.Pilots.Length;
             float edge=Min(Pad,72),right=W-edge,span=right-edge;
             ui.Fade(0,0,W,225,C(0x011127,251),A(Ink,0),true);
             ui.Fade(0,0,W,173,C(0x03122c,160),A(Ink,0),true);
-            ui.Fade(0,H-323,W,323,A(Ink,0),C(0x02142a,245),true);
+            float shade=touch && stack?460:323;
+            ui.Fade(0,H-shade,W,shade,A(Ink,0),C(0x02142a,245),true);
             ui.Fade(0,H-233,W,233,A(Ink,0),C(0x02142a,181),true);
 
             string state=stalled?T("重连中","RETRY"):finished?T("已结束","FINAL"):
@@ -56,14 +61,16 @@ namespace Tidebreak
             ui.Dot(edge+19,56,5,Ink);
             ui.Text(state,edge+66,56,En?25:21,Ink,En,.5f,1,70);
             ui.Text(T(race.Track.Spec.Chinese,race.Track.Spec.English),edge+137,56,En?34:30,Milk,En,
-                0,.7f,span-436);
-            ui.Text(Timecode(boat.Finish>0?boat.Finish:race.Time),right-88,56,42,Milk,true,1,.45f,204);
-            IconButton(right-31,56,Mark.Close,Op.Back,64);
+                0,.7f,span-(touch?459:436));
+            float close=touch?ui.TapSize:64;
+            ui.Text(Timecode(boat.Finish>0?boat.Finish:race.Time),right-close-(touch?16:24),56,
+                touch && stack?36:42,Milk,true,1,.45f,touch?192:204);
+            IconButton(right-close*.5f,56,Mark.Close,Op.Back,close);
 
             ui.Text(T("名次","POS")+"   "+boat.Place+" / "+total,edge,117,26,Lime,En,0,.48f,134);
             ui.Text(T("圈数","LAP")+"   "+boat.Lap+" / "+race.LapCount,edge+165,117,24,Milk,En,0,.55f,123);
             string net=ping<0?"":ping+" ms";
-            ui.Text(net,right,117,21,stalled?Ember:Ice,false,1,.35f,97);
+            ui.Text(net,right,touch?127:117,touch?23:21,stalled?Ember:Ice,false,1,.35f,97);
             float start=edge+316,length=span-440;
             ui.Rect(start,114,length,6,A(Ice,72));
             ui.Rect(start,114,length*Clamp01(boat.S/race.Total),6,Lime);
@@ -83,9 +90,12 @@ namespace Tidebreak
                 else if(boat.Finish>0) Banner(T("已冲线，等待其他赛艇","FINISHED    /    WAITING FOR OTHER BOATS"),H*.27f,Lime);
             }
 
-            float w=Min(span,1_116),x=M-w*.5f,y=H-87;
-            float cell=(w-(stack?14:240))*.5f;
-            float speedY=y-99;
+            // In portrait each selector gets its own row. Keep the arrows outside the live image.
+            float bar=touch?ui.TapSize+12:88,w=Min(span,touch?1_424:1_116),x=M-w*.5f;
+            float y=touch?H-25-bar*.5f:H-87;
+            float cell=touch && stack?w:(w-(stack?14:touch?268:240))*.5f;
+            float pilotY=touch && stack?y-bar-13:y;
+            float speedY=touch?pilotY-(stack?bar+13:bar*.5f+53):y-99;
             float digits=ui.Text(RoundToInt(boat.V*3.6f).ToString("000"),x,speedY,57,Milk,true,0,.5f,112,.065f);
             ui.Text("KM/H",x+digits+9,speedY+6,22,Sky,true,0,.55f,61);
             string detail=pair?PairLabel(race,boat.Id)+T("   同步门 ","   LINKS ")+
@@ -94,21 +104,22 @@ namespace Tidebreak
             ui.Text(detail,stack?x+191:x+w,speedY,25,pair?CrewInk(race.Grid.Team(boat.Id)):Milk,
                 En,stack?0:1,.6f,stack?w-411:340);
             string paint=T(livery.Chinese,livery.English);
-            WatchPicker(x,y,cell,paint,WatchName(race,boat)+"    #"+Index(livery.Number),
+            WatchPicker(x,pilotY,cell,paint,WatchName(race,boat)+"    #"+Index(livery.Number),
                 Color32.Lerp(C(livery.Body),Milk,.36f),Op.WatchPilot,total>1);
             WatchPicker(x+w-cell,y,cell,T("机位  ","CAM  ")+Index(view+1)+" / 06",WatchLens(view),Sky,Op.WatchView,true);
             if(total>1)
             {
-                float left=stack?x+w-190:M-101,top=stack?y-131:y-44;
-                float bw=stack?190:202,bh=stack?65:88;
-                bool hot=ui.Hot(left,top,bw,bh);
-                ui.Rect(left,top,bw,bh,autoLead?Lime:hot?Over:Panel);
-                var ink=autoLead?Ink:Milk;
+                float bw=touch?stack?202:226:stack?190:202,bh=touch?bar:stack?65:88;
+                float left=stack?x+w-bw:M-bw*.5f;
+                float top=touch?(stack?speedY:y)-bh*.5f:stack?y-131:y-44;
+                bool hot=ui.ExactHot(left,top,bw,bh);
+                var ink=autoLead?Lime:hot?Sky:Milk;
+                ui.Shade(left+bw*.5f,top+bh*.5f,bw*.75f,bh*.76f,autoLead?A(Lime,37):A(Ink,206));
                 marks.Draw(Mark.Cup,left+30,top+bh*.5f,27,ink);
                 ui.Text(autoLead?T("跟随中","FOLLOWING"):T("跟随头名","FOLLOW FIRST"),
-                    left+55,top+bh*.5f,22,ink,En,0,.53f,bw-68);
-                if(ui.Click(left,top,bw,bh)) Choose(Op.WatchLead);
-                if(!stack && Application.platform!=RuntimePlatform.WebGLPlayer)
+                    left+55,top+bh*.5f,touch?26:22,ink,En,0,.53f,bw-68);
+                if(ui.ExactClick(left,top,bw,bh)) Choose(Op.WatchLead);
+                if(!touch && !stack && Application.platform!=RuntimePlatform.WebGLPlayer)
                     ui.Text(T("← →  换艇     /     ↑ ↓  机位     /     TAB  跟随头名","← →  BOAT     /     ↑ ↓  CAMERA     /     TAB  FOLLOW FIRST"),
                         M,H-21,17,Ice,En,.5f,.93f,span);
             }
@@ -120,7 +131,7 @@ namespace Tidebreak
             bool teams=race.Mode==Mode.Relay;
             int rows=teams?race.TeamCount:race.Order.Length;
             float width=Min(362,W*.46f),y=193;
-            ui.Rect(x,y-25,width,59+rows*43,C(0x041831,210));
+            ui.Fade(x,y-25,width,59+rows*43,C(0x041831,223),C(0x041831,139));
             ui.Rect(x,y-25,5,46,Lime);
             ui.Text(teams?T("队伍排名","TEAM RESULTS"):T("冲线顺序","FINISH ORDER"),x+17,y,20,Lime,En,0,.8f,width-32);
             for(int i=0;i<rows;i++)
@@ -132,7 +143,7 @@ namespace Tidebreak
                     WatchName(race,pilot)+"   #"+Index(Livery.All[pilot.Skin].Number);
                 float ry=y+place*43;
                 bool selected=teams?i==race.TeamOf(target.Id):target.Id==pilot.Id;
-                if(selected) ui.Rect(x,ry-20,width,40,A(Lime,44));
+                if(selected) ui.Fade(x,ry-20,width,40,A(Lime,62),A(Lime,0));
                 ui.Text(Index(place),x+14,ry,22,selected?Lime:Ice,true);
                 ui.Text(name,x+53,ry,20,teams?CrewInk(race.Grid.Team(pilot.Id)):Milk,En,0,.4f,width-193);
                 ui.Text(finish>0?Timecode(finish):"—",x+width-14,ry,22,selected?Lime:Milk,true,1,.4f,117);
@@ -156,7 +167,7 @@ namespace Tidebreak
             if(ping>=0) ui.Text(ping+" ms",x+width,y+459,22,Ice,false,1,.6f,109);
             ui.Text(T("观战不占参赛席位，比赛开始后将自动切入。","The feed opens at the start. Watching takes no race seat."),
                 x,y+520,23,Milk,false,0,.4f,width);
-            Button(x,y+594,width-12,64,T("退出观战","LEAVE SPECTATOR MODE"),Mark.Back,Op.Back);
+            Button(x,y+594,width-(ui.TouchUI?19:12),ui.TouchUI?ui.TapSize:64,T("退出观战","LEAVE SPECTATOR MODE"),Mark.Back,Op.Back);
         }
 
         /// <summary>Closing this sheet leaves the feed running. Only the explicit stop action ends it.</summary>

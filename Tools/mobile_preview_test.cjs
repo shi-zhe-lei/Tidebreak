@@ -30,12 +30,32 @@ const doc={
  }
 };
 const api={};
+const navigator={userAgent:'AppleWebKit',platform:'MacIntel',maxTouchPoints:5};
+const window={innerWidth:1024,innerHeight:768};
 vm.runInNewContext(fs.readFileSync(file,'utf8'),{
- Module:moduleState,document:doc,LibraryManager:{library:api},mergeInto:Object.assign,UTF8ToString:s=>s,AbortController,atob,
+ navigator,window,Module:moduleState,document:doc,LibraryManager:{library:api},mergeInto:Object.assign,UTF8ToString:s=>s,AbortController,atob,
  console:{warn:s=>warnings.push(s)},
  setTimeout:(f,ms)=>{assert.equal(ms,3000);timers.set(++timeoutId,f);return timeoutId},clearTimeout:id=>timers.delete(id),
  fetch:(url,options)=>new Promise((resolve,reject)=>{requests.push({url,options,resolve,reject})})
 });
+// iPad desktop identity, multitasking, desktop Safari, Android and pointer-only discovery.
+assert.equal(api.TideTouchClass(),2);
+window.innerWidth=478;
+assert.equal(api.TideTouchClass(),1);
+navigator.maxTouchPoints=0;
+assert.equal(api.TideTouchClass(),0);
+navigator.platform='Linux';
+navigator.userAgent='Android';
+assert.equal(api.TideTouchClass(),1);
+window.innerWidth=1280;
+assert.equal(api.TideTouchClass(),2);
+navigator.userAgent='Firefox';
+window.matchMedia=()=>({matches:true});
+navigator.maxTouchPoints=5;
+assert.equal(api.TideTouchClass(),2);
+navigator.userAgent='iPhone';
+window.innerHeight=375;
+assert.equal(api.TideTouchClass(),1);
 const id='0123456789abcdef'.repeat(2),other='f'.repeat(32),tick=api.TideMobileFrame,stop=api.TideMobileStop;
 const jpg=(bytes=sample)=>new Blob([bytes],{type:'image/jpeg'});
 const timeout=()=>{assert.equal(timers.size,1);timers.values().next().value()};

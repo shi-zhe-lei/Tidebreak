@@ -15,6 +15,10 @@ To regenerate the [marker samples](../../../Media/Bearings.png), set `TIDEBREAK_
 
 ## Verification for 1.13.0
 
+**Touch revision**　Unity 6000.6.3f1 on Windows passed 632 EditMode and 47 PlayMode tests. The [layout checks](EditMode/TouchMenuChecks.cs) draw 19 screens for each of seven phone, tablet and narrow-window sizes. They check mesh bounds, adjacent targets, hangar selection and replay seeking. The [scene test](PlayMode/FlowChecks.cs) injects touch events to open the hangar, select a colour, start a race, then change view and pause while holding the throttle. Separate tests cover settings, crews, pairing, spectators and short taps.
+
+Set `TIDEBREAK_TOUCH_SAMPLES` to an output directory and run EditMode with graphics enabled to save comparisons. Desktop captures and simulated touches cannot confirm physical rotation, thumb comfort or mobile browser compositing. Device checks remain for both Android landscape orientations, cutout insets, mobile browser taps and iPad split view.
+
 **Android landscape revision**　584 EditMode tests passed on Windows. Four new layout cases cover 2400 × 1080 with cutouts on either side, 1920 × 1080 and 2048 × 1536. They check the settings circle in the rendered mesh and hits on Settings and Start Race. All 46 PlayMode tests also passed. The final APK requests `sensorLandscape` and the build log confirms Vulkan pre-rotation is disabled. The first APK failed the new orientation check and the revised one passed. Physical rotation and display output on the affected phone remain unverified.
 
 Unity 6000.6.3f1 on Windows passed all 580 [EditMode](EditMode) and 46 [PlayMode](PlayMode) tests. Coverage includes all five Android presets, settings migration, touch safe areas, room versions, phone pairing and spectating. See [SprayImpactChecks](EditMode/SprayImpactChecks.cs) for impact coverage.

@@ -4,7 +4,9 @@
 
 ## 构建 Android ARM64
 
-Android 构建编号以游戏版本编号乘 10 再加一位 APK 修订号，1.13.0 第 2 版为 `10130002`。横屏采用 `sensorLandscape`。关闭 Vulkan 预旋转，让系统合成器统一处理方向。自绘界面直接输出裁剪空间坐标，保留对 Unity 预旋转目标的条件处理。触点和安全区都使用屏幕原始坐标。
+桌面构建可用 `-batchmode -screen-fullscreen 0 -screen-width 1600 -screen-height 720 -tidecapture captures/phone -tidetouch phone` 在实际场景上检查触屏菜单。平板改用 `-screen-width 1280 -screen-height 960 -tidecapture captures/tablet -tidetouch tablet`。这只选择触控布局，仍用桌面图形接口。安卓横屏翻转、挖孔遮挡和手感需要在设备上复核。
+
+Android 构建编号以游戏版本编号乘 10 再加一位 APK 修订号，1.13.0 第 3 版为 `10130003`。横屏采用 `sensorLandscape`。关闭 Vulkan 预旋转，让系统合成器统一处理方向。自绘界面直接输出裁剪空间坐标，保留对 Unity 预旋转目标的条件处理。触点和安全区都使用屏幕原始坐标。
 
 可运行 `python Tools/android.py --check <apk> --aapt <aapt路径>` 检查最终安装包的活动方向。使用 Android SDK 构建工具中的 `aapt`。
 

@@ -18,26 +18,43 @@ namespace Tidebreak
         void GhostSwitch(float x,float y,float w,Mode mode,RegattaRun game=null)
         {
             bool enabled=options.ShowGhost(mode);
-            bool hot=ui.Hot(x,y,w,56);
+            float height=ui.TouchUI?(ui.Tablet?70:84):56,centre=y+height*.5f;
+            bool hot=ui.Hot(x,y,w,height);
+            bool stacked=ui.TouchUI && w<575 && enabled && game?.Ghost!=null;
             var ink=enabled?Sky:Ice;
-            ui.Rect(x,y,w,56,hot?Over:C(0x11314a),6);
-            GhostIcon(ui,x+31,y+28,ink);
-            ui.Text(android?T("幽灵艇","GHOST"):T("幽灵艇  /  G","GHOST  /  G"),x+56,y+28,21,Milk,false,0,.65f,135);
+            if(ui.TouchUI)
+            {
+                if(hot) ui.Fade(x,y,w,height,A(Sky,38),A(Sky,0));
+                ui.Fade(x+5,y+height-2,w-10,Max(1/ui.Scale,1.8f),A(Ice,69),A(Ice,8));
+            }
+            else ui.Rect(x,y,w,height,hot?Over:C(0x11314a),6);
+            GhostIcon(ui,x+31,centre,ink);
+            ui.Text(ui.TouchUI || android?T("幽灵艇","GHOST"):T("幽灵艇  /  G","GHOST  /  G"),
+                x+56,centre-(stacked?14:0),ui.TouchUI?25:21,Milk,false,0,.65f,135);
             if(enabled && game?.Ghost!=null)
             {
                 string whose=game.DemoGhost?T("示范","DEMO"):T("个人","YOURS");
-                ui.Text(whose+"  "+Timecode(game.Ghost.Finish),x+209,y+28,18,Ice,false,0,.4f,w-373);
+                ui.Text(whose+"  "+Timecode(game.Ghost.Finish),x+(stacked?56:209),centre+(stacked?15:0),
+                    ui.TouchUI?21:18,Ice,false,0,.4f,w-(stacked?222:373));
             }
             else if(w>520)
             {
                 string tip=mode==Mode.TimeTrial?T("计时影像独立保存","Separate trial ghost"):
                     T("单场与杯赛共用影像","Shared by quick races and cups");
-                ui.Text(tip,x+211,y+28,18,Ice,false,0,.35f,w-372);
+                ui.Text(tip,x+211,centre,ui.TouchUI?21:18,Ice,false,0,.35f,w-372);
             }
-            ui.Text(Toggle(enabled),x+w-87,y+28,20,ink,false,1);
-            ui.Rect(x+w-69,y+17,48,22,enabled?Sky:C(0x405c73),3);
-            ui.Rect(x+w-(enabled?41:64),y+20,16,16,enabled?Ink:Milk,2);
-            if(ui.Click(x,y,w,56)) Choose(Op.Ghost);
+            if(ui.TouchUI)
+            {
+                ui.Text(Toggle(enabled),x+w-102,centre,24,enabled?Sky:Ice,false,1);
+                ToggleKnob(x+w-34,centre,enabled);
+            }
+            else
+            {
+                ui.Text(Toggle(enabled),x+w-87,centre,20,ink,false,1);
+                ui.Rect(x+w-69,centre-11,48,22,enabled?Sky:C(0x405c73),3);
+                ui.Rect(x+w-(enabled?41:64),centre-8,16,16,enabled?Ink:Milk,2);
+            }
+            if(ui.Click(x,y,w,height)) Choose(Op.Ghost);
         }
 
         // Positive means the player arrived later at this distance. During a stop the gap grows in real race time.
@@ -56,7 +73,7 @@ namespace Tidebreak
         {
             var race=game.Race;
             if(!GhostRecords.Allowed(race.Mode) || race.Finished || race.Me.Finish>0) return;
-            float x=Tall?M-66:M;
+            float x=Tall?(ui.TouchUI?Min(M-66,243):M-66):M;
             if(!options.ShowGhost(race.Mode) || game.Ghost==null)
             {
                 if(game.GhostNotice>0)

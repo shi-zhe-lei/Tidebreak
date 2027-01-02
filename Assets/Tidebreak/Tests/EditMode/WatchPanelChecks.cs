@@ -5,6 +5,45 @@ namespace Tidebreak.Tests
 {
     public class WatchPanelChecks
     {
+        [TestCase(1_920,900,false,0)]
+        [TestCase(1_260,945,true,1)]
+        [TestCase(700,1_210,false,1)]
+        public void TouchSelectorsKeepBoatCameraAndFollowIndependent(int width,int height,bool tablet,int language)
+        {
+            using var view=new TouchNetworkPanel(width,height,tablet,language);
+            var race=new Race(new Course(3),Mode.Versus);
+            var solo=new Race(race.Track,Mode.TimeTrial);
+            float edge=Mathf.Min(Canvas2D.Padding(width),72),b=view.Tap,bar=b+12;
+            float w=Mathf.Min(width-2*edge,1_424),x=(width-w)*.5f,y=height-25-bar*.5f;
+            bool stack=width<1_160;
+            float cell=stack?w:(w-268)*.5f,boat=stack?y-bar-13:y;
+            float followX=stack?x+w-101:width*.5f,followY=stack?boat-bar-13:y;
+            Op Hud(float left,float top,int lens=0,bool trial=false,string file=null)
+            {
+                view.Begin(left,top);
+                view.Deck.WatchHud(trial?solo:race,0,lens,0,false,false,13,true);
+                return view.End(file);
+            }
+            Assert.AreEqual(Op.WatchPilot,Hud(x+b-6,boat));
+            Assert.AreEqual(-1,view.Deck.Value);
+            Assert.AreEqual(Op.WatchPilot,Hud(x+cell-12,boat));
+            Assert.AreEqual(1,view.Deck.Value);
+            Assert.AreEqual(Op.None,Hud(x+cell*.5f,boat,file:"viewer"));
+            Assert.AreEqual(Op.None,Hud(x+cell*.5f,boat-bar*.5f-5));
+            Assert.AreEqual(Op.None,Hud(x+11,boat,trial:true));
+            Assert.AreEqual(Op.WatchView,Hud(x+w-cell+b-5,y));
+            Assert.AreEqual(-1,view.Deck.Value);
+            for(int i=0;i<6;i++)
+            {
+                Assert.AreEqual(Op.WatchView,Hud(x+w-11,y,i));
+                Assert.AreEqual(1,view.Deck.Value);
+            }
+            Assert.AreEqual(Op.WatchLead,Hud(followX,followY));
+            Assert.AreEqual(Op.None,Hud(followX,followY,trial:true));
+            Assert.AreEqual(Op.Back,Hud(width-edge-b+6,56));
+            Assert.AreEqual(0,race.Ticks);
+        }
+
         [TestCase(1_260,900,0)]
         [TestCase(1_920,1_080,1)]
         [TestCase(700,1_000,0)]

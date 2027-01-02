@@ -5,6 +5,47 @@ namespace Tidebreak.Tests
 {
     public class CrewLobbyChecks
     {
+        [TestCase(1_920,900,false,0)]
+        [TestCase(1_260,945,true,1)]
+        [TestCase(700,1_210,false,1)]
+        public void TouchSeatsNeverShareAHitAreaWithSkillOrStart(int width,int height,bool tablet,int language)
+        {
+            using var view=new TouchNetworkPanel(width,height,tablet,language);
+            var track=new Course(2);
+            var full=new SeatGrid(63,56);
+            var sparse=new SeatGrid(7,0);
+            float b=view.Tap,w=view.Width(1_236)-2*(width<840?26:42);
+            float pitch=(w+15)/3,second=287+b,controls=300+2*b,buttons=363+4*b;
+            Op Draw(SeatGrid seats,float x,float y,bool host=true,string file=null)
+            {
+                view.Begin((width-w)*.5f+x,(height-388-5*b)*.5f+y);
+                view.Deck.Lobby(track,host,true,seats,host?0:1,1,"192.0.2.11:37691/123456","",false,12,challenges:true);
+                return view.End(file);
+            }
+
+            Assert.AreEqual(Op.None,Draw(full,44,buttons+14));
+            Assert.AreEqual(Op.BeginRoom,Draw(full,44,buttons+14));
+            Assert.AreEqual(Op.None,Draw(full,47,second-5,true,"crew"));
+            Assert.AreEqual(Op.None,Draw(full,47,second+6));
+            Assert.IsTrue(view.Deck.MovingSeat);
+            Assert.AreEqual(Op.None,Draw(full,w-9,controls+b-8));
+            Assert.AreEqual(Op.MoveSeat,Draw(full,pitch*2+64,second+7));
+            Assert.AreEqual(11,view.Deck.Value);
+            Assert.AreEqual(Op.ToggleBot,Draw(full,pitch*2+64,second+b-6));
+            Assert.AreEqual(5,view.Deck.Value);
+            Assert.AreEqual(Op.None,Draw(full,pitch*2+64,controls-6));
+            Assert.AreEqual(Op.BotSkill,Draw(full,w-9,controls+b-8));
+            Assert.AreEqual(1,view.Deck.Value);
+            Assert.AreEqual(Op.ClearBots,Draw(full,w*.33f,controls+9));
+            Assert.AreEqual(Op.Copy,Draw(full,w-28,buttons-23));
+            Assert.AreEqual(Op.Leave,Draw(full,w-66,buttons+12));
+            Assert.AreEqual(Op.None,Draw(sparse,46,controls+14));
+            Assert.AreEqual(Op.FillBots,Draw(sparse,46,controls+14));
+            Assert.AreEqual(Op.None,Draw(sparse,44,buttons+14));
+            Assert.AreEqual(Op.None,Draw(sparse,pitch+32,second+14,false));
+            Assert.AreEqual(Op.None,Draw(sparse,w-34,buttons-22,false));
+        }
+
         [Test]
         public void EveryLegalRosterPreservesPhysicalNumbersAndPairBoundaries()
         {

@@ -210,6 +210,113 @@ namespace Tidebreak.Tests
             }
         }
 
+
+        [TestCase(700,1_000,false,0)]
+        [TestCase(700,1_456,false,1)]
+        [TestCase(1_260,900,false,1)]
+        [TestCase(900,1_000,true,1)]
+        [TestCase(1_600,900,true,0)]
+        public void TouchSettingsKeepTargetsSeparateAndRetainTheSelectedPage(int width,int height,bool tablet,int language)
+        {
+            var root=new GameObject("Touch settings");
+            var ui=new Canvas2D(root.transform);
+            var options=new Preferences {Language=language,Refresh=120};
+            var deck=new Deck(ui,options,true);
+            try
+            {
+                void Draw(Vector2? click=null,Mode mode=Mode.Sprint)
+                {
+                    deck.Begin(Vector2.zero,false);
+                    ui.SetTouchLayout(true,tablet);
+                    var at=click??Vector2.zero;
+                    ui.Begin(width,height,new Vector2(at.x,height-at.y),click.HasValue);
+                    deck.Settings(mode);
+                    ui.End();
+                }
+                void Hit(Vector2 point,Op command,int value=0)
+                {
+                    Draw(point);
+                    Assert.AreEqual(command,deck.Command);
+                    Assert.AreEqual(value,deck.Value);
+                }
+                Draw();
+                var display=deck.touchOptions;
+                Hit(display.TabBox(4).center,Op.About,4);
+                Hit(display.TabBox(3).center,Op.Display,3);
+                Hit(display.Done.center,Op.Back);
+                Hit(display.RowBox(2).center,Op.Tune,3);
+                Hit(display.Note.center,Op.None);
+                deck.Tab=1;
+                Draw();
+                var sound=deck.touchOptions.RowBox(1);
+                Hit(new Vector2(sound.xMax-14,sound.y+14),Op.Tune,2);
+                Hit(new Vector2(sound.xMax-Mathf.Min(436,sound.width*.48f)+14,sound.yMax-14),Op.Tune,-2);
+
+                deck.Tab=2;deck.Row=7;
+                Draw();
+                var ghost=deck.touchOptions.RowBox(7);
+                Draw(ghost.center,Mode.Versus);
+                Assert.AreEqual(Op.None,deck.Command);
+                Hit(new Vector2(ghost.x+17,ghost.center.y),Op.Tune,8);
+
+                deck.Tab=3;deck.SelectGroup(1);
+                Draw();
+                var first=deck.touchOptions;
+                Hit(first.Reset.center,Op.Tune,(int)Effect.Count+1);
+                Hit(first.GroupBox(7).center,Op.Display,10);
+                var entries=Deck.Categories[1];
+                for(int page=0;page<first.Pages;page++)
+                {
+                    Draw();
+                    var layout=deck.touchOptions;
+                    Assert.AreEqual(page,layout.Page);
+                    var targets=new List<Rect>();
+                    for(int n=0;n<5;n++) targets.Add(layout.TabBox(n));
+                    for(int n=0;n<8;n++) targets.Add(layout.GroupBox(n));
+                    targets.Add(layout.Reset);
+                    targets.Add(layout.Done);
+                    if(layout.Pages>1) {targets.Add(layout.PageBox(0));targets.Add(layout.PageBox(1));}
+                    for(int n=0;n<entries.Length;n++)
+                    {
+                        var item=layout.RowBox(n);
+                        if(n/layout.PerPage!=page) { Assert.Zero(item.width);continue; }
+                        targets.Add(item);
+                    }
+                    for(int n=0;n<targets.Count;n++)
+                    {
+                        var box=targets[n];
+                        Assert.GreaterOrEqual(box.width,ui.TapSize);
+                        Assert.GreaterOrEqual(box.height,ui.TapSize);
+                        Assert.IsTrue(box.xMin>=0 && box.yMin>=0 && box.xMax<=ui.W && box.yMax<=ui.H);
+                        for(int j=0;j<n;j++) Assert.IsFalse(box.Overlaps(targets[j]),$"Touch targets {n} and {j} overlap");
+                    }
+                    if(page+1<first.Pages) Hit(layout.PageBox(1).center,Op.None);
+                }
+                int last=entries.Length-1;
+                var tail=deck.touchOptions.RowBox(last);
+                Hit(new Vector2(tail.xMax-12,tail.center.y),Op.Tune,(int)entries[last]+1);
+                Hit(new Vector2(tail.x+13,tail.center.y),Op.Guide,(int)entries[last]);
+                deck.OpenGuide(deck.Value);
+                float top=(height-Mathf.Min(height-24,1_186))*.5f;
+                Hit(new Vector2(width*.5f,top+203),Op.Tune,(int)entries[last]+1);
+                deck.CloseGuide();
+                Draw();
+                Assert.AreEqual(first.Pages-1,deck.touchOptions.Page);
+                if(first.Pages>1)
+                {
+                    Hit(deck.touchOptions.PageBox(1).center,Op.None);
+                    Draw();
+                    Assert.Zero(deck.touchOptions.Page);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(ui.InkMaterial);
+                Object.DestroyImmediate(ui.Batch);
+                Object.DestroyImmediate(root);
+            }
+        }
+
         [TestCase(0,.023f)]
         [TestCase(1,.038f)]
         [TestCase(2,.013f)]

@@ -33,6 +33,69 @@ namespace Tidebreak.Tests
         // Logical Y grows down the canvas. Positive levels represent the upper (boost) end.
         Vector2 Stop(float level)=>pad.Pedal-Vector2.up*(level*pad.Travel);
 
+        [TestCase(98)]
+        [TestCase(70)]
+        public void TouchControlsHaveSeparateOwnersAndRejectSidewaysJumpDrift(float tap)
+        {
+            var layout=new TouchLayout(W,H,tap);
+            Controls Step(Vector2 at,bool press,bool camera=false)
+            {
+                drive.Begin(W,H,tap:tap);
+                drive.Finger(2,layout.Pedal-Vector2.up*layout.Travel,press);
+                drive.Finger(3,at,press);
+                if(camera) drive.Finger(4,layout.Camera,true);
+                var input=default(Controls);
+                drive.Apply(ref input);
+                return input;
+            }
+            Assert.IsTrue(Step(helm,true).Boost);
+            var corner=helm+new Vector2(260,-layout.JumpTravel);
+            var turn=Step(corner,false,true);
+            Assert.IsTrue(turn.Boost && turn.Steer==1 && !turn.Jump);
+            Assert.IsTrue(drive.Camera && !drive.Pause);
+            var leap=Step(corner-Vector2.up*40,false);
+            Assert.IsTrue(leap.Boost && leap.Steer==1 && leap.Jump);
+            Assert.IsFalse(drive.Camera);
+            Assert.IsFalse(Step(corner-Vector2.up*60,false).Jump);
+
+            drive.Begin(W,H,tap:tap==98?70:98);
+            drive.Finger(2,layout.Pedal,false);
+            drive.Finger(3,helm,false);
+            var idle=default(Controls);
+            drive.Apply(ref idle);
+            Assert.AreEqual(default(Controls),idle);
+        }
+
+        [TestCase(1_260,900,98)]
+        [TestCase(2_120,900,98)]
+        [TestCase(1_260,1_000,70)]
+        [TestCase(700,1_244,98)]
+        [TestCase(826,1_000,70)]
+        public void PhoneAndTabletControlsLeaveRoomForGaugeAndRearTraffic(int width,int height,float tap)
+        {
+            var layout=new TouchLayout(width,height,tap);
+            bool tall=height>width;
+            float radius=layout.PedalRadius;
+            float top=layout.Pedal.y-layout.Travel-radius;
+            Assert.Greater(top,layout.GaugeY+43);
+            Assert.LessOrEqual(layout.Pedal.y+layout.Travel+radius,height-20);
+            Assert.Greater(layout.Pedal.x-radius,width-225);
+            Assert.IsTrue(layout.OnPedal(layout.Pedal+Vector2.right*radius));
+            Assert.IsTrue(layout.OnPause(layout.Pause+Vector2.right*tap*.47f));
+            Assert.IsTrue(layout.OnCamera(layout.Camera-Vector2.right*tap*.47f));
+            Assert.IsFalse(layout.OnCamera(layout.Pause));
+            Assert.IsTrue(layout.NearPause(layout.Camera));
+            Assert.Less(layout.ClockEnd,layout.Camera.x-tap*.5f);
+            Assert.Greater(layout.Camera.y-tap*.5f,0);
+            float rear=TouchLayout.RearY(height,tall,tap);
+            if(tall)
+            {
+                Assert.Less(rear+22,top);
+                Assert.Greater(rear-22,layout.GaugeY+40);
+            }
+            else Assert.Less(rear+22,height-179);
+        }
+
         [TestCase(1,true,true,false)]
         [TestCase(0,true,false,false)]
         [TestCase(-1,false,false,true)]

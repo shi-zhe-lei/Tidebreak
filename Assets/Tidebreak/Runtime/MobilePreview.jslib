@@ -1,4 +1,13 @@
 mergeInto(LibraryManager.library, {
+    // Use CSS pixels, independent of Unity's Retina render scale. iPadOS may use a Mac user agent.
+    TideTouchClass: function () {
+        var agent = navigator.userAgent || '';
+        var ipad = /iPad/.test(agent) || (/Mac/.test(navigator.platform || agent) && navigator.maxTouchPoints > 1);
+        var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        if (!ipad && !/Android|iPhone|iPod/.test(agent) && !(coarse && navigator.maxTouchPoints)) return 0;
+        var shortSide = Math.min(window.innerWidth || 0, window.innerHeight || 0);
+        return shortSide >= 600 || (!shortSide && ipad) ? 2 : 1;
+    },
     // The paired phone opted into preview. Only copy the Unity canvas, never the page or screen.
     TideMobileFrame: function (tokenPtr) {
         if (typeof document === 'undefined' || typeof AbortController === 'undefined' ||

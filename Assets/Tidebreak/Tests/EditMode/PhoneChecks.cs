@@ -5,6 +5,50 @@ namespace Tidebreak.Tests
 {
     public class PhoneChecks
     {
+        [TestCase(1_920,900,false,0)]
+        [TestCase(1_260,945,true,1)]
+        [TestCase(700,1_210,false,1)]
+        public void TouchPairingHasSeparateConsentAndDisconnectTargets(int width,int height,bool tablet,int language)
+        {
+            using var view=new TouchNetworkPanel(width,height,tablet,language);
+            using var peer=PhonePeer.From(Origin+"?m");
+            float m=width*.5f,action=(height+759)*.5f-44;
+            Op Panel(float x,float y,string file=null)
+            {
+                view.Begin(x,y);
+                view.Deck.PhonePanel(peer);
+                return view.End(file);
+            }
+            Assert.AreEqual(Op.Back,Panel(m-183,action-14));
+            Assert.AreEqual(Op.PhonePair,Panel(m+144,action-view.Tap+8));
+            peer.Pair();
+            Assert.AreEqual(Op.None,Panel(m,height*.5f-40,"pair"));
+            Assert.AreEqual(Op.PhoneEnd,Panel(m-153,action-14));
+            Assert.AreEqual(Op.Back,Panel(m+144,action-14));
+            view.Begin(m-56,height-54);
+            view.Deck.PhoneStatus(peer,true);
+            Assert.AreEqual(Op.None,view.End(),"The status label is not a disconnect button.");
+            view.Begin(m+62,height-54);
+            view.Deck.PhoneStatus(peer,false);
+            Assert.AreEqual(Op.None,view.End(),"A menu owns its footer.");
+        }
+
+        [Test]
+        public void ADragOverDisconnectAndAChangedFingerDoNotEndTheSession()
+        {
+            var tap=new Deck.PhoneTap();
+            var area=new Rect(0,0,98,98);
+            var start=area.center;
+            Assert.IsFalse(tap.Read(true,1,start,start,true,false,area));
+            Assert.IsFalse(tap.Read(false,1,start,new Vector2(5,5),true,false,area));
+            Assert.IsFalse(tap.Read(false,1,start,start,false,true,area));
+            Assert.IsFalse(tap.Read(true,2,start,start,true,false,area));
+            Assert.IsFalse(tap.Read(false,3,start,start,false,true,area));
+            Assert.IsTrue(tap.Read(true,4,start,start,false,true,area),"A single-frame browser tap is valid.");
+            Assert.IsFalse(tap.Read(true,5,start,start,true,false,area));
+            Assert.IsTrue(tap.Read(false,5,start,start+Vector2.up*8,false,true,area));
+        }
+
         const string Origin="http://127.0.0.1:37691/";
 
         [Test]

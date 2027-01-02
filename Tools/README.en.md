@@ -4,7 +4,9 @@
 
 ## Build Android ARM64
 
-Android version codes multiply the game release code by ten and append one APK revision digit. Release 1.13.0 revision 2 uses `10130002`. The activity requests `sensorLandscape`. Vulkan pre-rotation is disabled so the compositor handles rotation. The HUD emits clip space directly and honors pre-rotated targets when Unity requests them. Touch and safe areas stay in screen coordinates.
+A desktop Player accepts `-batchmode -screen-fullscreen 0 -screen-width 1600 -screen-height 720 -tidecapture captures/phone -tidetouch phone` for live scene captures with the touch menus. For a tablet substitute `-screen-width 1280 -screen-height 960 -tidecapture captures/tablet -tidetouch tablet`. These captures use the desktop renderer. Check physical rotation, cutouts and touch comfort on the target device.
+
+Android version codes multiply the game release code by ten and append one APK revision digit. Release 1.13.0 revision 3 uses `10130003`. The activity requests `sensorLandscape`. Vulkan pre-rotation is disabled so the compositor handles rotation. The HUD emits clip space directly and honors pre-rotated targets when Unity requests them. Touch and safe areas stay in screen coordinates.
 
 Run `python Tools/android.py --check <apk> --aapt <path-to-aapt>` with the Android SDK build tools to inspect the final activity orientation.
 

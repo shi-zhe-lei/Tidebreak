@@ -4,8 +4,114 @@ using UnityEngine;
 
 namespace Tidebreak.Tests
 {
+    /// <summary>Use the same safe-area projection as a phone or tablet, including asymmetric insets.</summary>
+    internal sealed class TouchNetworkPanel : System.IDisposable
+    {
+        readonly GameObject owner=new GameObject("Touch LAN");
+        readonly Canvas2D ui;
+        readonly int width,height;
+        readonly bool tablet;
+        readonly Rect safe;
+        internal readonly Deck Deck;
+        internal float Tap=>ui.TapSize;
+        internal float Width(float limit)=>Mathf.Min(width-ui.Pad*1.48f,limit);
+
+        internal TouchNetworkPanel(int width,int height,bool tablet,int language)
+        {
+            this.width=width;this.height=height;this.tablet=tablet;
+            safe=new Rect(33,17,width,height);
+            ui=new Canvas2D(owner.transform);
+            Deck=new Deck(ui,new Preferences{Language=language},android:true);
+            Begin(-1,-1);
+        }
+
+        internal void Begin(float x,float y)
+        {
+            Deck.Begin(Vector2.zero,false);
+            ui.SetTouchLayout(true,tablet);
+            ui.Begin(width+48,height+30,new Vector2(x+safe.x,height-y+safe.y),x>=0,safe);
+            Assert.AreEqual(1,ui.Scale);
+            ui.Postcard(3,0,0,width,height);
+        }
+
+        internal Op End(string file=null)
+        {
+            ui.End();
+            string output=System.Environment.GetEnvironmentVariable("TIDEBREAK_SAMPLE_TOUCH_LAN");
+            if(file!=null && !string.IsNullOrEmpty(output))
+                GhostHudChecks.Preview(System.IO.Path.ChangeExtension(output,width+"."+file+".png"),
+                    ui.InkMaterial,ui.Batch,width+48,height+30);
+            return Deck.Command;
+        }
+
+        public void Dispose()
+        {
+            Object.DestroyImmediate(ui.InkMaterial);
+            Object.DestroyImmediate(ui.Batch);
+            Object.DestroyImmediate(owner);
+        }
+    }
+
     public class LanMenuChecks
     {
+        [TestCase(1_920,900,false,0)]
+        [TestCase(1_260,945,true,1)]
+        [TestCase(700,1_210,false,1)]
+        public void TouchLobbiesKeepRoomSelectionTypingAndPagingSeparate(int width,int height,bool tablet,int language)
+        {
+            using var view=new TouchNetworkPanel(width,height,tablet,language);
+            var track=new Course(3);
+            var rooms=new[]{
+                new Listing("127.0.0.1",37_691,"084196",4,3,true,1),
+                new Listing("127.0.0.1",37_692,"061703",1,2,false),
+                new Listing("127.0.0.1",37_693,"014527",3,3,true,0,"1.0.0"),
+                new Listing("127.0.0.1",37_694,"164597",2,1,false)
+            };
+            float b=view.Tap,m=width*.5f,pad=width<840?26:42;
+            float row=tablet?86:100,first=174+b,nav=first+3*(row+11),entry=nav+b+13;
+            float hostTop=188+(tablet?106:121);
+            Op Draw(LanRole role,float x,float y,bool pending=false,string file=null)
+            {
+                float sheet=role==LanRole.Choose?(width<840?854:762):role==LanRole.Host?
+                    tablet?790:878:role==LanRole.Watch?662:entry+b+56;
+                view.Begin(x,(height-sheet)*.5f+y);
+                view.Deck.Local(track,"192.0.2.22",true,"","",pending,"",rooms,false,false,false,role);
+                return view.End(file);
+            }
+            Assert.AreEqual(Op.LanHost,Draw(LanRole.Choose,m-190,270));
+            Assert.AreEqual(Op.LanJoin,Draw(LanRole.Choose,m+190,width<840?442:270));
+            Assert.AreEqual(Op.Spectate,Draw(LanRole.Choose,m,width<840?638:552,false,"roles"));
+
+            float hostW=view.Width(1_206)-2*pad,right=m+hostW*.5f;
+            float network=hostTop+b*.5f;
+            Assert.AreEqual(Op.LanPrev,Draw(LanRole.Host,right-2.5f*b-14-Mathf.Min(246,hostW*.32f),network));
+            Assert.AreEqual(Op.LanNext,Draw(LanRole.Host,right-1.5f*b-14,network));
+            Assert.AreEqual(Op.RefreshRooms,Draw(LanRole.Host,right-5,network,false,"host"));
+            Assert.AreEqual(Op.None,Draw(LanRole.Host,right-b-7,network));
+            Assert.AreEqual(Op.Visibility,Draw(LanRole.Host,right-13,hostTop+b+22));
+            Assert.AreEqual(Op.HostDuel,Draw(LanRole.Host,m-180,hostTop+2*b+159));
+            Assert.AreEqual(Op.HostRelay,Draw(LanRole.Host,m+180,hostTop+2*b+159));
+
+            right=m+view.Width(1_222)*.5f-pad;
+            Assert.AreEqual(Op.None,Draw(LanRole.Join,m,first+7));
+            Assert.AreEqual(Op.PickRoom,Draw(LanRole.Join,m,first+row-4,false,"rooms"));
+            Assert.AreEqual(0,view.Deck.Value);
+            Assert.AreEqual(Op.None,Draw(LanRole.Join,m,first+row+5));
+            Assert.AreEqual(Op.PickRoom,Draw(LanRole.Join,m,first+row+15));
+            Assert.AreEqual(1,view.Deck.Value);
+            rooms[0]=rooms[3];
+            Assert.AreEqual(Op.None,Draw(LanRole.Join,m,first+22),"A changed room cannot steal a tap.");
+            Assert.AreEqual(Op.RoomPage,Draw(LanRole.Join,right-10,nav+9));
+            Assert.AreEqual(1,view.Deck.Value);
+            Assert.AreEqual(Op.EditInvite,Draw(LanRole.Join,m-116,entry+b-6));
+            Assert.AreEqual(Op.Join,Draw(LanRole.Join,right-51,entry+9));
+            Assert.AreEqual(Op.None,Draw(LanRole.Join,m-116,entry+b-6,true));
+            Assert.AreEqual(Op.Back,Draw(LanRole.Join,width-right+62,nav+9,true));
+            Assert.AreEqual(Op.EditInvite,Draw(LanRole.Watch,m,306+b-5));
+            Assert.AreEqual(Op.None,Draw(LanRole.Watch,m,306+b-5,true));
+            Assert.AreEqual(Op.WatchConnect,Draw(LanRole.Watch,m+100,529+b-5,false,"invite"));
+        }
+
         [Test]
         public void KeyboardAndGamepadSelectARoleBeforeAnyRoomCommand()
         {
@@ -50,6 +156,7 @@ namespace Tidebreak.Tests
                 void Click(float x,float y,float height)
                 {
                     deck.Begin(Vector2.zero,false);
+                    ui.SetTouchLayout(false,false);
                     var point=new Vector2(safe.center.x+x,safe.center.y+height*.5f-y);
                     ui.Begin(2_400,1_080,point,true,safe);
                 }

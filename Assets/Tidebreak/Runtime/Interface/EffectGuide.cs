@@ -8,7 +8,7 @@ namespace Tidebreak
     {
         internal bool Reading {get;private set;}
         int wrappedRow=-1,wrappedLevel=-1;
-        float wrappedWidth;
+        float wrappedWidth,wrappedSize;
         bool wrappedLanguage,wrappedTemporal;
         string[] change,choice;
 
@@ -39,13 +39,13 @@ namespace Tidebreak
         }
 
         // Wrap on word boundaries for Latin text and keep punctuation with its preceding CJK glyph.
-        string[] Lines(string value,float width)
+        string[] Lines(string value,float width,float size=21)
         {
             var rows=new System.Collections.Generic.List<string>();
             while(value.Length>0)
             {
                 int n=value.Length;
-                while(n>1 && ui.Measure(value.Substring(0,n),21)>width) n--;
+                while(n>1 && ui.Measure(value.Substring(0,n),size)>width) n--;
                 if(n<value.Length)
                 {
                     if(En)
@@ -111,19 +111,96 @@ namespace Tidebreak
         }
 
 #endif
+        void WrapGuide(Effect e,float w,float size)
+        {
+            bool temporal=!Preferences.Android && e==Effect.Scale && GraphicsSupport.Upscale(options)==7;
+            if(wrappedRow!=Row || wrappedLevel!=options.Level(e) || wrappedWidth!=w || wrappedSize!=size || wrappedLanguage!=En || wrappedTemporal!=temporal)
+            {
+                wrappedSize=size;wrappedTemporal=temporal;
+                wrappedRow=Row;wrappedLevel=options.Level(e);wrappedLanguage=En;wrappedWidth=w;
+                change=Lines(Explain(e,false),w,size);
+                choice=Lines(Explain(e,true),w,size);
+            }
+        }
+
+        string lastNote;
+        float lastNoteWidth;
+        bool noteLanguage;
+        string[] noteLines;
+
+        // Wrap short hints instead of squeezing a long sentence onto a phone-width line.
+        void TouchNote(string text,Rect box)
+        {
+            if(text!=lastNote || lastNoteWidth!=box.width || noteLanguage!=En)
+            {
+                lastNote=text;lastNoteWidth=box.width;noteLanguage=En;
+                noteLines=Lines(text,box.width-10,24);
+            }
+            float step=Min(29,box.height/Max(1,noteLines.Length));
+            for(int i=0;i<noteLines.Length;i++)
+                ui.Text(noteLines[i],box.x+3,box.center.y+(i-(noteLines.Length-1)*.5f)*step,
+                    Min(24,step-1),Ice,false,0,0,box.width-6);
+        }
+
+        void TouchGuide(Effect e)
+        {
+            float h=Min(H-24,1_186);
+            Modal(T("效果说明","EFFECT GUIDE")+"    /    "+(En?EnGroup[Group]:ZhGroup[Group]),EffectLabel(e),1_126,h);
+            float x=px+25,w=panelW-50,tap=Max(80,ui.TapSize);
+            TouchSelector(new Rect(x,py+164,w,tap),Row,T("当前设置","SETTING"),DetailValue(e),true,false,Preferences.MaxLevel(e)==1);
+
+            bool stacked=w<860;
+            float backY=py+h-tap-17,browseY=stacked?backY-tap-9:backY;
+            float navWidth=stacked?w:w*.61f,half=(navWidth-9)*.5f;
+            for(int i=0;i<2;i++)
+            {
+                float u=x+i*(half+9);
+                bool hot=ui.ExactHot(u,browseY,half,tap);
+                ui.Chevron(u+(i==0?28:half-28),browseY+tap*.5f,24,i*2-1,hot?Lime:Sky,3);
+                ui.Text(i==0?T("上一项","PREVIOUS"):T("下一项","NEXT"),u+half*.5f,browseY+tap*.5f,
+                    27,hot?Milk:Ice,En,.5f,.6f,half-84);
+                if(ui.ExactClick(u,browseY,half,tap)) Choose(Op.Browse,2*i-1);
+            }
+            float backX=stacked?x:x+navWidth+9;
+            float backWidth=x+w-backX-16;
+            var backInk=ui.Hot(backX,backY,backWidth,tap)?Milk:Lime;
+            string back=T("返回高级设置","BACK TO ADVANCED");
+            float textWidth=Min(backWidth-64,ui.Measure(back,28,En,.7f));
+            float backCentre=backX+backWidth*.5f;
+            marks.Draw(Mark.Back,backCentre-textWidth*.5f-23,backY+tap*.5f,30,backInk);
+            ui.Text(back,backCentre+18,backY+tap*.5f,28,backInk,En,.5f,.7f,textWidth);
+            if(ui.Click(backX,backY,backWidth,tap)) Choose(Op.Back);
+
+            float costY=browseY-143;
+            int cost=Cost(e,options.Level(e));
+            string load=cost switch {1=>T("小","LOW"),2=>T("中","MEDIUM"),3=>T("大","HIGH"),_=>T("随模式变化","VARIES")};
+            ui.Rect(x,costY,w,1,A(Ice,44));
+            ui.Rect(x,browseY-3,w,1,A(Ice,44));
+            ui.Text(T("性能开销    ","COST    ")+load,x+2,costY+33,25,cost==3?Lime:Ice,false,0,.6f,w*.67f);
+            ui.Text(T("参考值","ESTIMATE"),x+w-2,costY+33,22,Soft,false,1,1,w*.29f);
+            TouchNote(Status(e),new Rect(x,costY+57,w,73));
+
+            float top=py+tap+181;
+            float slot=(costY-top)*.5f;
+            WrapGuide(e,w-10,28);
+            void Section(string title,string[] lines,float y)
+            {
+                ui.Text(title,x+2,y+18,23,Sky,false,0,1.1f);
+                float step=Min(37,(slot-47)/Max(1,lines.Length));
+                for(int i=0;i<lines.Length;i++)
+                    ui.Text(lines[i],x+2,y+40+step*(i+.5f),Min(28,step-2),Milk,false,0,0,w-4);
+            }
+            Section(T("画面变化","WHAT CHANGES"),change,top);
+            Section(T("怎么选","WHEN TO USE IT"),choice,top+slot);
+        }
+
         void Guide()
         {
             var e=(Effect)Row;
+            if(ui.TouchUI && !Preferences.Mac) { TouchGuide(e);return; }
             Modal(T("效果说明","EFFECT GUIDE")+"    /    "+(En?EnGroup[Group]:ZhGroup[Group]),EffectLabel(e),826,734);
             float x=px+45,w=panelW-90;
-            bool temporal=!Preferences.Android && e==Effect.Scale && GraphicsSupport.Upscale(options)==7;
-            if(wrappedRow!=Row || wrappedLevel!=options.Level(e) || wrappedWidth!=w || wrappedLanguage!=En || wrappedTemporal!=temporal)
-            {
-                wrappedTemporal=temporal;
-                wrappedRow=Row;wrappedLevel=options.Level(e);wrappedLanguage=En;wrappedWidth=w;
-                change=Lines(Explain(e,false),w-7);
-                choice=Lines(Explain(e,true),w-7);
-            }
+            WrapGuide(e,w-7,21);
             int cost=Cost(e,options.Level(e));
             string load=cost switch {1=>T("小","LOW"),2=>T("中","MEDIUM"),3=>T("大","HIGH"),_=>T("随模式变化","VARIES")};
             ui.Rect(x,py+167,w,65,C(0x103652),5);

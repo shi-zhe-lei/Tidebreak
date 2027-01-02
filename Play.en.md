@@ -33,6 +33,11 @@ Use the mouse for menus, or move a gamepad pointer with the left stick and selec
 
 ## Touch controls
 
+- **Select a course** by tapping the route map. Use its arrows to cycle through courses. In the hangar, drag the boat to rotate it, tap a part for a closer look and tap a colour to preview a livery.
+- **Change settings** using the side menu. It moves to the top in narrow windows. Extra options have page arrows. In Advanced, tap a name for an explanation, the left or right half of a value to step through levels, or a switch to toggle it.
+- **Change view or pause** with the camera and pause icons at the top right. You can keep your thumb on the throttle. Pausing stops solo races. LAN races continue.
+- **Join or watch** by tapping a room row or choosing the spectator option. Select the boat and camera independently. In a paired phone browser, tap and release the close icon beside the connection status to disconnect during a race. Steering swipes do not disconnect.
+
 - **Control speed.** Hold the middle of the vertical slider on the right to accelerate. Push up to boost or pull down to brake. You can also press either end directly. Slide back to the middle for normal throttle or release to cruise.
 - **Steer.** Drag left or right outside the slider. The farther you drag, the harder you turn.
 - **Jump.** Swipe up outside the slider, even while turning. Each upward swipe triggers one jump. Move your finger back down before swiping up again, or lift it and start a fresh swipe.

@@ -34,7 +34,7 @@ namespace Tidebreak
         // The compact chips show each pair's own gate count without displacing the navigation prompts.
         void CrewProgress(Race race)
         {
-            float step=Tall?55:86,mid=Tall?M-76:M;
+            float step=Tall?(ui.TouchUI?47:55):86,mid=Tall?(ui.TouchUI?Min(M-76,243):M-76):M;
             float y=Tall?54:24;
             for(int i=0;i<race.TeamCount;i++)
             {
@@ -66,10 +66,15 @@ namespace Tidebreak
             return label;
         }
 
+        // Narrow screens share the upper corners with telemetry and the race clock.
+        float CueSpace(float y,float available)=>ui.TouchUI && Tall && y<500 && options.Stats==2?
+            Min(available,W-2*(TelemetryWidth+28)):available;
+
         void Banner(string text,float y,Color32 color,float size=23)
         {
             if(string.IsNullOrEmpty(text)) return;
             float w=Min(W-46,ui.Measure(text,size,false,.62f)+46);
+            w=CueSpace(y,w);
             ui.Rect(M-w*.5f-4,y-24,w,48,C(0x02142a,206),9);
             ui.Text(text,M,y,size,color,false,.5f,.62f,w-20);
         }
@@ -86,8 +91,9 @@ namespace Tidebreak
             if(game.Countdown>0 || race.Time<.74f)
             {
                 string n=game.Countdown>0?CeilToInt(game.Countdown).ToString():"GO";
-                ui.Text(n,M,H*.38f+6,192,C(0x001d30,170),true,.5f);
-                ui.Text(n,M,H*.38f,192,game.Countdown>0?Milk:Lime,true,.5f);
+                float space=CueSpace(H*.38f,W-46);
+                ui.Text(n,M,H*.38f+6,192,C(0x001d30,170),true,.5f,0,space);
+                ui.Text(n,M,H*.38f,192,game.Countdown>0?Milk:Lime,true,.5f,0,space);
                 if(game.Countdown>0)
                     Banner(T(race.Track.Spec.Chinese,race.Track.Spec.English.ToUpperInvariant()),H*.219f,Milk);
                 return;
@@ -108,7 +114,9 @@ namespace Tidebreak
                     string how=p.S<story.Start?T("前方黄帆  ·  松开油门听一听","YELLOW SAILS   /   RELEASE THROTTLE"):
                         T("松开油门  ·  听海","COAST AND LISTEN");
                     Banner(how,y,Lime);
-                    ui.Rect(M-136,y+22,272,4,Ink);ui.Rect(M-136,y+22,272*Clamp01(story.HeardTime/.94f),4,Lime);
+                    float lineWidth=CueSpace(y,272),left=M-lineWidth*.5f;
+                    ui.Rect(left,y+22,lineWidth,4,Ink);
+                    ui.Rect(left,y+22,lineWidth*Clamp01(story.HeardTime/.94f),4,Lime);
                     return;
                 }
             }
@@ -153,7 +161,7 @@ namespace Tidebreak
         public void RaceHud(RegattaRun game,Flotilla world,Tour cup,bool touch,bool passive)
         {
             var race=game.Race;var p=race.Me;
-            var layout=new TouchLayout(W,H);
+            var layout=new TouchLayout(W,H,touch && !passive?ui.TapSize:0);
             float edge=layout.Edge;
             ui.Fade(0,0,W,211,C(0x03132c,216),A(Ink,0),true);
             ui.Fade(0,0,W,115,C(0x03132c,92),A(Ink,0),true);
@@ -182,7 +190,7 @@ namespace Tidebreak
             bool solo=race.Mode==Mode.TimeTrial||game.Story!=null;
             float top=layout.Pause.y;
             string label=pair?PairLabel(race,p.Id)+T("  同步门","  LINKS"):solo?T("航程","DISTANCE"):T("名次","POSITION");
-            ui.Text(label,edge,top-33,19,Ice,false,0,pair?.5f:2,129);
+            ui.Text(label,edge,top-33,layout.Mobile?21:19,Ice,false,0,pair?.5f:2,129);
             float w=ui.Text(solo?FloorToInt(p.S/race.Total*100)+"%":(pair?race.Links:p.Place).ToString(),
                 edge-2,top+14,solo?56:79,Lime,true,0,0,pair?65:0);
             if(!solo) ui.Text("/ "+(pair?race.LinkTarget:race.Pilots.Length),edge+w+8,top+19,39,Milk,true,0,0,pair?121-w:0);
@@ -191,18 +199,22 @@ namespace Tidebreak
             {
                 ui.Rect(edge+137,top-34,2,67,A(Milk,119),7);
                 string title=race.Mode==Mode.Cup?T("杯赛","CUP")+"    "+(cup.Leg+1)+" / 3":T(race.Track.Spec.Chinese,race.Track.Spec.English);
-                ui.Text(title,edge+165,top-24,22,Milk,false,0,1);
+                ui.Text(title,edge+165,top-24,22,Milk,false,0,1,M-Min(191,W*.1315f)-edge-179);
                 string lap=game.Story==null?T("圈数  ","LAP  ")+p.Lap+" / "+race.LapCount:T("空白六秒","SIX SECONDS");
                 ui.Text(lap,edge+164,top+14,24,Ice,false,0,.8f);
             }
             float end=W-edge;
-            ui.Text(Timecode(p.Finish>0?p.Finish:race.Time),end-86,top-11,46,Milk,true,1,.62f);
+            float clock=layout.ClockEnd;
+            float limit=layout.Mobile?Min(222,clock-(Tall?320:M+Min(191,W*.1315f)+13)):222;
+            ui.Text(Timecode(p.Finish>0?p.Finish:race.Time),clock,top-11,46,Milk,true,1,.62f,limit);
             string sub=game.Auto?T("自动领航","AUTOPILOT"):pair?
                 PilotLabel(race,p)+T("  /  队友 ","  /  ALLY ")+PilotLabel(race,race.Pilots[race.MateOf(p.Id)]):
                 race.Network?PilotLabel(race,p)+"   /   LAN":
                 p.FirstLap>0?"L1   "+Timecode(p.FirstLap):T("得分  ","SCORE  ")+p.Score.ToString("00000");
-            ui.Text(sub,end-88,top+31,18,game.Auto?Lime:pair?Sky:Ice,false,1,1.1f,204);
-            if(!passive) IconButton(layout.Pause.x,top,Mark.Pause,Op.Pause,TouchLayout.PauseSize);
+            ui.Text(sub,clock-2,top+(layout.Mobile && !Tall?21:31),layout.Mobile?20:18,
+                game.Auto?Lime:pair?Sky:Ice,false,1,1.1f,Min(204,limit));
+            if(!passive && (!layout.Mobile || p.Finish>0))
+                IconButton(layout.Pause.x,top,Mark.Pause,Op.Pause,layout.Mobile?layout.Tap*.83f:TouchLayout.PauseSize);
             if(!Tall)
             {
                 float d=Min(382f,W*.263f);
@@ -224,7 +236,7 @@ namespace Tidebreak
                 RouteMap(race.Track,race,edge+92,by-19,157,A(Milk,212));
                 if(race.Track.Id!=0) Sector(race.Track,p.S,edge+92,by+60);
             }
-            if(touch) by=TouchLayout.SpeedY(H,Tall);
+            if(touch) by=layout.GaugeY;
             float kmh=p.V*3.6f;
             ui.Shade(ex-103,by-13,282,175,C(0x04142e,174));
             ui.Text(Mathf.RoundToInt(kmh).ToString("000"),ex-67,by-51,99,A(Ink,139),true,1,-1.7f);
@@ -279,14 +291,36 @@ namespace Tidebreak
             return (Rate(submitted)+" FPS",status);
         }
 
+        float TelemetryWidth=>!ui.TouchUI?240:Tall?Min(242,W*.325f):ui.Tablet?253:274;
+
         public void Stats(Telemetry performance,Horizon horizon,int ping,bool playing)
         {
             if(options.Stats==0) return;
-            float x=18,y=playing?157:118;
-            bool full=options.Stats==2;
-            bool generation=options.Enabled(Effect.FrameGeneration);
-            float width=full || generation?240:133;
-            float left=playing?x:W-width-18;
+            // Draw in the actual gutter left by this frame's modal, without changing the saved
+            // detail level. On a portrait home screen keep the title and start button clear.
+            float gutter=W;
+            if(!playing && ui.TouchUI)
+            {
+                if(panelW>0) gutter=(W-panelW)*.5f;
+                else if(Tall) gutter=Min(W-Pad-482,H<1_080?171:W);
+            }
+            float margin=gutter<124?6:18;
+            float room=gutter-margin-6;
+            if(room<42) return;
+            float y=playing?157:ui.TouchUI?139:118;
+            bool full=options.Stats==2 && room>=224;
+            bool generation=room>=224 && options.Enabled(Effect.FrameGeneration);
+            float width=Min(room,full || generation?TelemetryWidth:ui.TouchUI?147:133);
+            float font=ui.TouchUI && !Tall?18:16;
+            float left=playing?18:W-width-margin;
+            if(width<98)
+            {
+                ui.Rect(left,y,width,57,C(0x020c19,209));
+                ui.Rect(left,y,width,2,Lime);
+                ui.Text(performance.Samples<8?"--":$"{performance.Fps:F0}",left+width*.5f,y+19,23,Lime,false,.5f,0,width-8);
+                ui.Text("FPS",left+width*.5f,y+41,17,Milk,false,.5f,0,width-8);
+                return;
+            }
             int height=full?290:43;
 #if !UNITY_WEBGL || UNITY_EDITOR
             if(full) height+=23;
@@ -302,21 +336,21 @@ namespace Tidebreak
                 var rates=FrameRates(performance.Samples<8?0:performance.Fps,horizon.BaseFps,
                     active,horizon.FrameGenerationPending);
                 ui.Text(rates.primary,left+16,y+21,18,Milk,false,0,.1f,92);
-                ui.Text(rates.secondary,left+223,y+21,18,active?Lime:Sky,false,1,.1f,108);
+                ui.Text(rates.secondary,left+width-17,y+21,18,active?Lime:Sky,false,1,.1f,108);
             }
             else
             {
-                ui.Text(performance.Samples<8?"-- FPS":$"{performance.Fps:F0} FPS",left+16,y+21,23,Lime,false,0,.47f,100);
-                if(full) ui.Text(Adapter,left+223,y+21,16,Milk,false,1,0,103);
+                ui.Text(performance.Samples<8?"-- FPS":$"{performance.Fps:F0} FPS",left+16,y+21,ui.TouchUI?26:23,Lime,false,0,.47f,full?103:width-31);
+                if(full) ui.Text(Adapter,left+width-17,y+21,font,Milk,false,1,0,width-139);
             }
             if(!full) return;
-            FrameGraph(performance,left+16,y+height-11);
+            FrameGraph(performance,left+(width-208)*.5f,y+height-11);
             string Timed(double v)=>v>0.01?v.ToString("F1")+" ms":"--";
             void Pair(int row,string title,string value)
             {
-                float labelWidth=Mathf.Min(row==8 && value.Length>10?84:96,ui.Measure(title,16));
-                ui.Text(title,left+16,y+50+row*23,16,Soft,false,0,0,labelWidth);
-                ui.Text(value,left+223,y+50+row*23,16,Milk,false,1,0,198-labelWidth);
+                float labelWidth=Min(row==8 && value.Length>10?84:width*.40f,ui.Measure(title,font));
+                ui.Text(title,left+16,y+50+row*23,font,Soft,false,0,0,labelWidth);
+                ui.Text(value,left+width-17,y+50+row*23,font,Milk,false,1,0,width-42-labelWidth);
             }
             Pair(0,"FRAME / P99",$"{performance.Average:F1} / {performance.Tail:F1} ms");
             Pair(1,"CPU / GPU",Timed(performance.Cpu)+" / "+Timed(performance.Gpu));

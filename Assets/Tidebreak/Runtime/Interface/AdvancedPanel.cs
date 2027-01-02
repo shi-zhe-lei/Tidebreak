@@ -224,8 +224,32 @@ namespace Tidebreak
             };
         }
 
+
+        string TouchGraphics()
+        {
+            var sheet=touchOptions;
+            var reset=sheet.Reset;
+            var resetInk=ui.ExactHot(reset.x,reset.y,reset.width,reset.height)?Lime:Sky;
+            marks.Draw(Mark.Replay,reset.x+20,reset.center.y,29,resetInk);
+            ui.Text(T("恢复全部预设","RESET ALL"),reset.x+46,reset.center.y-15,23,resetInk,En,0,.6f,reset.width-50);
+            ui.Text(Preset(options.Quality),reset.x+46,reset.center.y+15,21,Ice,false,0,.65f,reset.width-50);
+            if(ui.ExactClick(reset.x,reset.y,reset.width,reset.height)) Choose(Op.Tune,(int)Effect.Count+1);
+
+            for(int i=0;i<Categories.Length;i++)
+                TouchTab(sheet.GroupBox(i),En?EnGroup[i]:ZhGroup[i],i==Group,Op.Display,3+i,true);
+            var entries=Categories[Group];
+            int first=sheet.Page*sheet.PerPage;
+            for(int i=first;i<Min(first+sheet.PerPage,entries.Length);i++)
+            {
+                var e=entries[i];
+                TouchSelector(sheet.RowBox(i),(int)e,EffectLabel(e),DetailValue(e),true,true,Preferences.MaxLevel(e)==1);
+            }
+            return EffectNote((Effect)Row)??T("点名称看说明，黄点表示单独设置。","Tap a name for details. Yellow dots mark manual settings.");
+        }
+
         string GraphicsPanel()
         {
+            if(ui.TouchUI) return TouchGraphics();
             float span=panelW-86,cell=span/Categories.Length;
             ui.Text(Preset(options.Quality),px+panelW-103,py+103,23,Sky,false,1,.7f,panelW*.29f);
             for(int i=0;i<Categories.Length;i++)

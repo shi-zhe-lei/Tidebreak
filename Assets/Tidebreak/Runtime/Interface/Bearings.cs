@@ -131,7 +131,7 @@ namespace Tidebreak
         }
 
         /// <summary>Reserve the top strip between lap data and prompts, plus a bottom strip clear of touch controls.</summary>
-        internal void Place(int mask,BearingMode mode,float w,float h,bool touch,bool stats,int ally=-1)
+        internal void Place(int mask,BearingMode mode,float w,float h,bool touch,bool stats,int ally=-1,float tap=0)
         {
             bool tall=h>w;
             Width=tall && mode==BearingMode.All?98:120;
@@ -145,7 +145,7 @@ namespace Tidebreak
                 Mask|=partner;
             }
             if(Mask==0) return;
-            float rear=h-(touch?(tall?323:189):33);
+            float rear=touch?TouchLayout.RearY(h,tall,tap):h-33;
             float instruments=h-(touch?(tall?388:265):106);
             for(int i=0;i<6;i++) edges[i]=Boats[i].Edge;
             for(int lane=3;lane>=0;lane--)
@@ -156,7 +156,7 @@ namespace Tidebreak
                 if(side)
                 {
                     lo=left && stats?498:232;
-                    float gauge=!left && touch?TouchLayout.SpeedY(h,tall):instruments;
+                    float gauge=!left && touch?TouchLayout.SpeedY(h,tall,tap):instruments;
                     hi=Min(rear-54,left && tall?h*.75f:gauge-129);
                     perpendicular=left?Width/2+16:w-Width/2-16;
                     step=Height+7;
@@ -279,7 +279,7 @@ namespace Tidebreak
                 }
             }
             if(game.Countdown>0 || race.Time<.74f || options.Bearings==BearingMode.Off) return;
-            bearings.Place(mask,options.Bearings,W,H,touch,options.Stats==2,ally);
+            bearings.Place(mask,options.Bearings,W,H,touch,options.Stats==2,ally,ui.TapSize);
             for(int id=0;id<race.Pilots.Length;id++)
             {
                 if((bearings.Mask&(1<<id))==0) continue;

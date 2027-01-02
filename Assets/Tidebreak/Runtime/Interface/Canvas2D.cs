@@ -37,6 +37,19 @@ namespace Tidebreak
         public float Pad=>Padding(W);
         public float Mid=>W*.5f;
         public bool Tall=>H>W;
+        internal bool TouchUI {get;private set;}
+        internal bool Tablet {get;private set;}
+        internal float TapSize=>TouchUI?(Tablet?70:98):0;
+        readonly List<(UnityEngine.Rect area,bool exact)> targets=new(48);
+        int near=-1;
+        UnityEngine.Rect nearArea;
+
+        /// <summary>Set before Begin. A layout change discards the old frame's hit map.</summary>
+        internal void SetTouchLayout(bool touch,bool tablet)
+        {
+            if(TouchUI!=touch || Tablet!=(touch && tablet)) { targets.Clear();near=-1; }
+            TouchUI=touch;Tablet=touch && tablet;
+        }
         public Vector2 Pointer;
         public bool Pressed, Interacting=true, Hover, Consumed;
         public static readonly Color32 Milk=C(0xfcfff8), Ice=C(0xc7ecf6), Ink=C(0x061932), Sky=C(0x60efff);
@@ -71,6 +84,7 @@ namespace Tidebreak
             // Android can briefly report the previous orientation's insets while the surface is recreated.
             if(safe.width<1 || safe.height<1 || safe.xMin<0 || safe.yMin<0 || safe.xMax>w || safe.yMax>h)
                 safe=new UnityEngine.Rect(0,0,w,h);
+            bool same=Origin==safe.min && Mathf.Abs(W*Scale-safe.width)<.1f && Mathf.Abs(H*Scale-safe.height)<.1f;
             Origin=safe.min;
             offset=P(safe.xMin/w,1-safe.yMax/h);
             span=P(safe.width/w,safe.height/h);
@@ -79,6 +93,9 @@ namespace Tidebreak
             Scale=Max(.1f,Scale);
             W=safe.width/Scale; H=safe.height/Scale;
             Pointer=Logical(pointer,Origin,H,Scale);
+            near=-1;
+            if(TouchUI && click && same && !Consumed) FindTarget();
+            targets.Clear();
             Pressed=click; Consumed=Hover=false; Interacting=true;
             brush.Clear();
         }
@@ -98,13 +115,40 @@ namespace Tidebreak
             mesh.bounds=new Bounds(Vector3.zero,Vector3.one*40_000);
         }
 
-        public bool Hot(float x,float y,float w,float h) =>
+        // Only lend empty space to a small control. Exact hits (also in dense lists) always win.
+        // Reuse the previous frame's geometry, never a stale row after scrolling or resizing.
+        void FindTarget()
+        {
+            if(Pointer.x<0 || Pointer.y<0 || Pointer.x>W || Pointer.y>H) return;
+            float best=float.PositiveInfinity;
+            for(int i=0;i<targets.Count;i++)
+            {
+                var (area,exact)=targets[i];
+                float dx=Abs(Pointer.x-area.center.x),dy=Abs(Pointer.y-area.center.y);
+                if(dx<=area.width*.5f && dy<=area.height*.5f) { near=-1;return; }
+                if(exact || dx>Max(area.width,TapSize)*.5f || dy>Max(area.height,TapSize)*.5f) continue;
+                dx=Max(0,dx-area.width*.5f);dy=Max(0,dy-area.height*.5f);
+                float distance=dx*dx+dy*dy;
+                if(distance>=best) continue;
+                best=distance;near=i;nearArea=area;
+            }
+        }
+
+        public bool ExactHot(float x,float y,float w,float h) =>
             Interacting && Pointer.x>=x && Pointer.x<=x+w && Pointer.y>=y && Pointer.y<=y+h;
 
+        public bool Hot(float x,float y,float w,float h)=>ExactHot(x,y,w,h) ||
+            Interacting && near==targets.Count && nearArea==new UnityEngine.Rect(x,y,w,h);
+
+        public bool ExactClick(float x,float y,float w,float h)=>Hit(x,y,w,h,true);
+        public bool Click(float x,float y,float w,float h)=>Hit(x,y,w,h,false);
+
         /// <summary>Consume a pointer edge once so a page change cannot click through a second button.</summary>
-        public bool Click(float x,float y,float w,float h)
+        bool Hit(float x,float y,float w,float h,bool exact)
         {
-            if(!Hot(x,y,w,h)) return false;
+            bool hit=exact?ExactHot(x,y,w,h):Hot(x,y,w,h);
+            if(TouchUI && Interacting) targets.Add((new UnityEngine.Rect(x,y,w,h),exact));
+            if(!hit) return false;
             Hover=true;
             if(Consumed||!Pressed) return false;
             Consumed=true; return true;

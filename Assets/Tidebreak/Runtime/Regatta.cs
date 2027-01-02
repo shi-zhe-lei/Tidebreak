@@ -78,7 +78,15 @@ namespace Tidebreak
             }
             Lens=GetComponentInChildren<Camera>();
             world=new Flotilla(transform,Lens,prefs);
-            deck=new Deck(transform,prefs);
+#if UNITY_STANDALONE && !UNITY_EDITOR
+            if(Application.isBatchMode && Option("-tidetouch") is "phone" or "tablet")
+            {
+                TouchMetrics.CaptureLayout=Option("-tidetouch")=="tablet"?2:1;
+                deck=new Deck(new Canvas2D(transform),prefs,android:true);
+            }
+            else
+#endif
+                deck=new Deck(transform,prefs);
             deck.Bind(world.Ocean);
             radio=new Radio(transform,prefs);
             prefs.ApplyDisplay(world.Ocean,loadSettings);
@@ -240,7 +248,7 @@ namespace Tidebreak
                 var ghost=prefs.ShowGhost(run.Race.Mode)?run.Ghost:null;
                 world.RaceFrame(run.Race,t,advance,run.Countdown,ghost,lead);
             }
-            else world.Attract(dt,page==Page.Hangar,helm.Drag,helm.Held,deck.Detail);
+            else world.Attract(dt,page==Page.Hangar,page==Page.Hangar?deck.HangarTurn(helm.Drag,helm.Held):helm.Drag,helm.Held,deck.Detail);
 #if UNITY_STANDALONE || UNITY_EDITOR
             if(watchOpen) DrawShare();
             else
@@ -280,7 +288,7 @@ namespace Tidebreak
             if(!watchOpen && page!=Page.Replay && page!=Page.Atlas && (page==Page.Race || page==Page.Home || page==Page.Hangar || !deck.IsCompact))
                 deck.Stats(stats,world.Ocean,peer?.Ping??(Hosting?0:-1),page==Page.Race);
             if(phone!=null && page!=Page.Phone && page!=Page.Home && phone.Active)
-                deck.PhoneStatus(phone);
+                deck.PhoneStatus(phone,page==Page.Race);
             if(phone!=null && !phone.Active && page!=Page.Phone && Now<phoneNoticeUntil)
                 deck.PhoneEnded(phone.Message);
             if(helm.PadCursor) deck.CursorMark();
@@ -317,7 +325,10 @@ namespace Tidebreak
                Mathf.Abs(helm.Control.Steer)>.02f || helm.Sound) radio.Activate();
             // A keyboard dismissal must not also accept the invitation or close the form below it.
             bool editing=inviteKeyboard!=null;
-            deck.Begin(helm.Point,helm.Click && !editing);
+            if(TouchMetrics.Mobile && !helm.PadCursor) helm.Touch=true;
+            // Hide the last finger's hover highlight once it has lifted, including after changing pages.
+            var pointer=helm.Touch && !helm.Held && !helm.Click && !helm.PadCursor?new Vector2(-1,-1):helm.Point;
+            deck.Begin(pointer,helm.Click && !editing,helm.Touch || TouchMetrics.Mobile);
             var input=helm.Control;
             if(helm.Touch && page==Page.Race && !CanWatchCrew) deck.ReadTouch(ref input);
             else deck.Drive.Reset();

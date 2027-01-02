@@ -75,11 +75,11 @@ namespace Tidebreak
         }
 
         /// <summary>The centre gap between the touch clusters, below bearings but above the pilot tips.</summary>
-        internal static Rect VenueBounds(float width,float height,bool touch)
+        internal static Rect VenueBounds(float width,float height,bool touch,bool mobile=false)
         {
             bool tall=height>width;
             float w=tall?Min(366,width-320):touch?Min(380,width-900):392;
-            float y=height-(tall?248:touch?105:148);
+            float y=height-(tall?248:touch?(mobile?153:105):148);
             return new Rect((width-w)*.5f,y-26,w,52);
         }
 
@@ -91,9 +91,9 @@ namespace Tidebreak
             ui.Rect(x,y-26,w-7,52,C(0x02152a,221),7);
             ui.Rect(x,y-26,4,52,accent,7);
             Emblem(ui,id,x+29,y,1.05f);
-            ui.Text(TitleFor(id,en),x+55,y-11,15,accent,en,0,1.4f,w-155);
+            ui.Text(TitleFor(id,en),x+55,y-11,ui.TouchUI?17:15,accent,en,0,1.4f,w-155);
             string line=complete?(en?"STAMP  +1":"印记  +1"):DirectionFor(id,side,en);
-            ui.Text(line,x+55,y+9,20,Milk,false,0,.57f,w-150);
+            ui.Text(line,x+55,y+9,ui.TouchUI?22:20,Milk,false,0,.57f,w-150);
             float right=x+w-22;
             if(ahead>0)
                 ui.Text(ahead+" M",right,y,22,Ice,true,1,.6f,72);
@@ -125,7 +125,7 @@ namespace Tidebreak
                 side=zones[i].Side;
                 ahead=Max(0,CeilToInt(zones[i].Start-s));
             }
-            VenueStrip(ui,VenueBounds(W,H,touch),En,id,side,ahead,won?1:p.ChallengeFill,CourseChallenge.Count(p.Stamps),won);
+            VenueStrip(ui,VenueBounds(W,H,touch,ui.TouchUI),En,id,side,ahead,won?1:p.ChallengeFill,CourseChallenge.Count(p.Stamps),won);
         }
 
         // The gap between the two groups of four represents the start of the second lap.
